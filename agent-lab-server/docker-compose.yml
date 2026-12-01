@@ -1,0 +1,25 @@
+services:
+  api:
+    build: .
+    image: agent-lab-server
+    container_name: agent-lab-server
+    restart: unless-stopped
+    ports:
+      - "8100:8100"
+    env_file: .env
+    environment:
+      # File gốc của tài liệu đã upload (để xử lý lại khi đổi model / cách chia chunk)
+      - AGENT_STORAGE_DIR=/data/storage/agent
+    volumes:
+      - models:/models
+      - data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0) if urllib.request.urlopen('http://localhost:8100/health').status==200 else sys.exit(1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  models:
+  data:

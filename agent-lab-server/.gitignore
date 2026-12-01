@@ -1,0 +1,8 @@
+.venv
+.vscode
+__pycache__/
+.env
+storage/
+
+# File khoá tạm của Word/Excel khi đang mở tài liệu
+~$*

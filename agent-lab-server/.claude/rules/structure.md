@@ -1,0 +1,56 @@
+# Cấu trúc `src/`
+
+```
+src/
+├── main.py           # FastAPI app, CORS, /health
+├── api/
+│   ├── __init__.py   # api_router prefix /api
+│   └── agent.py      # mọi endpoint RAG Studio
+├── service/
+│   ├── db.py  kb.py  profiles.py  data_sources.py  lab.py  config.py
+│   ├── ingestion/    # file → chunk + vector: extract.py  chunking.py  embedding.py  pipeline.py
+│   ├── rag/          # trả lời: retrieval.py  clock.py  tools.py  chat.py
+│   ├── llm/          # gọi LLM: __init__.py (chọn provider)  openai_compat.py  ollama.py  claude.py
+│   └── connectors/   # database ngoài (data source): __init__.py (chọn loại)  mongo.py  sql.py
+└── schemas/          # enums, dto, config, knowledge_base, document, retrieval,
+                      # profile, conversation, data_source, lab, common
+```
+
+## Tách file
+
+- Một module một trách nhiệm. File dài quá (~400 dòng) hoặc gánh nhiều việc thì tách.
+- Nhóm module theo **giai đoạn xử lý** thành package con khi một giai đoạn có từ 3 module
+  trở lên (`ingestion`, `rag`) hoặc có nhiều cách làm cùng một việc (`llm`: mỗi nhà cung cấp
+  một file, `__init__.py` chỉ chọn provider; `connectors`: mỗi họ database một file — SQL dùng
+  chung `sql.py` cho PostgreSQL và MySQL). Module dùng chung (`db.py`, `config.py`) giữ ở gốc `service/`.
+- Thêm nhà cung cấp LLM: dùng SDK chính thức của họ trong file riêng ở `service/llm/`,
+  không ép qua lớp tương thích của SDK khác.
+
+## Import trong `service`
+
+- Import module con kèm **alias có prefix `agent_`** để call site rõ nguồn gốc và không đụng tên biến:
+
+  ```python
+  from service import db as agent_db
+  from service.rag import retrieval as agent_retrieval
+  from service.llm import claude as llm_claude  # trong package llm: prefix tên package con
+
+  agent_db.collection(...)
+  ```
+
+- Mỗi module con một dòng import, không gộp `from service import db, kb`.
+
+## Schemas
+
+- Mỗi file một nhóm (enums / dto / theo thực thể). File con import từ file anh em
+  (`from schemas.enums import ...`), tránh import vòng.
+- `schemas/__init__.py` **re-export toàn bộ** type; `api` / `service` import từ package:
+  `from schemas import AgentKnowledgeBaseModel`.
+- Đổi tên type làm đổi tên component trong OpenAPI (không đổi JSON). Kiểm tra `../agent-lab-client/src/types/agent.ts`.
+
+## Sau khi refactor
+
+- Dùng `git mv` để giữ lịch sử; cập nhật đường dẫn trong docstring, `docs/` và `scripts/`.
+- Kiểm tra: `.venv/Scripts/python.exe -m compileall -q src scripts`, import app
+  (`cd src && python -c "import main"`), gọi thử vài endpoint bằng `fastapi.testclient`
+  với `MONGODB_URI=mongomock://`.

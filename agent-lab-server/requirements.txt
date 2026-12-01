@@ -1,0 +1,30 @@
+# Chỉ các dependency mà project thực sự dùng — pin đúng bản đã chạy ổn với Python 3.13.
+# torch cài trước từ index CPU trên Linux/Docker (xem Dockerfile) để khỏi kéo bản CUDA.
+
+fastapi==0.141.1
+uvicorn==0.52.1
+python-multipart==0.0.32      # upload tài liệu (multipart/form-data)
+python-dotenv==1.2.4          # đọc API key / MONGODB_URI từ .env
+
+# --- Embedding ---
+numpy==2.4.6
+torch==2.15.0
+sentence-transformers==6.3.0  # bge-base-en, all-MiniLM-L6-v2
+
+# --- Tách chữ từ tài liệu ---
+pypdf==7.2.0
+python-docx==1.2.0
+openpyxl==3.1.5               # XLSX, mỗi sheet một section
+
+# --- LLM ---
+openai==3.60.0                # client chuẩn OpenAI cho Groq / Gemini / OpenRouter / Ollama
+anthropic==2.15.0             # SDK chính thức cho Claude (service/llm/claude.py)
+
+# --- MongoDB: knowledge base, chunk + vector, agent, hội thoại ---
+pymongo==4.20.2
+mongomock==4.3.0              # MONGODB_URI=mongomock:// — chạy thử trong RAM
+
+# --- Data source (database ngoài, chỉ đọc) ---
+psycopg[binary]==3.3.9        # PostgreSQL
+PyMySQL==1.2.4                # MySQL / MariaDB
+sqlglot==30.35.0              # kiểm tra câu SQL của LLM: chỉ SELECT, đúng bảng được phép

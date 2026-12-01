@@ -1,0 +1,254 @@
+"use client";
+
+import {
+  Bot,
+  Braces,
+  Database,
+  FlaskConical,
+  LayoutDashboard,
+  Library,
+  Menu,
+  MessagesSquare,
+  PanelLeftClose,
+  PanelLeftOpen,
+  X,
+} from "lucide-react";
+import Link from "next/link";
+import { apiDocsUrlData } from "~/data/api";
+import { cn } from "~/lib/utils";
+import { useStudioConfig } from "~/app/_components/config-provider/hook";
+import { StudioLogo } from "~/app/_components/studio-logo";
+import { ThemeToggle } from "~/app/_components/theme-toggle";
+import { useConsoleShell } from "./hook";
+import type { ConsoleNavItemModel, ConsoleNavLinkProps, ConsoleShellProps } from "./type";
+
+const navData: ConsoleNavItemModel[] = [
+  { href: "/", label: "Overview", icon: LayoutDashboard, exact: true },
+  { href: "/knowledge", label: "Knowledge base", icon: Library },
+  { href: "/data-sources", label: "Data sources", icon: Database },
+  { href: "/agents", label: "Agents", icon: Bot },
+  { href: "/lab", label: "Lab", icon: FlaskConical },
+];
+
+const qaNavItem: ConsoleNavItemModel = { href: "/qa", label: "Q&A", icon: MessagesSquare };
+
+/**
+ * Một mục điều hướng. Thu nhỏ chỉ áp dụng từ lg: trên mobile sidebar là drawer nên luôn
+ * hiện đủ chữ. Khi thu nhỏ, tên mục chuyển thành tooltip + aria-label.
+ */
+const ConsoleNavLink = ({ item, active, collapsed }: ConsoleNavLinkProps) => {
+  const { href, label, icon: Icon } = item;
+  return (
+    <Link
+      href={href}
+      aria-current={active ? "page" : undefined}
+      aria-label={collapsed ? label : undefined}
+      title={collapsed ? label : undefined}
+      className={cn(
+        "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors",
+        collapsed && "lg:justify-center lg:px-0",
+        active
+          ? "bg-sidebar-accent text-sidebar-accent-foreground"
+          : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground"
+      )}
+    >
+      <Icon className="size-4 shrink-0" />
+      <span className={cn("truncate", collapsed && "lg:hidden")}>{label}</span>
+    </Link>
+  );
+};
+
+/** Trạng thái MongoDB ở chân sidebar; khi thu nhỏ chỉ còn chấm màu, chi tiết nằm ở tooltip. */
+const DatabaseChip = ({ collapsed }: { collapsed: boolean }) => {
+  const { config, error, loading } = useStudioConfig();
+  const db = config?.database;
+  const state = loading ? "checking" : error || !db?.connected ? "off" : "on";
+  const label = loading
+    ? "Checking…"
+    : error
+      ? "Server offline"
+      : !db?.configured
+        ? "DB not configured"
+        : db.connected
+          ? `${db.mode === "mongomock" ? "mongomock" : "MongoDB"} · ${db.database}`
+          : "DB disconnected";
+  return (
+    <p
+      className={cn(
+        "studio-db-chip flex items-center gap-2 truncate text-xs text-muted-foreground",
+        collapsed && "lg:justify-center"
+      )}
+      title={db?.error ?? error ?? (collapsed ? label : undefined)}
+    >
+      <span
+        className={cn(
+          "size-2 shrink-0 rounded-full",
+          state === "on" && "bg-emerald-500",
+          state === "off" && "bg-amber-500",
+          state === "checking" && "animate-pulse bg-muted-foreground"
+        )}
+      />
+      <span className={cn("truncate", collapsed && "lg:hidden")}>{label}</span>
+      {db?.connected && (
+        <span
+          className={cn(
+            "ml-auto shrink-0 rounded bg-sidebar-accent px-1.5 py-0.5 font-mono text-[10px]",
+            collapsed && "lg:hidden"
+          )}
+        >
+          {db.vector_search}
+        </span>
+      )}
+    </p>
+  );
+};
+
+export const ConsoleShell = ({ children }: ConsoleShellProps) => {
+  const {
+    mobileOpen,
+    openMobile,
+    closeMobile,
+    collapsed,
+    animateWidth,
+    toggleCollapsed,
+    isActive,
+    fullBleed,
+  } = useConsoleShell();
+
+  return (
+    <div className="studio-console flex h-dvh overflow-hidden">
+      <aside
+        data-collapsed={collapsed || undefined}
+        className={cn(
+          "studio-console-sidebar fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-transform duration-200 lg:static lg:translate-x-0",
+          animateWidth && "transition-[translate,width]",
+          collapsed && "lg:w-16",
+          mobileOpen ? "translate-x-0 shadow-xl" : "-translate-x-full"
+        )}
+      >
+        <div
+          className={cn(
+            "flex items-center justify-between gap-2 px-4 pt-4 pb-5",
+            collapsed && "lg:justify-center lg:px-0"
+          )}
+        >
+          <Link href="/" aria-label="Nimbus — overview">
+            {/* Thu nhỏ: chỉ giữ biểu tượng, ẩn tên + caption. */}
+            <StudioLogo
+              caption="RAG Studio"
+              className={cn(collapsed && "lg:[&>span]:hidden")}
+            />
+          </Link>
+          <button
+            type="button"
+            onClick={closeMobile}
+            aria-label="Close menu"
+            className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-sidebar-accent lg:hidden"
+          >
+            <X className="size-4" />
+          </button>
+        </div>
+
+        <nav aria-label="Console" className="studio-console-nav grid gap-0.5 px-3">
+          {navData.map((item) => (
+            <ConsoleNavLink
+              key={item.href}
+              item={item}
+              active={isActive(item.href, item.exact)}
+              collapsed={collapsed}
+            />
+          ))}
+          <p
+            className={cn(
+              "mt-5 mb-1 px-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground",
+              collapsed && "lg:hidden"
+            )}
+          >
+            Try it
+          </p>
+          {collapsed && <hr className="my-3 hidden border-sidebar-border lg:block" />}
+          <ConsoleNavLink item={qaNavItem} active={isActive(qaNavItem.href)} collapsed={collapsed} />
+        </nav>
+
+        <div
+          className={cn(
+            "studio-console-footer mt-auto grid gap-3 border-t border-sidebar-border px-4 py-4",
+            collapsed && "lg:justify-items-center lg:px-2"
+          )}
+        >
+          <DatabaseChip collapsed={collapsed} />
+          <div
+            className={cn(
+              "flex items-center justify-between gap-2",
+              collapsed && "lg:flex-col"
+            )}
+          >
+            <a
+              href={apiDocsUrlData}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={collapsed ? "Server API docs" : undefined}
+              title="Server API docs (Swagger)"
+              className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <Braces className="size-3.5" />
+              <span className={cn(collapsed && "lg:hidden")}>API docs</span>
+            </a>
+            <ThemeToggle className={cn(collapsed && "lg:flex-col")} />
+          </div>
+          <button
+            type="button"
+            onClick={toggleCollapsed}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-expanded={!collapsed}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            className={cn(
+              "studio-sidebar-toggle hidden h-8 items-center gap-2 rounded-lg px-2.5 text-xs text-muted-foreground transition-colors hover:bg-sidebar-accent/60 hover:text-foreground lg:flex",
+              collapsed && "lg:w-8 lg:justify-center lg:px-0"
+            )}
+          >
+            {collapsed ? (
+              <PanelLeftOpen className="size-4 shrink-0" />
+            ) : (
+              <PanelLeftClose className="size-4 shrink-0" />
+            )}
+            <span className={cn(collapsed && "lg:hidden")}>Collapse</span>
+          </button>
+        </div>
+      </aside>
+
+      {mobileOpen && (
+        <button
+          type="button"
+          aria-label="Close menu"
+          onClick={closeMobile}
+          className="fixed inset-0 z-30 bg-black/30 lg:hidden"
+        />
+      )}
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="studio-console-topbar flex items-center gap-3 border-b border-border px-4 py-3 lg:hidden">
+          <button
+            type="button"
+            onClick={openMobile}
+            aria-label="Open menu"
+            className="grid size-9 place-items-center rounded-md hover:bg-accent"
+          >
+            <Menu className="size-5" />
+          </button>
+          <StudioLogo />
+        </div>
+        {fullBleed ? (
+          // Q&A tự quản lý cuộn (lịch sử hội thoại + luồng chat) nên chiếm trọn vùng còn lại.
+          <main className="studio-console-main min-h-0 flex-1">{children}</main>
+        ) : (
+          <main className="studio-console-main flex-1 overflow-y-auto">
+            <div className="mx-auto grid w-full max-w-6xl gap-8 px-4 py-8 sm:px-8 lg:py-10">
+              {children}
+            </div>
+          </main>
+        )}
+      </div>
+    </div>
+  );
+};

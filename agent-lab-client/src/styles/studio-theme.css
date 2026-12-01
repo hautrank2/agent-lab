@@ -1,0 +1,118 @@
+/*
+ * Theme của RAG Studio: nền, viền, sidebar đều ngả theo tông của
+ * màu chính (sky), chữ serif cho câu trả lời, viền mảnh. Đổi màu chính thì
+ * chỉnh luôn các nền để cả theme cùng một tông.
+ *
+ * Chỉ đổi giá trị các token shadcn trong phạm vi `.studio-theme`, nên mọi
+ * component dùng `bg-background`, `text-primary`, `border-border`… tự đổi theo
+ * mà không ảnh hưởng theme tối của phần còn lại của app.
+ *
+ * `data-studio-theme`: "light" | "dark" | "system" (theo hệ điều hành).
+ *
+ * Theme được gắn lên cả <body> khi đang ở studio để Dialog / Select (render qua
+ * portal ra body) cũng nhận đúng token. Selector có 2 phần (class + attribute) để
+ * thắng `.dark` mà layout gốc đặt sẵn trên body.
+ */
+
+.studio-theme[data-studio-theme] {
+  --background: #f3f8fc;
+  --foreground: #0f1c26;
+  --card: #ffffff;
+  --card-foreground: #0f1c26;
+  --popover: #ffffff;
+  --popover-foreground: #0f1c26;
+  --primary: #0284c7;
+  --primary-foreground: #ffffff;
+  --secondary: #e5f0f8;
+  --secondary-foreground: #0f1c26;
+  --muted: #e8f1f8;
+  --muted-foreground: #566977;
+  --accent: #d9eaf6;
+  --accent-foreground: #0f1c26;
+  --destructive: #c0362c;
+  --border: #d2e3ee;
+  --input: #c3d8e6;
+  --ring: #38bdf8;
+  --chart-4: #d97706;
+  --sidebar: #e9f3fa;
+  --sidebar-foreground: #30404c;
+  --sidebar-accent: #d4e8f5;
+  --sidebar-accent-foreground: #0f1c26;
+  --sidebar-border: #d2e3ee;
+  --studio-bubble: #deedf8;
+  --studio-code: #e9f3fa;
+
+  color-scheme: light;
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-studio-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+.studio-theme[data-studio-theme="dark"] {
+  --background: #0e1a23;
+  --foreground: #eef5fa;
+  --card: #14232e;
+  --card-foreground: #eef5fa;
+  --popover: #14232e;
+  --popover-foreground: #eef5fa;
+  --primary: #38bdf8;
+  --primary-foreground: #082f49;
+  --secondary: #1a2d3a;
+  --secondary-foreground: #eef5fa;
+  --muted: #172834;
+  --muted-foreground: #93a8b7;
+  --accent: #1d3343;
+  --accent-foreground: #eef5fa;
+  --destructive: #f07167;
+  --border: #223646;
+  --input: #2b4253;
+  --ring: #38bdf8;
+  --chart-4: #f59e0b;
+  --sidebar: #0a141b;
+  --sidebar-foreground: #c6d5df;
+  --sidebar-accent: #172a37;
+  --sidebar-accent-foreground: #eef5fa;
+  --sidebar-border: #1b2d3a;
+  --studio-bubble: #0b161e;
+  --studio-code: #0a141b;
+
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  .studio-theme[data-studio-theme="system"] {
+    --background: #0e1a23;
+    --foreground: #eef5fa;
+    --card: #14232e;
+    --card-foreground: #eef5fa;
+    --popover: #14232e;
+    --popover-foreground: #eef5fa;
+    --primary: #38bdf8;
+    --primary-foreground: #082f49;
+    --secondary: #1a2d3a;
+    --secondary-foreground: #eef5fa;
+    --muted: #172834;
+    --muted-foreground: #93a8b7;
+    --accent: #1d3343;
+    --accent-foreground: #eef5fa;
+    --destructive: #f07167;
+    --border: #223646;
+    --input: #2b4253;
+    --ring: #38bdf8;
+    --chart-4: #f59e0b;
+    --sidebar: #0a141b;
+    --sidebar-foreground: #c6d5df;
+    --sidebar-accent: #172a37;
+    --sidebar-accent-foreground: #eef5fa;
+    --sidebar-border: #1b2d3a;
+    --studio-bubble: #0b161e;
+    --studio-code: #0a141b;
+
+    color-scheme: dark;
+  }
+}
+
+/* Chữ serif cho tiêu đề và câu trả lời của agent. */
+.studio-serif {
+  font-family: var(--font-studio-serif), ui-serif, Georgia, serif;
+}
