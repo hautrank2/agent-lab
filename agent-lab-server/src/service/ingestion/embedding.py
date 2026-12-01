@@ -4,11 +4,19 @@ Model được load lười (lần gọi đầu tự tải từ Hugging Face v�
 và giữ trong RAM cho các request sau. Vector luôn được L2-normalize, nên cosine
 similarity chỉ còn là tích vô hướng — giống cách domain face so khuôn mặt.
 """
+
 import threading
+from typing import TYPE_CHECKING
 
 import numpy as np
 
-from schemas import AgentEmbeddingModelEnum, AgentEmbeddingSpecDto
+from schemas import (
+    AgentEmbeddingModelEnum,
+    AgentEmbeddingSpecDto,
+)
+
+if TYPE_CHECKING:
+    from sentence_transformers import SentenceTransformer
 
 EMBEDDING_SPECS: dict[AgentEmbeddingModelEnum, AgentEmbeddingSpecDto] = {
     AgentEmbeddingModelEnum.bge_base_en: AgentEmbeddingSpecDto(
@@ -36,7 +44,7 @@ _models: dict = {}  # AgentEmbeddingModelEnum -> SentenceTransformer
 _lock = threading.Lock()  # tránh 2 request đầu tiên cùng load một model
 
 
-def _get_model(model: AgentEmbeddingModelEnum):
+def _get_model(model: AgentEmbeddingModelEnum) -> "SentenceTransformer":
     with _lock:
         st = _models.get(model)
         if st is None:

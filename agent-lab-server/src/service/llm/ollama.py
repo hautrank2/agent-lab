@@ -4,6 +4,7 @@
 Model mặc định: OLLAMA_MODEL, hoặc AGENT_MODEL. Chat đi qua API chuẩn OpenAI của Ollama
 (xem openai_compat.py), Ollama không kiểm tra key nhưng SDK bắt buộc có.
 """
+
 import os
 
 from service.llm import openai_compat as llm_openai_compat
@@ -17,6 +18,7 @@ _EMBEDDING_HINTS = ("embed", "bge-", "minilm")
 
 
 def base_url() -> str:
+    """URL API Ollama lấy từ môi trường hoặc mặc định."""
     url = os.getenv("OLLAMA_BASE_URL", "").strip()
     if not url and os.getenv("AGENT_URL", "").strip():
         url = llm_openai_compat.normalize_url(os.environ["AGENT_URL"])
@@ -24,7 +26,12 @@ def base_url() -> str:
 
 
 def default_model(fallback: str) -> str:
-    return os.getenv("OLLAMA_MODEL", "").strip() or os.getenv("AGENT_MODEL", "").strip() or fallback
+    """Model Ollama theo cấu hình, dùng fallback khi để trống."""
+    return (
+        os.getenv("OLLAMA_MODEL", "").strip()
+        or os.getenv("AGENT_MODEL", "").strip()
+        or fallback
+    )
 
 
 def list_chat_models() -> list[str]:

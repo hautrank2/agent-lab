@@ -1,0 +1,49 @@
+"""Tiện ích router: chuẩn hoá lỗi service và đọc file upload có giới hạn."""
+
+import logging
+from collections.abc import Callable
+
+from fastapi import HTTPException, UploadFile
+from pymongo.errors import PyMongoError
+
+from schemas.common import ErrorResponseModel
+from service import db as agent_db
+from service import kb as agent_kb
+from service.rag import chat as agent_chat
+
+logger = logging.getLogger(__name__)
+
+ERROR_RESPONSES = {
+    code: {"model": ErrorResponseModel} for code in (400, 403, 404, 500, 502, 503)
+}
+
+
+def run[T](fn: Callable[..., T], *args: object) -> T:
+    """Gọi service đồng bộ và chuyển lỗi nghiệp vụ thành HTTP status phù hợp."""
+    try:
+        return fn(*args)
+    except agent_db.NotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except agent_db.DatabaseNotConfiguredError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except PyMongoError as exc:
+        raise HTTPException(status_code=503, detail=f"MongoDB error: {exc}") from exc
+    except agent_chat.LlmCallError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.exception("Service call failed")
+        raise HTTPException(status_code=500, detail="Internal server error") from exc
+
+
+def read_uploads(files: list[UploadFile]) -> list[tuple[str, bytes]]:
+    """Đọc tối đa giới hạn + 1 byte mỗi file để service kiểm tra kích thước."""
+    return [
+        (file.filename or "untitled", file.file.read(agent_kb.MAX_FILE_BYTES + 1))
+        for file in files
+    ]

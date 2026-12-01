@@ -7,6 +7,7 @@ Pipeline đủ cho mọi câu hỏi đọc: lọc ($match), chọn field ($proje
 - không nhắc tới field bị ẩn (kể cả để lọc — lọc theo mật khẩu cũng là đọc mật khẩu).
 Server tự thêm $limit = row_limit + 1 và maxTimeMS.
 """
+
 import json
 import threading
 from datetime import datetime
@@ -14,29 +15,45 @@ from datetime import datetime
 from bson import json_util
 from pymongo import MongoClient
 from pymongo.errors import OperationFailure, PyMongoError
-from pymongo.uri_parser import parse_uri
+from pymongo import uri_parser
 
 from schemas import (
     AgentDataSourceFieldModel,
+    AgentDataSourceProbeDto,
+    AgentDataSourceQueryDto,
     AgentDataSourceTableSchemaModel,
     AgentDataSourceTypeEnum,
 )
 from service import connectors as agent_connectors
 
 SAMPLE_DOCS = 20
-_BLOCKED = {"$out", "$merge", "$where", "$function", "$accumulator", "$currentOp", "$listSessions"}
+_BLOCKED = {
+    "$out",
+    "$merge",
+    "$where",
+    "$function",
+    "$accumulator",
+    "$currentOp",
+    "$listSessions",
+}
 _FOREIGN = {"$lookup": "from", "$graphLookup": "from", "$unionWith": "coll"}
 _SYSTEM_DBS = {"admin", "local", "config"}
 _TYPE_NAMES = {
-    type(None): "null", bool: "bool", int: "int", float: "double", str: "string",
-    datetime: "date", dict: "object", list: "array",
+    type(None): "null",
+    bool: "bool",
+    int: "int",
+    float: "double",
+    str: "string",
+    datetime: "date",
+    dict: "object",
+    list: "array",
 }
 
 _clients: dict = {}
 _lock = threading.Lock()
 
 
-def _client(uri: str):
+def _client(uri: str) -> MongoClient:
     # Giữ client theo URI: pymongo tự quản lý pool kết nối. mongomock (dùng để test) giữ dữ
     # liệu trong chính client, nên cũng phải dùng lại đúng client đó.
     with _lock:
@@ -60,30 +77,42 @@ def _database_name(uri: str, database: str) -> str:
         return database.strip()
     if uri.startswith("mongomock://"):
         return uri.removeprefix("mongomock://").strip("/") or "test"
-    return parse_uri(uri).get("database") or ""
+    return uri_parser.parse_uri(uri).get("database") or ""
 
 
-def probe(type_: AgentDataSourceTypeEnum, uri: str, database: str):
+def probe(
+    type_: AgentDataSourceTypeEnum, uri: str, database: str
+) -> AgentDataSourceProbeDto:
+    """Kết nối thử và liệt kê database cùng bảng có thể đọc."""
     try:
         client = _client(uri)
         name = _database_name(uri, database)
         try:
-            databases = sorted(d for d in client.list_database_names() if d not in _SYSTEM_DBS)
+            databases = sorted(
+                d for d in client.list_database_names() if d not in _SYSTEM_DBS
+            )
         except OperationFailure:
-            databases = []  # tài khoản chỉ có quyền trên một database: không liệt kê được
+            databases = (
+                []
+            )  # tài khoản chỉ có quyền trên một database: không liệt kê được
         if not name and databases:
             name = databases[0]
         if not name:
             raise ValueError("Add the database name to the URI or pick one")
         tables = sorted(
-            c for c in client[name].list_collection_names() if not c.startswith("system.")
+            c
+            for c in client[name].list_collection_names()
+            if not c.startswith("system.")
         )
     except PyMongoError as e:
         raise ValueError(f"MongoDB: {e}") from e
-    return name, databases, tables
+    return AgentDataSourceProbeDto(name, databases, tables)
 
 
-def inspect(type_: AgentDataSourceTypeEnum, uri: str, database: str, tables: list[str]):
+def inspect(
+    type_: AgentDataSourceTypeEnum, uri: str, database: str, tables: list[str]
+) -> list[AgentDataSourceTableSchemaModel]:
+    """Đọc schema các bảng / collection được chọn."""
     try:
         db = _client(uri)[_database_name(uri, database)]
         existing = set(db.list_collection_names())
@@ -116,11 +145,13 @@ def inspect(type_: AgentDataSourceTypeEnum, uri: str, database: str, tables: lis
 def _check_field(field: str, hidden: set[str]) -> None:
     field = field.lstrip("$")
     # "user.password" cũng là đọc field ẩn "password": xét từng đoạn của đường dẫn.
-    if any(agent_connectors.is_hidden(part, hidden) for part in field.split(".") if part):
+    if any(
+        agent_connectors.is_hidden(part, hidden) for part in field.split(".") if part
+    ):
         raise ValueError(f"Field {field!r} is hidden and cannot be used")
 
 
-def _check(node, allowed: set[str], hidden: set[str]) -> None:
+def _check(node: object, allowed: set[str], hidden: set[str]) -> None:
     """Duyệt đệ quy pipeline, ném ValueError khi gặp thứ bị chặn."""
     if isinstance(node, dict):
         for key, value in node.items():
@@ -142,7 +173,10 @@ def _check(node, allowed: set[str], hidden: set[str]) -> None:
         _check_field(node, hidden)
 
 
-def run(type_: AgentDataSourceTypeEnum, source: dict, tool_input: dict):
+def run(
+    type_: AgentDataSourceTypeEnum, source: dict, tool_input: dict
+) -> AgentDataSourceQueryDto:
+    """Kiểm tra và chạy truy vấn chỉ đọc trong phạm vi được phép."""
     collection = str(tool_input.get("collection", "")).strip()
     allowed = {t["name"] for t in agent_connectors.allowed_tables(source)}
     if collection not in allowed:
@@ -158,7 +192,9 @@ def run(type_: AgentDataSourceTypeEnum, source: dict, tool_input: dict):
     if isinstance(pipeline, dict):
         pipeline = [pipeline]
     if not isinstance(pipeline, list) or not all(
-        isinstance(stage, dict) and len(stage) == 1 and next(iter(stage)).startswith("$")
+        isinstance(stage, dict)
+        and len(stage) == 1
+        and next(iter(stage)).startswith("$")
         for stage in pipeline
     ):
         raise ValueError('pipeline must be a list of stages, e.g. [{"$match": {...}}]')
@@ -174,7 +210,9 @@ def run(type_: AgentDataSourceTypeEnum, source: dict, tool_input: dict):
 
     limit = source.get("row_limit", 50)
     try:
-        db = _client(source["uri"])[_database_name(source["uri"], source.get("database", ""))]
+        db = _client(source["uri"])[
+            _database_name(source["uri"], source.get("database", ""))
+        ]
         docs = list(
             db[collection].aggregate(
                 [*pipeline, {"$limit": limit + 1}],
@@ -184,4 +222,6 @@ def run(type_: AgentDataSourceTypeEnum, source: dict, tool_input: dict):
     except PyMongoError as e:
         raise ValueError(f"MongoDB: {e}") from e
     rows = [agent_connectors.to_json(doc, hidden) for doc in docs[:limit]]
-    return query, agent_connectors.columns_of(rows), rows, len(docs) > limit
+    return AgentDataSourceQueryDto(
+        query, agent_connectors.columns_of(rows), rows, len(docs) > limit
+    )

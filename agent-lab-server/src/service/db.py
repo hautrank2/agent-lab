@@ -10,6 +10,7 @@ Biến môi trường (file agent-lab-server/.env):
 Collections: knowledge_bases, documents, chunks, agents, conversations, messages.
 Client được tạo lười ở lần gọi đầu; kết nối lỗi thì lần gọi sau thử lại.
 """
+
 import os
 import threading
 from collections.abc import Callable
@@ -18,6 +19,7 @@ from datetime import datetime, timezone
 from bson import ObjectId
 from bson.errors import InvalidId
 from pymongo import ASCENDING, DESCENDING, MongoClient
+from pymongo.collection import Collection
 from pymongo.database import Database
 
 from schemas import (
@@ -43,17 +45,24 @@ class NotFoundError(LookupError):
 
 # ======================= Cấu hình =======================
 
+
 def _uri() -> str:
     return os.getenv("MONGODB_URI", "").strip()
 
 
 def db_name() -> str:
+    """Tên database cấu hình qua môi trường hoặc mặc định."""
     return os.getenv("MONGODB_DB", "").strip() or DEFAULT_DB_NAME
 
 
 def vector_mode() -> AgentVectorSearchModeEnum:
+    """Chế độ tìm vector đang cấu hình cho server."""
     value = os.getenv("AGENT_VECTOR_SEARCH", "").strip().lower()
-    return AgentVectorSearchModeEnum.atlas if value == "atlas" else AgentVectorSearchModeEnum.local
+    return (
+        AgentVectorSearchModeEnum.atlas
+        if value == "atlas"
+        else AgentVectorSearchModeEnum.local
+    )
 
 
 def atlas_index_name(model: AgentEmbeddingModelEnum) -> str:
@@ -72,29 +81,16 @@ def vector_key(model: AgentEmbeddingModelEnum) -> str:
 
 
 def vector_path(model: AgentEmbeddingModelEnum) -> str:
+    """Đường dẫn field vector theo model embedding."""
     return f"vectors.{vector_key(model)}"
 
 
 # ======================= Kết nối =======================
 
+
 def register_on_connect(callback: Callable[[], None]) -> None:
     """Đăng ký việc cần làm ngay sau lần kết nối đầu (vd xếp lại hàng tài liệu dang dở)."""
     _on_connect.append(callback)
-
-
-def _ensure_indexes(db: Database) -> None:
-    db.knowledge_bases.create_index([("created_at", DESCENDING)])
-    db.documents.create_index([("kb_id", ASCENDING), ("created_at", DESCENDING)])
-    # Cùng một file (theo nội dung) chỉ có một bản trong mỗi kho.
-    db.documents.create_index([("kb_id", ASCENDING), ("content_hash", ASCENDING)], unique=True)
-    db.documents.create_index([("status", ASCENDING)])
-    db.chunks.create_index([("kb_id", ASCENDING), ("embedding_model", ASCENDING)])
-    db.chunks.create_index([("document_id", ASCENDING), ("index", ASCENDING)])
-    db.agents.create_index([("updated_at", DESCENDING)])
-    db.conversations.create_index([("agent_id", ASCENDING), ("updated_at", DESCENDING)])
-    db.conversations.create_index([("updated_at", DESCENDING)])
-    db.messages.create_index([("conversation_id", ASCENDING), ("created_at", ASCENDING)])
-    db.data_sources.create_index([("updated_at", DESCENDING)])
 
 
 def get_db() -> Database:
@@ -124,7 +120,25 @@ def get_db() -> Database:
                 uri, serverSelectionTimeoutMS=5000, appname="ai4us-agent", tz_aware=True
             )
         db = client[db_name()]
-        _ensure_indexes(db)  # lệnh đầu tiên chạm server — URI sai sẽ lỗi ở đây
+        # Tạo index ở lần kết nối đầu; URI sai sẽ lỗi trước khi cache database.
+        db.knowledge_bases.create_index([("created_at", DESCENDING)])
+        db.documents.create_index([("kb_id", ASCENDING), ("created_at", DESCENDING)])
+        # Cùng một file (theo nội dung) chỉ có một bản trong mỗi kho.
+        db.documents.create_index(
+            [("kb_id", ASCENDING), ("content_hash", ASCENDING)], unique=True
+        )
+        db.documents.create_index([("status", ASCENDING)])
+        db.chunks.create_index([("kb_id", ASCENDING), ("embedding_model", ASCENDING)])
+        db.chunks.create_index([("document_id", ASCENDING), ("index", ASCENDING)])
+        db.agents.create_index([("updated_at", DESCENDING)])
+        db.conversations.create_index(
+            [("agent_id", ASCENDING), ("updated_at", DESCENDING)]
+        )
+        db.conversations.create_index([("updated_at", DESCENDING)])
+        db.messages.create_index(
+            [("conversation_id", ASCENDING), ("created_at", ASCENDING)]
+        )
+        db.data_sources.create_index([("updated_at", DESCENDING)])
         _db = db
 
     for callback in _on_connect:
@@ -135,7 +149,11 @@ def get_db() -> Database:
 def status() -> AgentDatabaseStatusModel:
     """Trạng thái kết nối để hiện trên UI (không bao giờ ném lỗi)."""
     uri = _uri()
-    mode = "none" if not uri else "mongomock" if uri.startswith("mongomock://") else "mongodb"
+    mode = (
+        "none"
+        if not uri
+        else "mongomock" if uri.startswith("mongomock://") else "mongodb"
+    )
     base = {"database": db_name(), "mode": mode, "vector_search": vector_mode()}
     if not uri:
         return AgentDatabaseStatusModel(
@@ -154,7 +172,9 @@ def status() -> AgentDatabaseStatusModel:
 
 # ======================= Helper =======================
 
+
 def now() -> datetime:
+    """Thời gian UTC có timezone để lưu MongoDB."""
     return datetime.now(timezone.utc)
 
 
@@ -166,7 +186,10 @@ def oid(value: str, what: str = "Item") -> ObjectId:
         raise NotFoundError(f"{what} not found")
 
 
-def find_or_404(collection, _id: ObjectId, what: str, projection: dict | None = None) -> dict:
+def find_or_404(
+    collection: Collection, _id: ObjectId, what: str, projection: dict | None = None
+) -> dict:
+    """Đọc bản ghi hoặc báo không tìm thấy cho tầng API."""
     doc = collection.find_one({"_id": _id}, projection)
     if doc is None:
         raise NotFoundError(f"{what} not found")

@@ -208,6 +208,7 @@ Bài học: **điểm tuyệt đối không so được giữa các model** (e5 
 |------|-----------|---------|
 | Kiểu dữ liệu | `src/schemas/` | `src/types/agent.ts` |
 | Endpoint / client API | `src/api/agent.py` | `src/lib/agent-api.ts` |
+| Helper HTTP (lỗi service, đọc upload có giới hạn) | `src/api/common.py` | — |
 | MongoDB, index, cấu hình | `src/service/db.py` | trạng thái DB ở chân sidebar |
 | Tách chữ + chia chunk | `src/service/ingestion/extract.py`, `ingestion/chunking.py` | `app/lab/_components/chunking-lab/` |
 | Embedding | `src/service/ingestion/embedding.py` | `app/lab/_components/embedding-lab/` |

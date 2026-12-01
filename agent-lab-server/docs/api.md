@@ -64,6 +64,8 @@ Server khởi động lại giữa chừng → tài liệu `processing`/`queued`
 - Body JSON (trừ upload: `multipart/form-data`). Id là chuỗi ObjectId 24 ký tự hex.
 - Lỗi: JSON `{ "detail": "..." }` — `400` dữ liệu sai · `404` không tồn tại · `422` validation (detail là mảng) · `502` LLM báo lỗi (ask) · `503` chưa cấu hình / mất kết nối MongoDB.
 - Mọi endpoint là `def` (threadpool) — embedding và pymongo không chặn event loop.
+- Lỗi không dự kiến trả `500` với `{"detail": "Internal server error"}`;
+  chi tiết exception được ghi vào log server.
 
 ---
 

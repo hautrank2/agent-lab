@@ -1,4 +1,5 @@
 """Cấu hình tĩnh (model embedding, provider LLM, giới hạn upload) và số liệu tổng quan."""
+
 from schemas import (
     AgentConfigModel,
     AgentDocumentStatusEnum,
@@ -13,7 +14,10 @@ from service.ingestion import embedding as agent_embedding
 from service import kb as agent_kb
 from service import llm as agent_llm
 from service import profiles as agent_profiles
+
+
 def config() -> AgentConfigModel:
+    """Cấu hình công khai cho studio, không trả API key."""
     return AgentConfigModel(
         embeddings=[
             AgentEmbeddingInfoModel(
@@ -37,6 +41,7 @@ def config() -> AgentConfigModel:
 
 
 def overview() -> AgentOverviewModel:
+    """Trạng thái database và thống kê các thực thể của studio."""
     database = agent_db.status()
     if not database.connected:
         return AgentOverviewModel(database=database, counts=None)

@@ -5,6 +5,7 @@ src/
 ├── main.py           # FastAPI app, CORS, /health
 ├── api/
 │   ├── __init__.py   # api_router prefix /api
+│   ├── common.py     # chuẩn hoá lỗi service, đọc upload có giới hạn
 │   └── agent.py      # mọi endpoint RAG Studio
 ├── service/
 │   ├── db.py  kb.py  profiles.py  data_sources.py  lab.py  config.py
@@ -19,6 +20,8 @@ src/
 ## Tách file
 
 - Một module một trách nhiệm. File dài quá (~400 dòng) hoặc gánh nhiều việc thì tách.
+- Một domain một router; Agent là domain duy nhất nên giữ `api/agent.py`.
+  Helper HTTP dùng chung đặt trong `api/common.py`, không đặt nghiệp vụ ở router.
 - Nhóm module theo **giai đoạn xử lý** thành package con khi một giai đoạn có từ 3 module
   trở lên (`ingestion`, `rag`) hoặc có nhiều cách làm cùng một việc (`llm`: mỗi nhà cung cấp
   một file, `__init__.py` chỉ chọn provider; `connectors`: mỗi họ database một file — SQL dùng
@@ -46,6 +49,8 @@ src/
   (`from schemas.enums import ...`), tránh import vòng.
 - `schemas/__init__.py` **re-export toàn bộ** type; `api` / `service` import từ package:
   `from schemas import AgentKnowledgeBaseModel`.
+- Kết quả connector dùng DTO có tên: `AgentDataSourceProbeDto` và
+  `AgentDataSourceQueryDto`; không trả tuple trần cho tầng gọi.
 - Đổi tên type làm đổi tên component trong OpenAPI (không đổi JSON). Kiểm tra `../agent-lab-client/src/types/agent.ts`.
 
 ## Sau khi refactor

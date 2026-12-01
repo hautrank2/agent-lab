@@ -7,6 +7,7 @@
   vì tài liệu ghi "2026-11-29" chứ không ghi "yesterday". Đây là dạng đơn giản nhất của
   query rewriting — viết lại câu hỏi cho khớp cách tài liệu được viết.
 """
+
 import os
 import re
 from datetime import date, timedelta
@@ -22,6 +23,7 @@ _PATTERNS: list[tuple[re.Pattern, str]] = [
 
 
 def today() -> date:
+    """Ngày cố định qua AGENT_TODAY hoặc ngày hiện tại của server."""
     value = os.getenv("AGENT_TODAY", "").strip()
     if value:
         try:

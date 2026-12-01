@@ -7,6 +7,7 @@ lúc trả lời nên không phải đọc lại database ở mỗi câu hỏi.
 Tính năng tắt mặc định (AGENT_DATA_SOURCES=1 để bật): API của RAG Studio không có đăng nhập,
 nên một server deploy công khai không được giữ URI database của ai.
 """
+
 import os
 import time
 
@@ -15,6 +16,7 @@ from schemas import (
     AgentDataSourceModel,
     AgentDataSourceProbeModel,
     AgentDataSourceProbeRequestModel,
+    AgentDataSourceTableSchemaModel,
     AgentDataSourceTypeEnum,
     AgentDataSourceUpdateModel,
 )
@@ -22,13 +24,28 @@ from service import connectors as agent_connectors
 from service import db as agent_db
 
 FIELDS = (
-    "name", "description", "type", "database", "all_tables", "tables", "row_limit", "timeout_s",
+    "name",
+    "description",
+    "type",
+    "database",
+    "all_tables",
+    "tables",
+    "row_limit",
+    "timeout_s",
 )
-MAX_ALL_TABLES = 100  # all_tables: đọc schema tối đa chừng này bảng (prompt không phình quá)
+MAX_ALL_TABLES = (
+    100  # all_tables: đọc schema tối đa chừng này bảng (prompt không phình quá)
+)
 
 
 def enabled() -> bool:
-    return os.getenv("AGENT_DATA_SOURCES", "").strip().lower() in ("1", "true", "yes", "on")
+    """Kiểm tra server đã bật truy vấn data source hay chưa."""
+    return os.getenv("AGENT_DATA_SOURCES", "").strip().lower() in (
+        "1",
+        "true",
+        "yes",
+        "on",
+    )
 
 
 def require_enabled() -> None:
@@ -57,6 +74,7 @@ def _model(record: dict, n_agents: int) -> AgentDataSourceModel:
 
 
 def get_record(source_id: str) -> dict:
+    """Đọc record data source nội bộ, bao gồm URI kết nối."""
     db = agent_db.get_db()
     return agent_db.find_or_404(
         db.data_sources, agent_db.oid(source_id, "Data source"), "Data source"
@@ -64,10 +82,13 @@ def get_record(source_id: str) -> dict:
 
 
 def list_data_sources() -> list[AgentDataSourceModel]:
+    """Liệt kê data source với URI đã che mật khẩu."""
     require_enabled()
     db = agent_db.get_db()
     counts: dict = {}
-    for agent in db.agents.find({"data_source_ids.0": {"$exists": True}}, {"data_source_ids": 1}):
+    for agent in db.agents.find(
+        {"data_source_ids.0": {"$exists": True}}, {"data_source_ids": 1}
+    ):
         for source_id in agent["data_source_ids"]:
             counts[source_id] = counts.get(source_id, 0) + 1
     return [
@@ -77,6 +98,7 @@ def list_data_sources() -> list[AgentDataSourceModel]:
 
 
 def get_data_source(source_id: str) -> AgentDataSourceModel:
+    """Đọc cấu hình và số agent đang dùng một data source."""
     require_enabled()
     record = get_record(source_id)
     n = agent_db.get_db().agents.count_documents({"data_source_ids": record["_id"]})
@@ -100,11 +122,11 @@ def probe(body: AgentDataSourceProbeRequestModel) -> AgentDataSourceProbeModel:
             raise ValueError("Enter a new URI when changing the database type")
         uri = record["uri"]
     started = time.perf_counter()
-    database, databases, tables = agent_connectors.probe(body.type, uri, body.database)
+    result = agent_connectors.probe(body.type, uri, body.database)
     return AgentDataSourceProbeModel(
-        database=database,
-        databases=databases,
-        tables=tables,
+        database=result.database,
+        databases=result.databases,
+        tables=result.tables,
         elapsed_ms=round((time.perf_counter() - started) * 1000, 1),
     )
 
@@ -117,15 +139,23 @@ def _clean_tables(tables: list[dict]) -> list[dict]:
         if name and name not in seen:
             seen.add(name)
             hidden = [f.strip() for f in table.get("hidden_fields", []) if f.strip()]
-            result.append({
-                "name": name,
-                "description": table.get("description", "").strip(),
-                "hidden_fields": list(dict.fromkeys(hidden)),
-            })
+            result.append(
+                {
+                    "name": name,
+                    "description": table.get("description", "").strip(),
+                    "hidden_fields": list(dict.fromkeys(hidden)),
+                }
+            )
     return result
 
 
-def _inspect(type_: AgentDataSourceTypeEnum, uri: str, database: str, tables: list[dict], all_tables: bool):
+def _inspect(
+    type_: AgentDataSourceTypeEnum,
+    uri: str,
+    database: str,
+    tables: list[dict],
+    all_tables: bool,
+) -> list[AgentDataSourceTableSchemaModel]:
     """
     Đọc schema bảng được phép. `all_tables`: liệt kê mọi bảng của database rồi đọc hết.
 
@@ -133,16 +163,20 @@ def _inspect(type_: AgentDataSourceTypeEnum, uri: str, database: str, tables: li
         ValueError: không kết nối được, bảng không tồn tại, hoặc quá MAX_ALL_TABLES bảng
     """
     if all_tables:
-        _, _, names = agent_connectors.probe(type_, uri, database)
+        names = agent_connectors.probe(type_, uri, database).tables
         if len(names) > MAX_ALL_TABLES:
             raise ValueError(
                 f"The database has {len(names)} tables — select up to {MAX_ALL_TABLES} instead"
             )
         if not names:
             raise ValueError("The database has no tables")
-        tables = agent_connectors.allowed_tables({
-            "all_tables": True, "tables": tables, "table_schemas": [{"name": n} for n in names],
-        })
+        tables = agent_connectors.allowed_tables(
+            {
+                "all_tables": True,
+                "tables": tables,
+                "table_schemas": [{"name": n} for n in names],
+            }
+        )
     elif not tables:
         raise ValueError("Select at least one table, or read all tables")
     return agent_connectors.inspect(type_, uri, database, tables)
@@ -174,7 +208,9 @@ def create_data_source(body: AgentDataSourceCreateModel) -> AgentDataSourceModel
     return get_data_source(str(result.inserted_id))
 
 
-def update_data_source(source_id: str, body: AgentDataSourceUpdateModel) -> AgentDataSourceModel:
+def update_data_source(
+    source_id: str, body: AgentDataSourceUpdateModel
+) -> AgentDataSourceModel:
     """
     Đổi URI / database / bảng thì kết nối và đọc lại schema.
 
@@ -196,7 +232,10 @@ def update_data_source(source_id: str, body: AgentDataSourceUpdateModel) -> Agen
     if changes.keys() & {"uri", "database", "tables", "all_tables"}:
         merged = {**record, **changes}
         schemas = _inspect(
-            type_, merged["uri"], merged["database"], merged["tables"],
+            type_,
+            merged["uri"],
+            merged["database"],
+            merged["tables"],
             merged.get("all_tables", False),
         )
         changes["table_schemas"] = [s.model_dump() for s in schemas]
@@ -212,13 +251,21 @@ def refresh_schema(source_id: str) -> AgentDataSourceModel:
     require_enabled()
     record = get_record(source_id)
     schemas = _inspect(
-        AgentDataSourceTypeEnum(record["type"]), record["uri"], record["database"],
-        record["tables"], record.get("all_tables", False),
+        AgentDataSourceTypeEnum(record["type"]),
+        record["uri"],
+        record["database"],
+        record["tables"],
+        record.get("all_tables", False),
     )
     now = agent_db.now()
     agent_db.get_db().data_sources.update_one(
         {"_id": record["_id"]},
-        {"$set": {"table_schemas": [s.model_dump() for s in schemas], "inspected_at": now}},
+        {
+            "$set": {
+                "table_schemas": [s.model_dump() for s in schemas],
+                "inspected_at": now,
+            }
+        },
     )
     return get_data_source(source_id)
 
@@ -229,6 +276,7 @@ def delete_data_source(source_id: str) -> None:
     db = agent_db.get_db()
     record = get_record(source_id)
     db.agents.update_many(
-        {"data_source_ids": record["_id"]}, {"$pull": {"data_source_ids": record["_id"]}}
+        {"data_source_ids": record["_id"]},
+        {"$pull": {"data_source_ids": record["_id"]}},
     )
     db.data_sources.delete_one({"_id": record["_id"]})

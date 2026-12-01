@@ -20,6 +20,14 @@ openai + anthropic (gọi LLM), psycopg / PyMySQL / sqlglot (data source). Khôn
 - API: `docs/api.md` — cập nhật khi đổi API.
 - Kiến trúc RAG: `docs/rag-guide.md`; ghi chú chunking / embedding: `docs/chunking-va-embedding.md`.
 
+## Rules
+
+- Bám theo convention Python của `D:/web/ai4us/py-server`; các rule áp dụng cho
+  repo này nằm trong `.claude/rules/`, được import ở đầu file.
+- Giữ cấu trúc dành cho một domain Agent: router `api/agent.py`, helper HTTP
+  dùng chung ở `api/common.py`, nghiệp vụ ở `service/`, kiểu dữ liệu ở `schemas/`.
+- Không sao chép các phần media / face / HLS của server tham chiếu.
+
 ## Verification
 
 ```

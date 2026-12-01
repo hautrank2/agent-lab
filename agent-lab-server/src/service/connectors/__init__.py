@@ -7,13 +7,17 @@ Package này chỉ chọn connector theo loại và gom các quy tắc dùng chu
 field luôn bị ẩn, đổi giá trị sang JSON). Mỗi connector tự chặn câu lệnh ghi; tài khoản
 trong URI vẫn nên là tài khoản chỉ đọc — đó mới là lớp bảo vệ chắc chắn nhất.
 """
+
 import re
 from datetime import date, datetime, time
 from decimal import Decimal
-from urllib.parse import urlsplit, urlunsplit
+from types import ModuleType
+from urllib import parse
 from uuid import UUID
 
 from schemas import (
+    AgentDataSourceProbeDto,
+    AgentDataSourceQueryDto,
     AgentDataSourceTableSchemaModel,
     AgentDataSourceTypeEnum,
 )
@@ -25,7 +29,9 @@ URI_SCHEMES: dict[AgentDataSourceTypeEnum, tuple[str, ...]] = {
 }
 
 # Field có tên thế này luôn bị ẩn, kể cả khi người cấu hình quên khai báo.
-_ALWAYS_HIDDEN = re.compile(r"pass(word|wd)?$|password|secret|token|api_?key|salt|otp", re.I)
+_ALWAYS_HIDDEN = re.compile(
+    r"pass(word|wd)?$|password|secret|token|api_?key|salt|otp", re.I
+)
 _MAX_TEXT = 500  # cắt chuỗi rất dài (mô tả, log…) để kết quả gửi LLM không phình
 
 
@@ -35,39 +41,51 @@ def check_uri(type_: AgentDataSourceTypeEnum, uri: str) -> str:
         ValueError: URI không khớp loại database
     """
     uri = uri.strip()
-    scheme = urlsplit(uri).scheme.lower()
+    scheme = parse.urlsplit(uri).scheme.lower()
     if scheme not in URI_SCHEMES[type_]:
-        expected = " or ".join(f"{s}://" for s in URI_SCHEMES[type_] if s != "mongomock")
+        expected = " or ".join(
+            f"{s}://" for s in URI_SCHEMES[type_] if s != "mongomock"
+        )
         raise ValueError(f"A {type_.value} URI must start with {expected}")
     return uri
 
 
 def mask_uri(uri: str) -> str:
     """mongodb://user:secret@host → mongodb://user:****@host (cả query `password=`)."""
-    parts = urlsplit(uri)
+    parts = parse.urlsplit(uri)
     netloc = parts.netloc
     if "@" in netloc:
         auth, host = netloc.rsplit("@", 1)
         user = auth.split(":", 1)[0]
         netloc = f"{user}:****@{host}" if ":" in auth else f"{user}@{host}"
     query = re.sub(r"(?i)(password|pwd)=[^&]*", r"\1=****", parts.query)
-    return urlunsplit((parts.scheme, netloc, parts.path, query, ""))
+    return parse.urlunsplit((parts.scheme, netloc, parts.path, query, ""))
 
 
 def is_hidden(field: str, hidden: set[str]) -> bool:
+    """Kiểm tra field bị ẩn theo cấu hình hoặc quy tắc mặc định."""
     return field.lower() in hidden or bool(_ALWAYS_HIDDEN.search(field))
 
 
 def hidden_set(tables: list[dict]) -> set[str]:
     """Mọi field bị ẩn của data source (chữ thường). Gộp chung các bảng cho đơn giản và an toàn."""
-    return {f.strip().lower() for t in tables for f in t.get("hidden_fields", []) if f.strip()}
+    return {
+        f.strip().lower()
+        for t in tables
+        for f in t.get("hidden_fields", [])
+        if f.strip()
+    }
 
 
-def to_json(value, hidden: set[str]):
+def to_json(
+    value: object, hidden: set[str]
+) -> dict | list | str | int | float | bool | None:
     """Đổi giá trị từ driver sang JSON (ObjectId, Decimal, datetime…) và bỏ field bị ẩn."""
     if isinstance(value, dict):
         return {
-            str(k): to_json(v, hidden) for k, v in value.items() if not is_hidden(str(k), hidden)
+            str(k): to_json(v, hidden)
+            for k, v in value.items()
+            if not is_hidden(str(k), hidden)
         }
     if isinstance(value, (list, tuple)):
         return [to_json(v, hidden) for v in value]
@@ -86,7 +104,7 @@ def to_json(value, hidden: set[str]):
     return str(value)  # ObjectId, Decimal128, Timestamp…
 
 
-def _connector(type_: AgentDataSourceTypeEnum):
+def _connector(type_: AgentDataSourceTypeEnum) -> ModuleType:
     if type_ == AgentDataSourceTypeEnum.mongodb:
         from service.connectors import mongo as connector_mongo
 
@@ -96,9 +114,11 @@ def _connector(type_: AgentDataSourceTypeEnum):
     return connector_sql
 
 
-def probe(type_: AgentDataSourceTypeEnum, uri: str, database: str) -> tuple[str, list[str], list[str]]:
+def probe(
+    type_: AgentDataSourceTypeEnum, uri: str, database: str
+) -> AgentDataSourceProbeDto:
     """
-    Kết nối thử: (database đang xem, các database, các bảng của database đó).
+    Kết nối thử: database đang xem, các database và các bảng của database đó.
 
     Raises:
         ValueError: URI sai, không kết nối được, sai mật khẩu…
@@ -115,16 +135,18 @@ def inspect(
     Raises:
         ValueError: không kết nối được, hoặc có bảng không tồn tại
     """
-    schemas = _connector(type_).inspect(type_, uri, database, [t["name"] for t in tables])
+    schemas = _connector(type_).inspect(
+        type_, uri, database, [t["name"] for t in tables]
+    )
     hidden = hidden_set(tables)
     for schema in schemas:
         schema.fields = [f for f in schema.fields if not is_hidden(f.name, hidden)]
     return schemas
 
 
-def run(source: dict, tool_input: dict) -> tuple[str, list[str], list[dict], bool]:
+def run(source: dict, tool_input: dict) -> AgentDataSourceQueryDto:
     """
-    Chạy một truy vấn chỉ đọc trên data source: (câu truy vấn hiển thị, cột, dòng, bị cắt?).
+    Chạy truy vấn chỉ đọc, trả query, cột, dòng và trạng thái giới hạn kết quả.
 
     Raises:
         ValueError: truy vấn không hợp lệ / bị chặn, hoặc database báo lỗi
@@ -142,7 +164,10 @@ def allowed_tables(source: dict) -> list[dict]:
         return source["tables"]
     config = {t["name"]: t for t in source["tables"]}
     names = [s["name"] for s in source.get("table_schemas", [])]
-    return [config.get(n, {"name": n, "description": "", "hidden_fields": []}) for n in names]
+    return [
+        config.get(n, {"name": n, "description": "", "hidden_fields": []})
+        for n in names
+    ]
 
 
 def columns_of(rows: list[dict]) -> list[str]:

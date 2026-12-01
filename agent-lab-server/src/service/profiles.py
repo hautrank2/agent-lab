@@ -4,6 +4,7 @@ Một agent không chứa dữ liệu riêng; nó chỉ trỏ tới các knowled
 agent có thể dùng chung một kho với prompt / model khác nhau — đó là cách so
 sánh model và cách ra lệnh trên cùng tài liệu.
 """
+
 from bson import ObjectId
 
 from schemas import (
@@ -36,7 +37,9 @@ def _department_prompt(role: str, rules: list[str]) -> str:
 # Mẫu system prompt theo phòng ban (client hiện thành chip). Luật phòng ban là quy ước
 # trả lời chung của một công ty, không gắn với dữ liệu demo cụ thể.
 PROMPT_PRESETS: list[AgentLlmPromptPresetModel] = [
-    AgentLlmPromptPresetModel(id="general", label="General", prompt=DEFAULT_SYSTEM_PROMPT),
+    AgentLlmPromptPresetModel(
+        id="general", label="General", prompt=DEFAULT_SYSTEM_PROMPT
+    ),
     AgentLlmPromptPresetModel(
         id="hr",
         label="HR",
@@ -104,8 +107,18 @@ PROMPT_PRESETS: list[AgentLlmPromptPresetModel] = [
 ]
 
 AGENT_FIELDS = (
-    "name", "description", "color", "provider", "model", "base_url", "system_prompt", "temperature",
-    "top_k", "min_score", "history_turns", "suggestions",
+    "name",
+    "description",
+    "color",
+    "provider",
+    "model",
+    "base_url",
+    "system_prompt",
+    "temperature",
+    "top_k",
+    "min_score",
+    "history_turns",
+    "suggestions",
 )
 
 
@@ -115,7 +128,9 @@ def _ref_ids(collection: str, ids: list[str], what: str) -> list[ObjectId]:
     object_ids = [agent_db.oid(i, what) for i in unique]
     found = {
         doc["_id"]
-        for doc in agent_db.get_db()[collection].find({"_id": {"$in": object_ids}}, {"_id": 1})
+        for doc in agent_db.get_db()[collection].find(
+            {"_id": {"$in": object_ids}}, {"_id": 1}
+        )
     }
     missing = [str(i) for i in object_ids if i not in found]
     if missing:
@@ -140,11 +155,13 @@ def _model(agent: dict, n_conversations: int) -> AgentProfileModel:
 
 
 def get_agent_record(agent_id: str) -> dict:
+    """Đọc record agent nội bộ hoặc báo không tìm thấy."""
     db = agent_db.get_db()
     return agent_db.find_or_404(db.agents, agent_db.oid(agent_id, "Agent"), "Agent")
 
 
 def list_agents() -> list[AgentProfileModel]:
+    """Liệt kê cấu hình agent cùng số hội thoại."""
     db = agent_db.get_db()
     agents = list(db.agents.find().sort("updated_at", -1))
     counts: dict = {}
@@ -154,6 +171,7 @@ def list_agents() -> list[AgentProfileModel]:
 
 
 def get_agent(agent_id: str) -> AgentProfileModel:
+    """Đọc cấu hình công khai của một agent."""
     agent = get_agent_record(agent_id)
     n = agent_db.get_db().conversations.count_documents({"agent_id": agent["_id"]})
     return _model(agent, n)
@@ -176,6 +194,7 @@ def _llm_fields(provider: str, model: str, base_url: str) -> dict:
 
 
 def create_agent(body: AgentProfileCreateModel) -> AgentProfileModel:
+    """Kiểm tra cấu hình và tạo agent trong MongoDB."""
     now = agent_db.now()
     data = body.model_dump(mode="json")
     record = {
@@ -183,8 +202,12 @@ def create_agent(body: AgentProfileCreateModel) -> AgentProfileModel:
         "name": body.name.strip(),
         **_llm_fields(data["provider"], body.model, body.base_url),
         "suggestions": _clean_suggestions(body.suggestions),
-        "knowledge_base_ids": _ref_ids("knowledge_bases", body.knowledge_base_ids, "Knowledge base"),
-        "data_source_ids": _ref_ids("data_sources", body.data_source_ids, "Data source"),
+        "knowledge_base_ids": _ref_ids(
+            "knowledge_bases", body.knowledge_base_ids, "Knowledge base"
+        ),
+        "data_source_ids": _ref_ids(
+            "data_sources", body.data_source_ids, "Data source"
+        ),
         "created_at": now,
         "updated_at": now,
     }
@@ -193,6 +216,7 @@ def create_agent(body: AgentProfileCreateModel) -> AgentProfileModel:
 
 
 def update_agent(agent_id: str, body: AgentProfileUpdateModel) -> AgentProfileModel:
+    """Kiểm tra các field thay đổi và cập nhật agent."""
     agent = get_agent_record(agent_id)
     changes = body.model_dump(mode="json", exclude_none=True)
     if "knowledge_base_ids" in changes:
@@ -200,14 +224,21 @@ def update_agent(agent_id: str, body: AgentProfileUpdateModel) -> AgentProfileMo
             "knowledge_bases", changes["knowledge_base_ids"], "Knowledge base"
         )
     if "data_source_ids" in changes:
-        changes["data_source_ids"] = _ref_ids("data_sources", changes["data_source_ids"], "Data source")
+        changes["data_source_ids"] = _ref_ids(
+            "data_sources", changes["data_source_ids"], "Data source"
+        )
     if "suggestions" in changes:
         changes["suggestions"] = _clean_suggestions(changes["suggestions"])
     if "name" in changes:
         changes["name"] = changes["name"].strip()
     if changes.keys() & {"provider", "model", "base_url"}:
-        merged = {f: changes.get(f, agent.get(f, "")) for f in ("provider", "model", "base_url")}
-        changes.update(_llm_fields(merged["provider"], merged["model"], merged["base_url"]))
+        merged = {
+            f: changes.get(f, agent.get(f, ""))
+            for f in ("provider", "model", "base_url")
+        }
+        changes.update(
+            _llm_fields(merged["provider"], merged["model"], merged["base_url"])
+        )
     agent_db.get_db().agents.update_one(
         {"_id": agent["_id"]}, {"$set": {**changes, "updated_at": agent_db.now()}}
     )
@@ -218,7 +249,9 @@ def delete_agent(agent_id: str) -> None:
     """Xoá agent cùng mọi hội thoại và tin nhắn của nó."""
     db = agent_db.get_db()
     agent = get_agent_record(agent_id)
-    conv_ids = [c["_id"] for c in db.conversations.find({"agent_id": agent["_id"]}, {"_id": 1})]
+    conv_ids = [
+        c["_id"] for c in db.conversations.find({"agent_id": agent["_id"]}, {"_id": 1})
+    ]
     db.messages.delete_many({"conversation_id": {"$in": conv_ids}})
     db.conversations.delete_many({"agent_id": agent["_id"]})
     db.agents.delete_one({"_id": agent["_id"]})

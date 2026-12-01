@@ -6,6 +6,7 @@ Mỗi loại truy vấn một tool, tham số `source_id` chọn database:
 Schema các bảng (đọc sẵn lúc lưu data source) được ghép vào system prompt để LLM viết
 truy vấn đúng tên bảng / cột mà không phải gọi thêm tool khám phá.
 """
+
 import json
 import time
 import uuid
@@ -19,7 +20,10 @@ from schemas import (
 from service import connectors as agent_connectors
 
 MAX_RESULT_CHARS = 15000  # kết quả gửi lại LLM; bảng hiện trên UI vẫn đủ row_limit dòng
-_SQL_TYPES = (AgentDataSourceTypeEnum.postgres.value, AgentDataSourceTypeEnum.mysql.value)
+_SQL_TYPES = (
+    AgentDataSourceTypeEnum.postgres.value,
+    AgentDataSourceTypeEnum.mysql.value,
+)
 
 
 def build_tools(sources: list[dict]) -> list[AgentLlmToolDto]:
@@ -28,47 +32,57 @@ def build_tools(sources: list[dict]) -> list[AgentLlmToolDto]:
     sql_ids = [str(s["_id"]) for s in sources if s["type"] in _SQL_TYPES]
     mongo = [s for s in sources if s["type"] == AgentDataSourceTypeEnum.mongodb.value]
     if sql_ids:
-        tools.append(AgentLlmToolDto(
-            name="query_sql",
-            description=(
-                "Run ONE read-only SQL SELECT on a PostgreSQL / MySQL data source listed in "
-                "the system prompt and get the rows back. Use the exact table and column names "
-                "from the schema. Prefer COUNT / SUM / GROUP BY over listing rows when the "
-                "question asks for numbers. Results are capped, so filter and aggregate."
-            ),
-            input_schema={
-                "type": "object",
-                "properties": {
-                    "source_id": {"type": "string", "enum": sql_ids},
-                    "sql": {"type": "string", "description": "A single SELECT statement"},
-                },
-                "required": ["source_id", "sql"],
-            },
-        ))
-    if mongo:
-        tools.append(AgentLlmToolDto(
-            name="query_mongo",
-            description=(
-                "Run a read-only MongoDB aggregation pipeline on one collection of a MongoDB "
-                "data source listed in the system prompt and get the documents back. Use "
-                "$match / $project / $group / $count / $sort / $lookup. Write ObjectIds as "
-                '{"$oid": "<24 hex>"} and dates as {"$date": "2026-01-31T00:00:00Z"}. Prefer '
-                "$count / $group over listing documents when the question asks for numbers."
-            ),
-            input_schema={
-                "type": "object",
-                "properties": {
-                    "source_id": {"type": "string", "enum": [str(s["_id"]) for s in mongo]},
-                    "collection": {"type": "string"},
-                    "pipeline": {
-                        "type": "array",
-                        "items": {"type": "object"},
-                        "description": 'Aggregation stages, e.g. [{"$match": {"status": "new"}}, {"$count": "n"}]',
+        tools.append(
+            AgentLlmToolDto(
+                name="query_sql",
+                description=(
+                    "Run ONE read-only SQL SELECT on a PostgreSQL / MySQL data source listed in "
+                    "the system prompt and get the rows back. Use the exact table and column names "
+                    "from the schema. Prefer COUNT / SUM / GROUP BY over listing rows when the "
+                    "question asks for numbers. Results are capped, so filter and aggregate."
+                ),
+                input_schema={
+                    "type": "object",
+                    "properties": {
+                        "source_id": {"type": "string", "enum": sql_ids},
+                        "sql": {
+                            "type": "string",
+                            "description": "A single SELECT statement",
+                        },
                     },
+                    "required": ["source_id", "sql"],
                 },
-                "required": ["source_id", "collection", "pipeline"],
-            },
-        ))
+            )
+        )
+    if mongo:
+        tools.append(
+            AgentLlmToolDto(
+                name="query_mongo",
+                description=(
+                    "Run a read-only MongoDB aggregation pipeline on one collection of a MongoDB "
+                    "data source listed in the system prompt and get the documents back. Use "
+                    "$match / $project / $group / $count / $sort / $lookup. Write ObjectIds as "
+                    '{"$oid": "<24 hex>"} and dates as {"$date": "2026-01-31T00:00:00Z"}. Prefer '
+                    "$count / $group over listing documents when the question asks for numbers."
+                ),
+                input_schema={
+                    "type": "object",
+                    "properties": {
+                        "source_id": {
+                            "type": "string",
+                            "enum": [str(s["_id"]) for s in mongo],
+                        },
+                        "collection": {"type": "string"},
+                        "pipeline": {
+                            "type": "array",
+                            "items": {"type": "object"},
+                            "description": 'Aggregation stages, e.g. [{"$match": {"status": "new"}}, {"$count": "n"}]',
+                        },
+                    },
+                    "required": ["source_id", "collection", "pipeline"],
+                },
+            )
+        )
     return tools
 
 
@@ -91,14 +105,22 @@ def system_section(sources: list[dict]) -> str:
         )
         if source.get("description"):
             lines.append(source["description"])
-        lines.append(f"At most {source.get('row_limit', 50)} rows are returned per query.")
+        lines.append(
+            f"At most {source.get('row_limit', 50)} rows are returned per query."
+        )
         schemas = {s["name"]: s for s in source.get("table_schemas", [])}
         for table in agent_connectors.allowed_tables(source):
             schema = schemas.get(table["name"], {})
-            size = f" (~{schema['n_rows']} rows)" if schema.get("n_rows") is not None else ""
+            size = (
+                f" (~{schema['n_rows']} rows)"
+                if schema.get("n_rows") is not None
+                else ""
+            )
             note = f": {table['description']}" if table.get("description") else ""
             lines.append(f"- {table['name']}{size}{note}")
-            fields = ", ".join(f"{f['name']} {f['type']}" for f in schema.get("fields", []))
+            fields = ", ".join(
+                f"{f['name']} {f['type']}" for f in schema.get("fields", [])
+            )
             if fields:
                 lines.append(f"  fields: {fields}")
     return "\n".join(lines)
@@ -114,7 +136,10 @@ def execute(sources: list[dict], name: str, tool_input: dict) -> AgentToolOutcom
         source_id=source and str(source["_id"]) or str(tool_input.get("source_id", "")),
         source_name=source["name"] if source else "?",
         source_type=source["type"] if source else None,
-        query=str(tool_input.get("sql") or json.dumps(tool_input, ensure_ascii=False, default=str)),
+        query=str(
+            tool_input.get("sql")
+            or json.dumps(tool_input, ensure_ascii=False, default=str)
+        ),
         ok=False,
     )
     started = time.perf_counter()
@@ -123,23 +148,41 @@ def execute(sources: list[dict], name: str, tool_input: dict) -> AgentToolOutcom
             raise ValueError(f"Unknown source_id. Use one of: {', '.join(by_id)}")
         expected = "query_mongo" if source["type"] == "mongodb" else "query_sql"
         if name != expected:
-            raise ValueError(f"{source['name']} is a {source['type']} source — use {expected}")
-        query, columns, rows, truncated = agent_connectors.run(source, tool_input)
-        call = call.model_copy(update={
-            "query": query, "ok": True, "columns": columns, "rows": rows, "truncated": truncated,
-        })
-        payload = {"row_count": len(rows), "truncated": truncated, "columns": columns, "rows": rows}
-        if truncated:
+            raise ValueError(
+                f"{source['name']} is a {source['type']} source — use {expected}"
+            )
+        result = agent_connectors.run(source, tool_input)
+        call = call.model_copy(
+            update={
+                "query": result.query,
+                "ok": True,
+                "columns": result.columns,
+                "rows": result.rows,
+                "truncated": result.truncated,
+            }
+        )
+        payload = {
+            "row_count": len(result.rows),
+            "truncated": result.truncated,
+            "columns": result.columns,
+            "rows": result.rows,
+        }
+        if result.truncated:
             payload["note"] = (
-                f"Only the first {len(rows)} rows are shown — there are more. "
+                f"Only the first {len(result.rows)} rows are shown — there are more. "
                 "Use COUNT / $count or tighter filters instead of reading all rows."
             )
         content = json.dumps(payload, ensure_ascii=False, default=str)
         if len(content) > MAX_RESULT_CHARS:
-            content = content[:MAX_RESULT_CHARS] + ' …(result cut; select fewer columns or rows)"'
+            content = (
+                content[:MAX_RESULT_CHARS]
+                + ' …(result cut; select fewer columns or rows)"'
+            )
         is_error = False
     except ValueError as e:
         call = call.model_copy(update={"error": str(e)})
         content, is_error = json.dumps({"error": str(e)}, ensure_ascii=False), True
     call.elapsed_ms = round((time.perf_counter() - started) * 1000, 1)
-    return AgentToolOutcomeDto(content=content, is_error=is_error, call=call.model_dump(mode="json"))
+    return AgentToolOutcomeDto(
+        content=content, is_error=is_error, call=call.model_dump(mode="json")
+    )

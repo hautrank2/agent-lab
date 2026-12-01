@@ -12,6 +12,7 @@ Quy ước đặt tên: mọi type có prefix `Agent` và suffix theo loại —
 Mỗi nhóm một file trong package này; `__init__` re-export để import gọn:
 `from schemas import AgentKnowledgeBaseModel`.
 """
+
 from schemas.enums import (
     AgentEmbeddingModelEnum,
     AgentLlmProviderEnum,
@@ -20,6 +21,9 @@ from schemas.enums import (
     AgentDataSourceTypeEnum,
 )
 from schemas.dto import (
+    AgentSqlRowsDto,
+    AgentDataSourceProbeDto,
+    AgentDataSourceQueryDto,
     AgentEmbeddingSpecDto,
     AgentLlmProviderSpecDto,
     AgentLlmTargetDto,
