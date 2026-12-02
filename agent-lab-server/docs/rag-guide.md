@@ -3,6 +3,7 @@
 Hướng dẫn đi kèm **Nimbus RAG Studio**: server `/api` + MongoDB, `agent-lab-client` với console `/` (knowledge base, agent, lab, hỏi đáp `/qa`). Mục tiêu: hiểu **embedding** và **model** qua một hệ thống hỏi đáp tài liệu có cấu trúc như dự án thật, nhìn được từng bước thay vì một hộp đen.
 
 - Tài liệu API chi tiết: [`docs/api.md`](api.md)
+- Kiến trúc tính năng hỏi đáp: [`docs/qa-architecture.md`](qa-architecture.md)
 - Chạy model khác trên máy ảo: [Gemma 3 trên Linux VM và kết nối từ Windows](agent-gemma-linux-vm.md)
 - Code: [Bản đồ code](#9-bản-đồ-code) ở cuối
 

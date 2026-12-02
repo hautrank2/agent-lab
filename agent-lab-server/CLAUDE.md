@@ -19,6 +19,7 @@ openai + anthropic (gọi LLM), psycopg / PyMySQL / sqlglot (data source). Khôn
 
 - API: `docs/api.md` — cập nhật khi đổi API.
 - Kiến trúc RAG: `docs/rag-guide.md`; ghi chú chunking / embedding: `docs/chunking-va-embedding.md`.
+- Kiến trúc Q&A (sơ đồ): `docs/qa-architecture.md`.
 
 ## Rules
 
