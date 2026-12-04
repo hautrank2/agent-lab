@@ -14,6 +14,7 @@ import Link from "next/link";
 import { AgentAvatar, agentColorsData } from "~/app/_components/agent-avatar";
 import { RangeField } from "~/app/_components/range-field";
 import { Button } from "~/components/ui/button";
+import { cardVariants } from "~/components/ui/card";
 import { Input } from "~/components/ui/input";
 import {
   Select,
@@ -28,12 +29,12 @@ import { CUSTOM_LLM_VALUE, useAgentForm } from "./hook";
 import type { AgentFormProps, FormSectionProps } from "./type";
 
 const textareaClassName =
-  "w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm leading-6 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";
+  "w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm leading-6 outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20";
 
 const FormSection = ({ title, desc, children }: FormSectionProps) => (
-  <section className="studio-form-section grid gap-4 rounded-xl border border-border bg-card p-5">
+  <section className={cn(cardVariants(), "studio-form-section grid gap-4 p-5")}>
     <div className="grid gap-0.5">
-      <h2 className="studio-serif text-lg font-semibold">{title}</h2>
+      <h2 className="studio-display text-lg font-semibold">{title}</h2>
       {desc && <p className="text-sm text-muted-foreground">{desc}</p>}
     </div>
     {children}

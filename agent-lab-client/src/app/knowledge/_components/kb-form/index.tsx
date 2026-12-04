@@ -22,7 +22,7 @@ import type { KbFormDialogProps, KbFormProps } from "./type";
 
 export const KbFormDialog = ({ open, onOpenChange, ...props }: KbFormDialogProps) => (
   <Dialog open={open} onOpenChange={onOpenChange}>
-    <DialogContent className="flex max-h-[88vh] flex-col gap-0 bg-card p-0 shadow-xl backdrop-blur-none sm:max-w-xl">
+    <DialogContent className="flex max-h-[88vh] flex-col gap-0 p-0 sm:max-w-xl">
       {/* Chỉ mount khi mở: mở lại dialog thì form khởi tạo lại từ defaultValues mới */}
       {open && <KbForm {...props} />}
     </DialogContent>
@@ -43,7 +43,7 @@ export const KbForm = (props: KbFormProps) => {
       className="studio-kb-form flex min-h-0 flex-col"
     >
       <DialogHeader className="border-b border-border px-6 py-4">
-        <DialogTitle className="studio-serif text-xl">
+        <DialogTitle className="studio-display text-xl">
           {isEdit ? "Edit knowledge base" : "Create knowledge base"}
         </DialogTitle>
         <DialogDescription>
@@ -62,7 +62,7 @@ export const KbForm = (props: KbFormProps) => {
           <textarea
             rows={2}
             placeholder="What it holds, which agents use it…"
-            className="resize-y rounded-md border border-input bg-transparent px-3 py-2 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className="resize-y rounded-md border border-input bg-transparent px-3 py-2 text-sm outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
             {...register("description")}
           />
         </label>
@@ -146,7 +146,7 @@ export const KbForm = (props: KbFormProps) => {
 
       <DialogFooter className="border-t border-border px-6 py-4">
         <DialogClose asChild>
-          <Button type="button" variant="outline">
+          <Button type="button" variant="text">
             Cancel
           </Button>
         </DialogClose>

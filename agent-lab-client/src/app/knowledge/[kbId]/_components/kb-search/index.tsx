@@ -4,9 +4,11 @@ import { CircleAlert, Search } from "lucide-react";
 import { ChunkCard } from "~/app/_components/chunk-card";
 import { RangeField } from "~/app/_components/range-field";
 import { Button } from "~/components/ui/button";
+import { cardVariants } from "~/components/ui/card";
 import { Input } from "~/components/ui/input";
 import { Spinner } from "~/components/ui/spinner";
 import { formatMs } from "~/lib/format";
+import { cn } from "~/lib/utils";
 import { useKbSearch } from "./hook";
 import type { KbSearchProps } from "./type";
 
@@ -17,9 +19,9 @@ export const KbSearch = (props: KbSearchProps) => {
     useKbSearch(props);
 
   return (
-    <section className="studio-kb-search grid gap-4 rounded-xl border border-border bg-card p-5">
+    <section className={cn(cardVariants(), "studio-kb-search grid gap-4 p-5")}>
       <div className="grid gap-1">
-        <h2 className="studio-serif flex items-center gap-2 text-xl font-semibold">
+        <h2 className="studio-display flex items-center gap-2 text-xl font-semibold">
           <Search className="size-5 text-primary" />
           Try Retrieval
         </h2>

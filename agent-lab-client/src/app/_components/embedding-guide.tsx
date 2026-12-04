@@ -1,4 +1,5 @@
 import { BookOpenText, Check, ChevronDown, Cloud, HardDrive, X } from "lucide-react";
+import { cardVariants } from "~/components/ui/card";
 import {
   embeddingAltGroupsData,
   embeddingGuideData,
@@ -15,7 +16,8 @@ export const EmbeddingGuide = ({ className, ...props }: EmbeddingGuideProps) => 
   return (
     <section
       className={cn(
-        "studio-embedding-guide grid gap-4 rounded-xl border border-border bg-card p-5",
+        cardVariants(),
+        "studio-embedding-guide grid gap-4 p-5",
         className
       )}
       {...props}
@@ -38,7 +40,10 @@ export const EmbeddingGuide = ({ className, ...props }: EmbeddingGuideProps) => 
         {models.map((model) => (
           <article
             key={model.name}
-            className="grid content-start gap-3 rounded-lg border border-border bg-background/60 p-4"
+            className={cn(
+              cardVariants({ variant: "outline" }),
+              "studio-embedding-model-card grid content-start gap-3 p-4"
+            )}
           >
             <header className="grid gap-0.5">
               <span className="flex flex-wrap items-baseline gap-x-2">

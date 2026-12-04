@@ -5,7 +5,9 @@ import Link from "next/link";
 import { DatabaseBanner } from "~/app/_components/database-banner";
 import { PageHeading } from "~/app/_components/page-heading";
 import { Button } from "~/components/ui/button";
+import { cardVariants } from "~/components/ui/card";
 import { Spinner } from "~/components/ui/spinner";
+import { cn } from "~/lib/utils";
 import { dataSourceTypesData } from "../data-source-editor";
 import { useDataSourceList } from "./hook";
 
@@ -58,7 +60,7 @@ export const DataSourceList = () => {
           <span className="grid size-12 place-items-center rounded-2xl bg-primary/12 text-primary">
             <Database className="size-6" />
           </span>
-          <p className="studio-serif text-lg font-semibold">No data sources yet</p>
+          <p className="studio-display text-lg font-semibold">No data sources yet</p>
           <p className="max-w-sm text-sm text-muted-foreground">
             Connect a database with a read-only account, pick the tables, then attach it to an agent.
           </p>
@@ -77,14 +79,14 @@ export const DataSourceList = () => {
             <li
               key={item.id}
               data-source-id={item.id}
-              className="grid gap-3 rounded-xl border border-border bg-card p-5"
+              className={cn(cardVariants(), "grid gap-3 p-5")}
             >
               <Link href={`/data-sources/${item.id}`} className="flex items-start gap-3">
                 <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/12 text-primary">
                   <Database className="size-5" />
                 </span>
                 <span className="grid min-w-0 gap-0.5">
-                  <span className="studio-serif truncate text-lg font-semibold hover:text-primary">
+                  <span className="studio-display truncate text-lg font-semibold hover:text-primary">
                     {item.name}
                   </span>
                   <span className="line-clamp-2 text-sm text-muted-foreground">

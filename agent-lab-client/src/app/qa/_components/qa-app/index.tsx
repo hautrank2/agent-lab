@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, Cpu, CircleAlert, History, Settings2 } from "lucide-react";
+import { Bot, CircleAlert, Cpu, History, Settings2 } from "lucide-react";
 import Link from "next/link";
 import { AgentAvatar } from "~/app/_components/agent-avatar";
 import { DatabaseBanner } from "~/app/_components/database-banner";
@@ -58,6 +58,8 @@ export const QaApp = () => {
     copyMessage,
     handleKeyDown,
     sidebarOpen,
+    sidebarCollapsed,
+    toggleSidebarCollapsed,
     openSidebar,
     closeSidebar,
     llmOptions,
@@ -69,6 +71,47 @@ export const QaApp = () => {
 
   const empty = messages.length === 0 && !threadLoading;
   const noAgents = agents !== null && agents.length === 0;
+  const modelSelect = agent && (
+    <>
+      <label
+        htmlFor="qa-model"
+        className="shrink-0 text-xs font-medium text-muted-foreground"
+      >
+        Model
+      </label>
+      <Select value={selectedLlm} onValueChange={chooseLlm}>
+        <SelectTrigger
+          id="qa-model"
+          aria-label="Model for the next questions"
+          title="Switch the model for the next questions — the agent is not changed"
+          className="studio-qa-llm h-8 min-w-0 flex-1 gap-1.5 rounded-full border-none bg-muted/60 px-2.5 text-xs shadow-none hover:bg-accent sm:max-w-72 [&>[data-slot=select-value]]:min-w-0 [&>[data-slot=select-value]]:truncate"
+        >
+          <Cpu className="size-3.5 shrink-0 text-muted-foreground" />
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent align="start">
+          <SelectItem value={agentLlmValue} className="font-mono text-xs">
+            {agentLlmLabel}
+            <span className="text-muted-foreground">· agent default</span>
+          </SelectItem>
+          {llmOptions
+            .filter((option) => option.value !== agentLlmValue)
+            .map((option) => (
+              <SelectItem
+                key={option.value}
+                value={option.value}
+                className="font-mono text-xs"
+              >
+                {option.label}
+                {option.hint && (
+                  <span className="text-muted-foreground">· {option.hint}</span>
+                )}
+              </SelectItem>
+            ))}
+        </SelectContent>
+      </Select>
+    </>
+  );
   const composer = (
     <Composer
       value={input}
@@ -79,6 +122,7 @@ export const QaApp = () => {
       sending={sending}
       disabled={!agent || agentMissing}
       placeholder={agent ? `Ask ${agent.name}…` : "Pick an agent first"}
+      modelSelect={modelSelect}
     />
   );
 
@@ -88,9 +132,11 @@ export const QaApp = () => {
         groups={groups}
         activeId={conversationId}
         open={sidebarOpen}
+        collapsed={sidebarCollapsed}
         loading={listLoading}
         copyState={conversationCopyState}
         onClose={closeSidebar}
+        onToggleCollapsed={toggleSidebarCollapsed}
         onNewChat={newChat}
         onSelect={selectConversation}
         onRename={renameConversation}
@@ -115,79 +161,85 @@ export const QaApp = () => {
         />
       )}
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="studio-qa-topbar flex items-center gap-2 px-3 py-2.5 sm:px-5">
+      <div className="studio-qa-workspace flex min-w-0 flex-1 flex-col">
+        <header className="studio-qa-topbar flex min-h-18 shrink-0 items-center gap-3 border-b border-border/60 px-4 py-3 sm:px-6">
           <button
             type="button"
             onClick={openSidebar}
             aria-label="Open conversation history"
-            className="grid size-9 place-items-center rounded-md hover:bg-accent lg:hidden"
+            className="grid size-9 shrink-0 place-items-center rounded-full hover:bg-accent focus-visible:outline-2 focus-visible:outline-primary lg:hidden"
           >
             <History className="size-5" />
           </button>
 
-          {conversationId ? (
-            <div className="flex min-w-0 items-center gap-2">
-              {agent && <AgentAvatar name={agent.name} color={agent.color} size="sm" />}
-              <span className="truncate text-sm font-medium">
-                {activeConversation?.title ?? "Conversation"}
-              </span>
-              <span className="hidden truncate text-xs text-muted-foreground sm:inline">
-                · {agent?.name ?? activeConversation?.agent_name}
-              </span>
-            </div>
-          ) : (
-            agents &&
-            agents.length > 0 && (
-              <Select value={agentId ?? undefined} onValueChange={chooseAgent}>
-                <SelectTrigger className="h-9 w-auto max-w-72 border-none bg-transparent font-medium shadow-none hover:bg-accent">
-                  <SelectValue placeholder="Pick an agent" />
-                </SelectTrigger>
-                <SelectContent>
-                  {agents.map((item) => (
-                    <SelectItem key={item.id} value={item.id}>
-                      <span className="flex items-center gap-2">
-                        <AgentAvatar name={item.name} color={item.color} size="sm" />
-                        {item.name}
-                      </span>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )
-          )}
-
+          <div className="studio-qa-agent flex min-w-0 flex-1 items-center gap-3">
+            <span className="shrink-0 text-xs font-semibold text-muted-foreground">
+              Agent
+            </span>
+            {conversationId ? (
+              <div className="flex min-w-0 items-center gap-2.5">
+                {agent && (
+                  <AgentAvatar
+                    name={agent.name}
+                    color={agent.color}
+                    size="sm"
+                  />
+                )}
+                <div className="grid min-w-0 gap-0.5">
+                  <span className="truncate text-sm font-semibold">
+                    {agent?.name ??
+                      activeConversation?.agent_name ??
+                      "Unavailable agent"}
+                  </span>
+                  <span className="truncate text-xs text-muted-foreground">
+                    {activeConversation?.title ?? "Conversation"}
+                  </span>
+                </div>
+              </div>
+            ) : (
+              agents &&
+              agents.length > 0 && (
+                <Select
+                  value={agentId ?? undefined}
+                  onValueChange={chooseAgent}
+                >
+                  <SelectTrigger
+                    id="qa-agent"
+                    aria-label="Agent"
+                    className="h-10 min-w-0 w-auto max-w-72 rounded-full border-none bg-transparent px-2 font-medium shadow-none hover:bg-accent [&>[data-slot=select-value]]:min-w-0 [&>[data-slot=select-value]]:truncate"
+                  >
+                    <SelectValue placeholder="Pick an agent" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {agents.map((item) => (
+                      <SelectItem key={item.id} value={item.id}>
+                        <span className="flex items-center gap-2">
+                          <AgentAvatar
+                            name={item.name}
+                            color={item.color}
+                            size="sm"
+                          />
+                          {item.name}
+                        </span>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )
+            )}
+          </div>
           {agent && (
-            <Select value={selectedLlm} onValueChange={chooseLlm}>
-              <SelectTrigger
-                aria-label="LLM for the next questions"
-                title="Switch the LLM for the next questions — the agent is not changed"
-                className="studio-qa-llm ml-auto h-9 w-auto max-w-64 gap-1.5 border-none bg-transparent font-mono text-xs shadow-none hover:bg-accent"
+            <Button
+              asChild
+              variant="ghost"
+              size="sm"
+              className="text-muted-foreground"
+            >
+              <Link
+                href={`/agents/${agent.id}`}
+                aria-label="Agent settings"
+                title="Agent settings"
               >
-                <Cpu className="size-3.5 shrink-0 text-muted-foreground" />
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent align="end">
-                <SelectItem value={agentLlmValue} className="font-mono text-xs">
-                  {agentLlmLabel}
-                  <span className="text-muted-foreground">· agent default</span>
-                </SelectItem>
-                {llmOptions
-                  .filter((option) => option.value !== agentLlmValue)
-                  .map((option) => (
-                    <SelectItem key={option.value} value={option.value} className="font-mono text-xs">
-                      {option.label}
-                      {option.hint && (
-                        <span className="text-muted-foreground">· {option.hint}</span>
-                      )}
-                    </SelectItem>
-                  ))}
-              </SelectContent>
-            </Select>
-          )}
-          {agent && (
-            <Button asChild variant="ghost" size="sm" className="text-muted-foreground">
-              <Link href={`/agents/${agent.id}`}>
                 <Settings2 />
                 <span className="hidden sm:inline">Agent settings</span>
               </Link>
@@ -195,11 +247,14 @@ export const QaApp = () => {
           )}
         </header>
 
-        <div ref={threadRef} className="studio-qa-thread flex-1 overflow-y-auto">
+        <div
+          ref={threadRef}
+          className="studio-qa-thread min-h-0 flex-1 overflow-y-auto"
+        >
           <div
             className={cn(
-              "mx-auto grid w-full max-w-3xl gap-8 px-4 sm:px-6",
-              empty ? "min-h-full content-center py-10" : "py-6"
+              "mx-auto grid min-w-0 w-full max-w-3xl gap-8 px-4 sm:px-6",
+              empty ? "min-h-full content-center py-10 sm:py-14" : "py-8",
             )}
           >
             <DatabaseBanner />
@@ -215,9 +270,12 @@ export const QaApp = () => {
                 <span className="grid size-12 place-items-center rounded-2xl bg-primary/12 text-primary">
                   <Bot className="size-6" />
                 </span>
-                <p className="studio-serif text-2xl font-semibold">No agents yet</p>
+                <p className="studio-display text-2xl font-semibold">
+                  No agents yet
+                </p>
                 <p className="max-w-sm text-sm text-muted-foreground">
-                  Create a knowledge base, upload documents and create an agent in the Studio first.
+                  Create a knowledge base, upload documents and create an agent
+                  in the Studio first.
                 </p>
                 <Button asChild>
                   <Link href="/agents/new">Open Studio</Link>
@@ -238,21 +296,27 @@ export const QaApp = () => {
             )}
 
             {empty && agent && (
-              <div className="studio-qa-welcome grid gap-6">
+              <div className="studio-qa-welcome grid min-w-0 gap-8">
                 <div className="grid justify-items-center gap-3 text-center">
-                  <AgentAvatar name={agent.name} color={agent.color} size="lg" />
-                  <h1 className="studio-serif text-3xl font-semibold tracking-tight sm:text-4xl">
+                  <AgentAvatar
+                    name={agent.name}
+                    color={agent.color}
+                    size="lg"
+                  />
+                  <h1 className="studio-display text-3xl font-semibold tracking-tight sm:text-4xl">
                     Ask {agent.name}
                   </h1>
                   {agent.description && (
-                    <p className="max-w-lg text-sm leading-6 text-muted-foreground">{agent.description}</p>
+                    <p className="max-w-lg text-sm leading-6 text-muted-foreground">
+                      {agent.description}
+                    </p>
                   )}
-                  <p className="font-mono text-[11px] text-muted-foreground">
-                    {agent.provider} · {agent.model || "default model"} ·{" "}
-                    {agent.knowledge_base_ids.length > 0
-                      ? `reads ${agent.knowledge_base_ids.length} knowledge base(s)`
-                      : "no RAG"}
-                  </p>
+                  {agent.knowledge_base_ids.length > 0 && (
+                    <p className="text-xs text-muted-foreground">
+                      Connected to {agent.knowledge_base_ids.length} knowledge
+                      base(s)
+                    </p>
+                  )}
                 </div>
                 {composer}
                 {agent.suggestions.length > 0 && (
@@ -285,18 +349,19 @@ export const QaApp = () => {
         </div>
 
         {!empty && (
-          <div className="studio-qa-dock px-4 pb-4 sm:px-6">
-            <div className="mx-auto grid w-full max-w-3xl gap-1.5">
+          <div className="studio-qa-dock shrink-0 px-4 pt-3 pb-4 sm:px-6 sm:pb-5">
+            <div className="mx-auto grid min-w-0 w-full max-w-3xl gap-1.5">
               {agentMissing ? (
                 <p className="text-center text-sm text-muted-foreground">
-                  The agent of this conversation was deleted. Start a new conversation.
+                  The agent of this conversation was deleted. Start a new
+                  conversation.
                 </p>
               ) : (
                 composer
               )}
               <p className="text-center text-[11px] text-muted-foreground">
-                Answers rely only on the retrieved passages and database queries. Open them under each answer to
-                check.
+                Answers rely only on the retrieved passages and database
+                queries. Open them under each answer to check.
               </p>
             </div>
           </div>

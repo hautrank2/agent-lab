@@ -6,6 +6,7 @@ import { useStudioConfig } from "~/app/_components/config-provider/hook";
 import { DatabaseBanner } from "~/app/_components/database-banner";
 import { PageHeading } from "~/app/_components/page-heading";
 import { Button } from "~/components/ui/button";
+import { cardVariants } from "~/components/ui/card";
 import { embeddingGuideData } from "~/data/embedding-models";
 import { cn } from "~/lib/utils";
 import { EmbeddingGuide } from "../embedding-guide";
@@ -41,9 +42,12 @@ export const Overview = () => {
 
       <section className="studio-overview-stats grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {statsData.map(({ key, label }) => (
-          <div key={key} className="rounded-xl border border-border bg-card px-4 py-3">
+          <div
+            key={key}
+            className={cn(cardVariants(), "px-4 py-3")}
+          >
             <p className="text-xs text-muted-foreground">{label}</p>
-            <p className="studio-serif mt-1 text-2xl font-semibold tabular-nums">
+            <p className="studio-display mt-1 text-2xl font-semibold tabular-nums">
               {counts ? counts[key].toLocaleString("en-US") : "—"}
             </p>
             {key === "documents" && counts && (
@@ -54,14 +58,14 @@ export const Overview = () => {
       </section>
 
       <section className="studio-overview-steps grid gap-3">
-        <h2 className="studio-serif text-xl font-semibold">Get started</h2>
+        <h2 className="studio-display text-xl font-semibold">Get started</h2>
         <ol className="grid gap-3 md:grid-cols-2">
           {steps.map((step, i) => (
             <li
               key={step.title}
               className={cn(
-                "flex gap-4 rounded-xl border bg-card p-4",
-                step.done ? "border-primary/40" : "border-border"
+                cardVariants(),
+                "flex gap-4 p-4"
               )}
             >
               <span
@@ -69,7 +73,7 @@ export const Overview = () => {
                   "grid size-9 shrink-0 place-items-center rounded-full border text-sm font-semibold",
                   step.done
                     ? "border-primary bg-primary text-primary-foreground"
-                    : "border-border text-muted-foreground"
+                    : "border-transparent bg-secondary text-secondary-foreground"
                 )}
               >
                 {step.done ? <Check className="size-4" /> : i + 1}
@@ -91,7 +95,7 @@ export const Overview = () => {
 
       {config && (
         <section className="studio-overview-models grid gap-4 lg:grid-cols-2">
-          <div className="grid content-start gap-3 rounded-xl border border-border bg-card p-5">
+          <div className={cn(cardVariants(), "grid content-start gap-3 p-5")}>
             <h2 className="flex items-center gap-2 font-semibold">
               <Cpu className="size-4 text-primary" />
               Embedding models (run locally)
@@ -124,7 +128,7 @@ export const Overview = () => {
                 : "loads the knowledge base vectors into RAM and computes cosine with numpy; cached per revision."}
             </p>
           </div>
-          <div className="grid content-start gap-3 rounded-xl border border-border bg-card p-5">
+          <div className={cn(cardVariants(), "grid content-start gap-3 p-5")}>
             <h2 className="flex items-center gap-2 font-semibold">
               <KeyRound className="size-4 text-primary" />
               LLM providers

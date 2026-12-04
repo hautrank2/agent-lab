@@ -11,7 +11,7 @@ import {
 import type { AgentMessageMetaModel } from "~/types";
 
 /** Xem đúng các message đã gửi cho LLM ở lượt trả lời này. */
-export const PromptDialog = ({ meta }: { meta: AgentMessageMetaModel }) => (
+export const PromptDialog = ({ meta }: { meta: AgentMessageMetaModel; }) => (
   <Dialog>
     <DialogTrigger asChild>
       <Button variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs text-muted-foreground">
@@ -19,9 +19,9 @@ export const PromptDialog = ({ meta }: { meta: AgentMessageMetaModel }) => (
         Prompt
       </Button>
     </DialogTrigger>
-    <DialogContent className="studio-prompt-dialog bg-card backdrop-blur-none sm:max-w-3xl">
+    <DialogContent className="studio-prompt-dialog sm:max-w-3xl">
       <DialogHeader>
-        <DialogTitle className="studio-serif text-xl">Prompt sent to {meta.model}</DialogTitle>
+        <DialogTitle className="studio-display text-xl">Prompt sent to {meta.model}</DialogTitle>
         <DialogDescription>
           {meta.prompt.length} messages: the system prompt, the conversation history, then the question with{" "}
           {meta.retrieval?.hits.length ?? 0} chunks in <code>&lt;context&gt;</code>. This is the only way

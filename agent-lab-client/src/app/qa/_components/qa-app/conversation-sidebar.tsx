@@ -1,142 +1,265 @@
-import { Check, ClipboardCopy, Pencil, Plus, Trash2, X } from "lucide-react";
+import {
+  Bot,
+  History,
+  MessageSquare,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Plus,
+  X,
+} from "lucide-react";
+import { badgeVariants } from "~/components/ui/badge";
+import { Button } from "~/components/ui/button";
 import { Spinner } from "~/components/ui/spinner";
 import { cn } from "~/lib/utils";
+import { ConversationActions } from "./conversation-actions";
 import type { ConversationSidebarProps } from "./type";
 
-/** Cột lịch sử của Q&A: tạo cuộc trò chuyện mới + lịch sử hội thoại nhóm theo ngày. */
+/** Lịch sử hội thoại: tiêu đề, chip Agent và các nút thao tác riêng. */
 export const ConversationSidebar = ({
   groups,
   activeId,
   open,
+  collapsed,
   loading,
   copyState,
   onClose,
+  onToggleCollapsed,
   onNewChat,
   onSelect,
   onRename,
   onDelete,
   onCopyJson,
-}: ConversationSidebarProps) => (
-  <aside
-    className={cn(
-      "studio-qa-sidebar fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-transform duration-200 lg:static lg:translate-x-0",
-      open ? "translate-x-0 shadow-xl" : "-translate-x-full"
-    )}
-  >
-    {/* Logo, nút về Studio và đổi theme đã có ở sidebar console — ở đây chỉ còn lịch sử. */}
-    <div className="flex items-center justify-between gap-2 px-4 pt-4 pb-2">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-        Conversations
-      </p>
-      <button
-        type="button"
-        onClick={onClose}
-        aria-label="Close list"
-        className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-sidebar-accent lg:hidden"
-      >
-        <X className="size-4" />
-      </button>
-    </div>
+}: ConversationSidebarProps) => {
+  const conversationCount = groups.reduce(
+    (total, group) => total + group.items.length,
+    0,
+  );
 
-    <div className="px-3 pb-2">
-      <button
-        type="button"
-        onClick={onNewChat}
-        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors hover:bg-sidebar-accent"
+  return (
+    <aside
+      aria-label="Conversations"
+      data-collapsed={collapsed || undefined}
+      className={cn(
+        "studio-qa-sidebar fixed inset-y-0 left-0 z-40 flex w-72 max-w-[calc(100vw-3rem)] shrink-0 flex-col overflow-hidden rounded-r-3xl border border-sidebar-border bg-sidebar text-sidebar-foreground shadow-elevation-2 transition-[transform,width] duration-200 lg:relative lg:inset-auto lg:translate-x-0 lg:border-l-0",
+        collapsed && "lg:w-16",
+        open ? "translate-x-0" : "-translate-x-full",
+      )}
+    >
+      <div
+        className={cn(
+          "studio-qa-sidebar-heading flex shrink-0 items-center gap-3 px-4 pt-5 pb-4",
+          collapsed && "lg:justify-center lg:px-0",
+        )}
       >
-        <span className="grid size-6 place-items-center rounded-full bg-primary text-primary-foreground">
-          <Plus className="size-3.5" />
+        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-sidebar-accent text-sidebar-accent-foreground">
+          <History className="size-4" aria-hidden />
         </span>
-        New conversation
-      </button>
-    </div>
+        <h2
+          className={cn(
+            "studio-display min-w-0 flex-1 text-base font-semibold",
+            collapsed && "lg:hidden",
+          )}
+        >
+          Conversations
+        </h2>
+        <span
+          aria-label={`${conversationCount} saved conversations`}
+          className={cn(
+            "grid min-w-6 place-items-center rounded-full border border-sidebar-border px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-muted-foreground",
+            collapsed && "lg:hidden",
+          )}
+        >
+          {conversationCount}
+        </span>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close list"
+          className="grid size-7 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-sidebar-accent lg:hidden"
+        >
+          <X className="size-4" />
+        </button>
+      </div>
 
-    <nav aria-label="Conversation history" className="studio-qa-history flex-1 overflow-y-auto px-3 pb-4">
-      {copyState?.status === "error" && (
-        <p role="alert" className="break-words px-2.5 py-2 text-xs text-destructive">
-          {copyState.error}
-        </p>
-      )}
-      <p role="status" className="sr-only">
-        {copyState?.status === "copying"
-          ? "Copying conversation JSON…"
-          : copyState?.status === "copied"
-            ? "Conversation JSON copied to clipboard."
-            : ""}
-      </p>
-      {loading && groups.length === 0 && (
-        <p className="flex items-center gap-2 px-2.5 py-2 text-xs text-muted-foreground">
-          <Spinner className="size-3.5" /> Loading…
-        </p>
-      )}
-      {!loading && groups.length === 0 && (
-        <p className="px-2.5 py-2 text-xs text-muted-foreground">No conversations yet.</p>
-      )}
-      {groups.map((group) => (
-        <div key={group.label} className="mt-3 grid gap-0.5">
-          <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-            {group.label}
+      <div className={cn("shrink-0 px-3 pb-4", collapsed && "lg:px-2")}>
+        <Button
+          type="button"
+          onClick={onNewChat}
+          aria-label="New conversation"
+          title="New conversation"
+          className={cn(
+            "studio-qa-new-conversation h-11 w-full justify-start gap-2.5 px-4 shadow-elevation-1",
+            collapsed && "lg:justify-center lg:px-0",
+          )}
+        >
+          <Plus className="size-4" />
+          <span className={cn(collapsed && "lg:hidden")}>New conversation</span>
+        </Button>
+      </div>
+
+      <nav
+        id="qa-conversation-history"
+        aria-label="Conversation history"
+        className={cn(
+          "studio-qa-history min-h-0 flex-1 overflow-y-auto px-3 pb-4",
+          collapsed && "lg:px-2",
+        )}
+      >
+        {copyState?.status === "error" && (
+          <p
+            role="alert"
+            className={cn(
+              "break-words px-2 py-2 text-xs text-destructive",
+              collapsed && "lg:sr-only",
+            )}
+          >
+            {copyState.error}
           </p>
-          {group.items.map((conversation) => {
-            const active = conversation.id === activeId;
-            const copying = copyState?.id === conversation.id && copyState.status === "copying";
-            const copied = copyState?.id === conversation.id && copyState.status === "copied";
-            return (
-              <div
-                key={conversation.id}
-                data-conversation-id={conversation.id}
-                className={cn(
-                  "group/item flex items-center rounded-lg transition-colors",
-                  active ? "bg-sidebar-accent" : "hover:bg-sidebar-accent/60"
-                )}
-              >
-                <button
-                  type="button"
-                  onClick={() => onSelect(conversation)}
-                  aria-current={active ? "page" : undefined}
-                  className="grid min-w-0 flex-1 px-2.5 py-1.5 text-left"
+        )}
+        <p role="status" className="sr-only">
+          {copyState?.status === "copying"
+            ? "Copying conversation JSON…"
+            : copyState?.status === "copied"
+              ? "Conversation JSON copied to clipboard."
+              : ""}
+        </p>
+        {loading && groups.length === 0 && (
+          <p className="flex items-center justify-center gap-2 py-6 text-xs text-muted-foreground">
+            <Spinner className="size-3.5 shrink-0" />
+            <span className={cn(collapsed && "lg:sr-only")}>Loading…</span>
+          </p>
+        )}
+        {!loading && groups.length === 0 && (
+          <div className="studio-qa-history-empty grid justify-items-center gap-3 py-8 text-center text-muted-foreground">
+            <MessageSquare className="size-5" aria-hidden />
+            <p className={cn("text-sm", collapsed && "lg:sr-only")}>
+              No conversations yet.
+            </p>
+          </div>
+        )}
+        {groups.map((group) => (
+          <section
+            key={group.label}
+            aria-label={group.label}
+            className="studio-qa-history-group mb-5 grid gap-2"
+          >
+            <div
+              className={cn(
+                "flex items-center gap-3 px-2 pt-1 pb-1",
+                collapsed && "lg:sr-only",
+              )}
+            >
+              <h3 className="shrink-0 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                {group.label}
+              </h3>
+              <span className="h-px flex-1 bg-sidebar-border" aria-hidden />
+            </div>
+            {group.items.map((conversation) => {
+              const active = conversation.id === activeId;
+              return (
+                <div
+                  key={conversation.id}
+                  data-conversation-id={conversation.id}
+                  className={cn(
+                    "studio-qa-conversation group/item relative rounded-2xl border transition-[background-color,border-color,box-shadow] duration-200",
+                    active
+                      ? "border-primary/25 bg-sidebar-accent shadow-elevation-1"
+                      : "border-transparent hover:border-sidebar-border hover:bg-sidebar-accent/50",
+                    collapsed && "lg:rounded-xl",
+                  )}
                 >
-                  <span className="truncate text-sm">{conversation.title}</span>
-                  <span className="truncate text-[11px] text-muted-foreground">
-                    {conversation.agent_name}
-                  </span>
-                </button>
-                <span className={cn(
-                  "flex shrink-0 gap-0.5 pr-1 transition-opacity group-hover/item:opacity-100 group-focus-within/item:opacity-100",
-                  copying || copied ? "opacity-100" : "opacity-0"
-                )}>
-                  <button
-                    type="button"
-                    onClick={() => onCopyJson(conversation)}
-                    aria-label={`Copy JSON of ${conversation.title}`}
-                    title={copied ? "JSON copied" : "Copy conversation JSON"}
-                    disabled={copyState?.status === "copying"}
-                    className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-background hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
+                  <div
+                    className={cn(
+                      "studio-qa-conversation-link relative grid w-full min-w-0 gap-2.5 rounded-[inherit] p-3 text-left",
+                      collapsed &&
+                        "lg:min-h-11 lg:place-items-center lg:gap-0 lg:px-0 lg:py-3",
+                    )}
                   >
-                    {copying ? <Spinner className="size-3.5" /> : copied ? <Check className="size-3.5 text-primary" /> : <ClipboardCopy className="size-3.5" />}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onRename(conversation)}
-                    aria-label={`Rename ${conversation.title}`}
-                    className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-background hover:text-foreground"
-                  >
-                    <Pencil className="size-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onDelete(conversation)}
-                    aria-label={`Delete ${conversation.title}`}
-                    className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-background hover:text-destructive"
-                  >
-                    <Trash2 className="size-3.5" />
-                  </button>
-                </span>
-              </div>
-            );
-          })}
-        </div>
-      ))}
-    </nav>
-  </aside>
-);
+                    <button
+                      type="button"
+                      onClick={() => onSelect(conversation)}
+                      aria-current={active ? "page" : undefined}
+                      aria-label={`${conversation.title} · ${conversation.agent_name}`}
+                      title={collapsed ? `${conversation.title} · ${conversation.agent_name}` : undefined}
+                      className="absolute inset-0 rounded-[inherit] focus-visible:outline-2 focus-visible:outline-primary"
+                    />
+                    <MessageSquare
+                      className={cn("pointer-events-none relative hidden size-4", collapsed && "lg:block")}
+                      aria-hidden
+                    />
+                    <span
+                      className={cn(
+                        "pointer-events-none relative line-clamp-2 text-pretty break-words text-sm font-medium leading-5",
+                        collapsed && "lg:hidden",
+                      )}
+                    >
+                      {conversation.title}
+                    </span>
+
+                    <div className={cn("pointer-events-none relative flex items-center justify-between gap-2", collapsed && "lg:hidden")}>
+                      <span
+                        title={`Agent: ${conversation.agent_name}`}
+                        className={cn(
+                          badgeVariants({ variant: "secondary" }),
+                          "studio-qa-agent-chip w-fit min-w-0 max-w-full gap-1.5 rounded-full px-2 py-0.5 text-[11px] leading-4",
+                          active && "bg-sidebar text-sidebar-foreground",
+                          collapsed && "lg:hidden",
+                        )}
+                      >
+                        <Bot
+                          className="size-3 shrink-0 text-primary"
+                          aria-hidden
+                        />
+                        <span className="truncate">
+                          {conversation.agent_name}
+                        </span>
+                      </span>
+                      <ConversationActions
+                        conversation={conversation}
+                        copyState={copyState}
+                        onRename={onRename}
+                        onDelete={onDelete}
+                        onCopyJson={onCopyJson}
+                      />
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </section>
+        ))}
+      </nav>
+
+      <div className="studio-qa-sidebar-footer hidden shrink-0 border-t border-sidebar-border p-3 lg:block">
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={onToggleCollapsed}
+          aria-label={
+            collapsed
+              ? "Expand conversation history"
+              : "Collapse conversation history"
+          }
+          aria-expanded={!collapsed}
+          aria-controls="qa-conversation-history"
+          title={
+            collapsed
+              ? "Expand conversation history"
+              : "Collapse conversation history"
+          }
+          className={cn(
+            "h-10 w-full justify-start gap-2.5 border border-sidebar-border px-3 text-xs text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground",
+            collapsed && "justify-center px-0",
+          )}
+        >
+          {collapsed ? (
+            <PanelLeftOpen className="size-4 shrink-0" />
+          ) : (
+            <PanelLeftClose className="size-4 shrink-0" />
+          )}
+          <span className={cn(collapsed && "hidden")}>Collapse history</span>
+        </Button>
+      </div>
+    </aside>
+  );
+};

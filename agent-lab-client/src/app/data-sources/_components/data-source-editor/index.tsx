@@ -13,6 +13,7 @@ import {
 import { PageHeading } from "~/app/_components/page-heading";
 import { RangeField } from "~/app/_components/range-field";
 import { Button } from "~/components/ui/button";
+import { cardVariants } from "~/components/ui/card";
 import { Input } from "~/components/ui/input";
 import {
   Select,
@@ -47,7 +48,7 @@ export const dataSourceTypesData: DataSourceTypeOptionModel[] = [
 ];
 
 const textareaClassName =
-  "w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm leading-6 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";
+  "w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm leading-6 outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20";
 
 export const DataSourceEditor = (props: DataSourceEditorProps) => {
   const {
@@ -117,8 +118,8 @@ export const DataSourceEditor = (props: DataSourceEditorProps) => {
               void save();
             }}
           >
-            <section className="studio-form-section grid gap-4 rounded-xl border border-border bg-card p-5">
-              <h2 className="studio-serif text-lg font-semibold">Connection</h2>
+            <section className={cn(cardVariants(), "studio-form-section grid gap-4 p-5")}>
+              <h2 className="studio-display text-lg font-semibold">Connection</h2>
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="grid gap-1.5 text-sm">
                   <span className="font-medium">Name</span>
@@ -147,7 +148,7 @@ export const DataSourceEditor = (props: DataSourceEditorProps) => {
                         onClick={() => changeType(value)}
                         className={cn(
                           "rounded-md px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-40",
-                          draft.type === value ? "bg-card shadow-sm" : "text-muted-foreground"
+                          draft.type === value ? "bg-primary-container text-on-primary-container" : "text-muted-foreground"
                         )}
                       >
                         {label}
@@ -229,9 +230,9 @@ export const DataSourceEditor = (props: DataSourceEditorProps) => {
               )}
             </section>
 
-            <section className="studio-form-section grid gap-4 rounded-xl border border-border bg-card p-5">
+            <section className={cn(cardVariants(), "studio-form-section grid gap-4 p-5")}>
               <div className="grid gap-0.5">
-                <h2 className="studio-serif text-lg font-semibold">
+                <h2 className="studio-display text-lg font-semibold">
                   {draft.type === "mongodb" ? "Collections" : "Tables"} the agent may read
                 </h2>
                 <p className="text-sm text-muted-foreground">
@@ -355,9 +356,9 @@ export const DataSourceEditor = (props: DataSourceEditorProps) => {
             </div>
           </form>
 
-          <aside className="studio-data-source-schema grid gap-3 rounded-xl border border-border bg-card p-5 xl:sticky xl:top-6">
+          <aside className={cn(cardVariants(), "studio-data-source-schema grid gap-3 p-5 xl:sticky xl:top-6")}>
             <div className="flex items-center justify-between gap-2">
-              <h2 className="studio-serif flex items-center gap-2 text-lg font-semibold">
+              <h2 className="studio-display flex items-center gap-2 text-lg font-semibold">
                 <Database className="size-4 text-primary" />
                 Schema sent to the LLM
               </h2>

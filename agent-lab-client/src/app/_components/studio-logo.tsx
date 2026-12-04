@@ -21,7 +21,7 @@ export const StudioLogo = ({ caption, className }: StudioLogoProps) => (
       <circle cx="19.4" cy="17.4" r="1.25" className="fill-primary" />
     </svg>
     <span className="grid leading-tight">
-      <span className="studio-serif text-[17px] font-semibold tracking-tight">{STUDIO_NAME}</span>
+      <span className="studio-display text-[17px] font-semibold tracking-tight">{STUDIO_NAME}</span>
       {caption && (
         <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
           {caption}

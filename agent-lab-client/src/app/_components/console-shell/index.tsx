@@ -20,7 +20,11 @@ import { useStudioConfig } from "~/app/_components/config-provider/hook";
 import { StudioLogo } from "~/app/_components/studio-logo";
 import { ThemeToggle } from "~/app/_components/theme-toggle";
 import { useConsoleShell } from "./hook";
-import type { ConsoleNavItemModel, ConsoleNavLinkProps, ConsoleShellProps } from "./type";
+import type {
+  ConsoleNavItemModel,
+  ConsoleNavLinkProps,
+  ConsoleShellProps,
+} from "./type";
 
 const navData: ConsoleNavItemModel[] = [
   { href: "/", label: "Overview", icon: LayoutDashboard, exact: true },
@@ -30,7 +34,11 @@ const navData: ConsoleNavItemModel[] = [
   { href: "/lab", label: "Lab", icon: FlaskConical },
 ];
 
-const qaNavItem: ConsoleNavItemModel = { href: "/qa", label: "Q&A", icon: MessagesSquare };
+const qaNavItem: ConsoleNavItemModel = {
+  href: "/qa",
+  label: "Q&A",
+  icon: MessagesSquare,
+};
 
 /**
  * Một mục điều hướng. Thu nhỏ chỉ áp dụng từ lg: trên mobile sidebar là drawer nên luôn
@@ -45,11 +53,11 @@ const ConsoleNavLink = ({ item, active, collapsed }: ConsoleNavLinkProps) => {
       aria-label={collapsed ? label : undefined}
       title={collapsed ? label : undefined}
       className={cn(
-        "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors",
+        "flex items-center gap-2.5 rounded-full px-2.5 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
         collapsed && "lg:justify-center lg:px-0",
         active
           ? "bg-sidebar-accent text-sidebar-accent-foreground"
-          : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground"
+          : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground",
       )}
     >
       <Icon className="size-4 shrink-0" />
@@ -76,7 +84,7 @@ const DatabaseChip = ({ collapsed }: { collapsed: boolean }) => {
     <p
       className={cn(
         "studio-db-chip flex items-center gap-2 truncate text-xs text-muted-foreground",
-        collapsed && "lg:justify-center"
+        collapsed && "lg:justify-center",
       )}
       title={db?.error ?? error ?? (collapsed ? label : undefined)}
     >
@@ -85,7 +93,7 @@ const DatabaseChip = ({ collapsed }: { collapsed: boolean }) => {
           "size-2 shrink-0 rounded-full",
           state === "on" && "bg-emerald-500",
           state === "off" && "bg-amber-500",
-          state === "checking" && "animate-pulse bg-muted-foreground"
+          state === "checking" && "animate-pulse bg-muted-foreground",
         )}
       />
       <span className={cn("truncate", collapsed && "lg:hidden")}>{label}</span>
@@ -93,7 +101,7 @@ const DatabaseChip = ({ collapsed }: { collapsed: boolean }) => {
         <span
           className={cn(
             "ml-auto shrink-0 rounded bg-sidebar-accent px-1.5 py-0.5 font-mono text-[10px]",
-            collapsed && "lg:hidden"
+            collapsed && "lg:hidden",
           )}
         >
           {db.vector_search}
@@ -121,15 +129,16 @@ export const ConsoleShell = ({ children }: ConsoleShellProps) => {
         data-collapsed={collapsed || undefined}
         className={cn(
           "studio-console-sidebar fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-transform duration-200 lg:static lg:translate-x-0",
+          fullBleed && "shadow-elevation-1",
           animateWidth && "transition-[translate,width]",
           collapsed && "lg:w-16",
-          mobileOpen ? "translate-x-0 shadow-xl" : "-translate-x-full"
+          mobileOpen ? "translate-x-0 shadow-xl" : "-translate-x-full",
         )}
       >
         <div
           className={cn(
             "flex items-center justify-between gap-2 px-4 pt-4 pb-5",
-            collapsed && "lg:justify-center lg:px-0"
+            collapsed && "lg:justify-center lg:px-0",
           )}
         >
           <Link href="/" aria-label="Nimbus — overview">
@@ -149,7 +158,10 @@ export const ConsoleShell = ({ children }: ConsoleShellProps) => {
           </button>
         </div>
 
-        <nav aria-label="Console" className="studio-console-nav grid gap-0.5 px-3">
+        <nav
+          aria-label="Console"
+          className="studio-console-nav grid gap-0.5 px-3"
+        >
           {navData.map((item) => (
             <ConsoleNavLink
               key={item.href}
@@ -161,26 +173,32 @@ export const ConsoleShell = ({ children }: ConsoleShellProps) => {
           <p
             className={cn(
               "mt-5 mb-1 px-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground",
-              collapsed && "lg:hidden"
+              collapsed && "lg:hidden",
             )}
           >
             Try it
           </p>
-          {collapsed && <hr className="my-3 hidden border-sidebar-border lg:block" />}
-          <ConsoleNavLink item={qaNavItem} active={isActive(qaNavItem.href)} collapsed={collapsed} />
+          {collapsed && (
+            <hr className="my-3 hidden border-sidebar-border lg:block" />
+          )}
+          <ConsoleNavLink
+            item={qaNavItem}
+            active={isActive(qaNavItem.href)}
+            collapsed={collapsed}
+          />
         </nav>
 
         <div
           className={cn(
             "studio-console-footer mt-auto grid gap-3 border-t border-sidebar-border px-4 py-4",
-            collapsed && "lg:justify-items-center lg:px-2"
+            collapsed && "lg:justify-items-center lg:px-2",
           )}
         >
           <DatabaseChip collapsed={collapsed} />
           <div
             className={cn(
               "flex items-center justify-between gap-2",
-              collapsed && "lg:flex-col"
+              collapsed && "lg:flex-col",
             )}
           >
             <a
@@ -204,7 +222,7 @@ export const ConsoleShell = ({ children }: ConsoleShellProps) => {
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             className={cn(
               "studio-sidebar-toggle hidden h-8 items-center gap-2 rounded-lg px-2.5 text-xs text-muted-foreground transition-colors hover:bg-sidebar-accent/60 hover:text-foreground lg:flex",
-              collapsed && "lg:w-8 lg:justify-center lg:px-0"
+              collapsed && "lg:w-8 lg:justify-center lg:px-0",
             )}
           >
             {collapsed ? (
@@ -238,16 +256,15 @@ export const ConsoleShell = ({ children }: ConsoleShellProps) => {
           </button>
           <StudioLogo />
         </div>
-        {fullBleed ? (
-          // Q&A tự quản lý cuộn (lịch sử hội thoại + luồng chat) nên chiếm trọn vùng còn lại.
-          <main className="studio-console-main min-h-0 flex-1">{children}</main>
-        ) : (
-          <main className="studio-console-main flex-1 overflow-y-auto">
-            <div className="mx-auto grid w-full max-w-6xl gap-8 px-4 py-8 sm:px-8 lg:py-10">
-              {children}
-            </div>
-          </main>
-        )}
+        {/* Mỗi page tự quản lý padding/bề rộng; Q&A tự quản lý các vùng cuộn. */}
+        <main
+          className={cn(
+            "studio-console-main min-h-0 flex-1",
+            !fullBleed && "overflow-y-auto"
+          )}
+        >
+          {children}
+        </main>
       </div>
     </div>
   );

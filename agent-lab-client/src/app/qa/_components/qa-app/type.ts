@@ -24,21 +24,30 @@ export type QaConversationGroupModel = {
 };
 
 export type QaConversationCopyState =
-  | { id: string; status: "copying" | "copied" }
-  | { id: string; status: "error"; error: string };
+  | { id: string; status: "copying" | "copied"; }
+  | { id: string; status: "error"; error: string; };
 
 export type ConversationSidebarProps = {
   groups: QaConversationGroupModel[];
   activeId: string | null;
   open: boolean;
+  collapsed: boolean;
   loading: boolean;
   copyState: QaConversationCopyState | null;
   onClose: () => void;
+  onToggleCollapsed: () => void;
   onNewChat: () => void;
   onSelect: (conversation: AgentConversationModel) => void;
   onRename: (conversation: AgentConversationModel) => void;
   onDelete: (conversation: AgentConversationModel) => void;
   onCopyJson: (conversation: AgentConversationModel) => void;
+};
+
+export type ConversationActionsProps = Pick<
+  ConversationSidebarProps,
+  "copyState" | "onRename" | "onDelete" | "onCopyJson"
+> & {
+  conversation: AgentConversationModel;
 };
 
 export type MessageItemProps = {
@@ -57,4 +66,5 @@ export type ComposerProps = {
   sending: boolean;
   disabled: boolean;
   placeholder: string;
+  modelSelect?: React.ReactNode;
 };

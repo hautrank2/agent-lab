@@ -11,14 +11,14 @@ const optionsData = [
 ] as const;
 
 /** Nút chọn theme sáng / tối / theo hệ điều hành. */
-export const ThemeToggle = ({ className }: { className?: string }) => {
+export const ThemeToggle = ({ className }: { className?: string; }) => {
   const { theme, setTheme } = useStudioTheme();
   return (
     <div
       role="radiogroup"
       aria-label="Theme"
       className={cn(
-        "studio-theme-toggle inline-flex rounded-lg border border-sidebar-border bg-background/60 p-0.5",
+        "studio-theme-toggle inline-flex rounded-full border border-sidebar-border bg-surface-container p-0.5",
         className
       )}
     >
@@ -32,8 +32,8 @@ export const ThemeToggle = ({ className }: { className?: string }) => {
           title={label}
           onClick={() => setTheme(value)}
           className={cn(
-            "grid size-7 place-items-center rounded-md text-muted-foreground transition-colors hover:text-foreground",
-            theme === value && "bg-card text-foreground shadow-sm"
+            "grid size-7 place-items-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+            theme === value && "bg-primary-container text-on-primary-container"
           )}
         >
           <Icon className="size-3.5" />

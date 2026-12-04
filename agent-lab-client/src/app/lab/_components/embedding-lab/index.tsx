@@ -4,7 +4,7 @@ import { Binary, CircleAlert, Plus, Sparkles, X } from "lucide-react";
 import { PanelTitle } from "~/components/layouts/panel-title";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
-import { Card, CardContent } from "~/components/ui/card";
+import { Card, CardContent, cardVariants } from "~/components/ui/card";
 import { Input } from "~/components/ui/input";
 import { Spinner } from "~/components/ui/spinner";
 import { cn } from "~/lib/utils";
@@ -102,7 +102,7 @@ export const EmbeddingLab = (props: EmbeddingLabProps) => {
               Add sentence ({texts.length}/{MAX_TEXTS})
             </Button>
             <div
-              className="studio-embedding-kind inline-flex rounded-lg bg-muted p-1 text-sm"
+              className="studio-embedding-kind inline-flex rounded-full bg-surface-container-high p-1 text-sm"
               role="radiogroup"
               aria-label="Embedding kind"
             >
@@ -114,8 +114,8 @@ export const EmbeddingLab = (props: EmbeddingLabProps) => {
                   aria-checked={kind === value}
                   onClick={() => setKind(value)}
                   className={cn(
-                    "rounded-md px-3 py-1 font-mono text-xs transition-colors",
-                    kind === value ? "bg-background shadow" : "text-muted-foreground"
+                    "rounded-full px-3 py-1 font-mono text-xs transition-colors",
+                    kind === value ? "bg-primary-container text-on-primary-container" : "text-muted-foreground"
                   )}
                 >
                   {value}
@@ -226,7 +226,7 @@ export const EmbeddingLab = (props: EmbeddingLabProps) => {
               {result.vectors.map((item, i) => (
                 <article
                   key={i}
-                  className="studio-vector-card grid gap-3 rounded-xl border border-border/60 bg-background/40 p-4"
+                  className={cn(cardVariants(), "studio-vector-card grid gap-3 p-4")}
                 >
                   <p className="text-sm">
                     <b className="font-mono text-primary">#{i + 1}</b> {item.text}

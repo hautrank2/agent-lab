@@ -1,4 +1,5 @@
 import { FileText } from "lucide-react";
+import { cardVariants } from "~/components/ui/card";
 import { cn } from "~/lib/utils";
 import type { AgentChunkHitModel } from "~/types";
 import { ScoreBar } from "./score-bar";
@@ -27,7 +28,8 @@ export const ChunkCard = ({
     open={defaultOpen}
     data-chunk-id={hit.chunk_id}
     className={cn(
-      "studio-chunk-card group scroll-mt-24 rounded-xl border border-border bg-card transition-colors",
+      cardVariants(),
+      "studio-chunk-card group scroll-mt-24",
       "target:border-primary target:ring-2 target:ring-primary/30",
       className
     )}

@@ -80,6 +80,7 @@ export const useQaApp = () => {
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [conversationCopyState, setConversationCopyState] = useState<QaConversationCopyState | null>(null);
   const [conversationAction, setConversationAction] = useState<{
@@ -146,7 +147,7 @@ export const useQaApp = () => {
   // model trên cùng knowledge base + prompt. Lựa chọn gắn với agent — đổi agent là về mặc định.
   const { config } = useStudioConfig();
   const { options: llmOptions } = useLlmOptions(config);
-  const [llmChoice, setLlmChoice] = useState<{ agentId: string; value: string } | null>(null);
+  const [llmChoice, setLlmChoice] = useState<{ agentId: string; value: string; } | null>(null);
   const agentDefaultModel =
     agent?.model ||
     config?.providers.find((provider) => provider.name === agent?.provider)?.default_model ||
@@ -428,6 +429,8 @@ export const useQaApp = () => {
     copyMessage,
     handleKeyDown,
     sidebarOpen,
+    sidebarCollapsed,
+    toggleSidebarCollapsed: () => setSidebarCollapsed((collapsed) => !collapsed),
     openSidebar: () => setSidebarOpen(true),
     closeSidebar: () => setSidebarOpen(false),
   };

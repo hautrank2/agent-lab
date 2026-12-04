@@ -11,5 +11,9 @@ export default async function DataSourcePage({
   params: Promise<{ sourceId: string }>;
 }) {
   const { sourceId } = await params;
-  return <DataSourceEditor sourceId={sourceId} />;
+  return (
+    <div className="studio-data-source-detail-page mx-auto grid w-full max-w-6xl gap-8 px-4 py-8 sm:px-8 lg:py-10">
+      <DataSourceEditor sourceId={sourceId} />
+    </div>
+  );
 }

@@ -5,13 +5,14 @@ import Link from "next/link";
 import { PageHeading } from "~/app/_components/page-heading";
 import { AgentForm } from "~/app/agents/_components/agent-form";
 import { Button } from "~/components/ui/button";
+import { cardVariants } from "~/components/ui/card";
 import { Spinner } from "~/components/ui/spinner";
 import { formatDateTime } from "~/lib/format";
 import { cn } from "~/lib/utils";
 import { useAgentEditor } from "./hook";
 import type { AgentEditorProps, IntegrationCardProps, SnippetLanguageType } from "./type";
 
-const languagesData: { value: SnippetLanguageType; label: string }[] = [
+const languagesData: { value: SnippetLanguageType; label: string; }[] = [
   { value: "curl", label: "curl" },
   { value: "javascript", label: "JavaScript" },
   { value: "python", label: "Python" },
@@ -26,8 +27,8 @@ const IntegrationCard = ({
   copied,
   onCopy,
 }: IntegrationCardProps) => (
-  <section className="studio-integration grid gap-3 rounded-xl border border-border bg-card p-5">
-    <h2 className="studio-serif flex items-center gap-2 text-lg font-semibold">
+  <section className={cn(cardVariants(), "studio-integration grid gap-3 p-5")}>
+    <h2 className="studio-display flex items-center gap-2 text-lg font-semibold">
       <Plug className="size-4 text-primary" />
       Integration
     </h2>
@@ -37,7 +38,7 @@ const IntegrationCard = ({
       <code className="font-mono text-xs">{agentId}</code>
     </p>
     <div className="flex items-center justify-between gap-2">
-      <div className="inline-flex rounded-lg bg-muted p-0.5 text-xs" role="tablist">
+      <div className="inline-flex rounded-full bg-surface-container-high p-0.5 text-xs" role="tablist">
         {languagesData.map(({ value, label }) => (
           <button
             key={value}
@@ -46,8 +47,8 @@ const IntegrationCard = ({
             aria-selected={language === value}
             onClick={() => onLanguageChange(value)}
             className={cn(
-              "rounded-md px-2.5 py-1 font-medium transition-colors",
-              language === value ? "bg-card shadow-sm" : "text-muted-foreground"
+              "rounded-full px-2.5 py-1 font-medium transition-colors",
+              language === value ? "bg-primary-container text-on-primary-container" : "text-muted-foreground"
             )}
           >
             {label}

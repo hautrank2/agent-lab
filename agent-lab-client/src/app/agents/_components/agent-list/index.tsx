@@ -6,7 +6,9 @@ import { AgentAvatar } from "~/app/_components/agent-avatar";
 import { DatabaseBanner } from "~/app/_components/database-banner";
 import { PageHeading } from "~/app/_components/page-heading";
 import { Button } from "~/components/ui/button";
+import { cardVariants } from "~/components/ui/card";
 import { Spinner } from "~/components/ui/spinner";
+import { cn } from "~/lib/utils";
 import { useAgentList } from "./hook";
 
 export const AgentList = () => {
@@ -44,7 +46,7 @@ export const AgentList = () => {
           <span className="grid size-12 place-items-center rounded-2xl bg-primary/12 text-primary">
             <Bot className="size-6" />
           </span>
-          <p className="studio-serif text-lg font-semibold">No agents yet</p>
+          <p className="studio-display text-lg font-semibold">No agents yet</p>
           <p className="max-w-sm text-sm text-muted-foreground">
             Create an agent, pick an LLM and attach knowledge bases, then ask it on the Q&A page.
           </p>
@@ -65,12 +67,12 @@ export const AgentList = () => {
               <li
                 key={agent.id}
                 data-agent-id={agent.id}
-                className="grid gap-4 rounded-xl border border-border bg-card p-5"
+                className={cn(cardVariants(), "grid gap-4 p-5")}
               >
                 <Link href={`/agents/${agent.id}`} className="flex items-start gap-3">
                   <AgentAvatar name={agent.name} color={agent.color} />
                   <span className="grid min-w-0 gap-0.5">
-                    <span className="studio-serif truncate text-lg font-semibold hover:text-primary">
+                    <span className="studio-display truncate text-lg font-semibold hover:text-primary">
                       {agent.name}
                     </span>
                     <span className="line-clamp-2 text-sm text-muted-foreground">

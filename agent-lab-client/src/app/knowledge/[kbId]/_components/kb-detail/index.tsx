@@ -15,6 +15,7 @@ import { PageHeading } from "~/app/_components/page-heading";
 import { KbFormDialog } from "~/app/knowledge/_components/kb-form";
 import { FileDropzone } from "~/components/shared/file-dropzone";
 import { Button } from "~/components/ui/button";
+import { cardVariants } from "~/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -201,7 +202,7 @@ export const KbDetail = (props: KbDetailProps) => {
 
       <section className="studio-kb-documents grid gap-4">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="studio-serif text-xl font-semibold">Documents</h2>
+          <h2 className="studio-display text-xl font-semibold">Documents</h2>
           {pending && (
             <span className="flex items-center gap-2 text-xs text-muted-foreground">
               <Spinner className="size-3.5" /> Processing in the background, updates automatically
@@ -236,7 +237,7 @@ export const KbDetail = (props: KbDetailProps) => {
         {documents.length === 0 ? (
           <p className="text-sm text-muted-foreground">No documents yet.</p>
         ) : (
-          <ul className="studio-document-list overflow-hidden rounded-xl border border-border bg-card">
+          <ul className={cn(cardVariants(), "studio-document-list overflow-hidden")}>
             {documents.map((doc) => (
               <DocumentRow
                 key={doc.id}
@@ -269,9 +270,9 @@ export const KbDetail = (props: KbDetailProps) => {
       />
 
       <Dialog open={viewing !== null} onOpenChange={(open) => !open && closeViewer()}>
-        <DialogContent className="studio-chunk-viewer bg-card backdrop-blur-none sm:max-w-3xl">
+        <DialogContent className="studio-chunk-viewer sm:max-w-3xl">
           <DialogHeader>
-            <DialogTitle className="studio-serif truncate pr-8 text-xl">{viewing?.filename}</DialogTitle>
+            <DialogTitle className="studio-display truncate pr-8 text-xl">{viewing?.filename}</DialogTitle>
             <DialogDescription>
               {viewing &&
                 `${viewing.n_chunks} chunks · ${viewing.embedding_model} · chunk_size ${viewing.chunk_size} / overlap ${viewing.chunk_overlap}. These are exactly the passages that get embedded and put into the prompt.`}

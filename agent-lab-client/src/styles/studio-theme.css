@@ -1,118 +1,106 @@
 /*
- * Theme của RAG Studio: nền, viền, sidebar đều ngả theo tông của
- * màu chính (sky), chữ serif cho câu trả lời, viền mảnh. Đổi màu chính thì
- * chỉnh luôn các nền để cả theme cùng một tông.
- *
- * Chỉ đổi giá trị các token shadcn trong phạm vi `.studio-theme`, nên mọi
- * component dùng `bg-background`, `text-primary`, `border-border`… tự đổi theo
- * mà không ảnh hưởng theme tối của phần còn lại của app.
- *
- * `data-studio-theme`: "light" | "dark" | "system" (theo hệ điều hành).
- *
- * Theme được gắn lên cả <body> khi đang ở studio để Dialog / Select (render qua
- * portal ra body) cũng nhận đúng token. Selector có 2 phần (class + attribute) để
- * thắng `.dark` mà layout gốc đặt sẵn trên body.
+ * Material 3, với màu sky của Nimbus. Các surface có sắc độ riêng để
+ * phân tầng bằng màu nền; elevation chỉ thêm vào những khối cần nổi lên.
+ * Theme và font được gắn lên body để các Radix portal dùng cùng token.
+ * light-dark() giữ một bảng token cho cả light, dark và system (kể cả SSR).
  */
+/* Khai báo lại token trên elevated để nền trắng có chữ/controls tông sáng cả ở dark. */
+.studio-theme[data-studio-theme],
+.studio-card-elevated {
+  --radius: 1rem;
+  --background: light-dark(#f7f9fc, #111a24);
+  --foreground: light-dark(#192733, #e6eef5);
+  --card: light-dark(#fcfdff, #17232f);
+  --card-foreground: var(--foreground);
+  --popover: var(--surface-container-high);
+  --popover-foreground: var(--foreground);
 
-.studio-theme[data-studio-theme] {
-  --background: #f3f8fc;
-  --foreground: #0f1c26;
-  --card: #ffffff;
-  --card-foreground: #0f1c26;
-  --popover: #ffffff;
-  --popover-foreground: #0f1c26;
-  --primary: #0284c7;
-  --primary-foreground: #ffffff;
-  --secondary: #e5f0f8;
-  --secondary-foreground: #0f1c26;
-  --muted: #e8f1f8;
-  --muted-foreground: #566977;
-  --accent: #d9eaf6;
-  --accent-foreground: #0f1c26;
-  --destructive: #c0362c;
-  --border: #d2e3ee;
-  --input: #c3d8e6;
-  --ring: #38bdf8;
-  --chart-4: #d97706;
-  --sidebar: #e9f3fa;
-  --sidebar-foreground: #30404c;
-  --sidebar-accent: #d4e8f5;
-  --sidebar-accent-foreground: #0f1c26;
-  --sidebar-border: #d2e3ee;
-  --studio-bubble: #deedf8;
-  --studio-code: #e9f3fa;
+  --primary: light-dark(#027bb9, #38bdf8);
+  --primary-hover: color-mix(in srgb, var(--primary) 92%, var(--foreground));
+  --primary-foreground: light-dark(#ffffff, #00344e);
+  --primary-container: light-dark(#d5eeff, #154962);
+  --on-primary-container: light-dark(#004c70, #c7eaff);
+  --dropdown-highlight: light-dark(#b9dfff, #285d7c);
+  --secondary: light-dark(#e1edf5, #2b3d4e);
+  --secondary-foreground: light-dark(#344c5c, #d2e5f3);
+  --muted: var(--surface-container);
+  --muted-foreground: light-dark(#556674, #a7b8c7);
+  --accent: light-dark(#e5eff7, #2b4052);
+  --accent-foreground: var(--foreground);
+  --destructive: light-dark(#b3261e, #ffb4ab);
+  --destructive-hover: color-mix(in srgb, var(--destructive) 92%, var(--foreground));
+  --destructive-foreground: light-dark(#ffffff, #690005);
+
+  --surface-container-lowest: light-dark(#ffffff, #0d151e);
+  --surface-container-low: light-dark(#f0f5fa, #1b2836);
+  --surface-container: light-dark(#eaf0f6, #21303f);
+  --surface-container-high: light-dark(#e4ecf4, #273747);
+  --surface-container-highest: light-dark(#dce6ef, #304253);
+  --outline: light-dark(#74838f, #8295a6);
+  --border: light-dark(#c4d1dc, #3b4d5e);
+  --input: var(--outline);
+  --ring: var(--primary);
+
+  --sidebar: light-dark(#edf3f9, #15212d);
+  --sidebar-foreground: light-dark(#3b5264, #c2d3e1);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--primary-container);
+  --sidebar-accent-foreground: var(--on-primary-container);
+  --sidebar-border: light-dark(#dce6ee, #293c4d);
+  --sidebar-ring: var(--ring);
+
+  --chart-1: var(--primary);
+  --chart-2: light-dark(#356b63, #9dd4c9);
+  --chart-3: light-dark(#6c5a8a, #d1bbed);
+  --chart-4: light-dark(#a75b08, #f3bc73);
+  --chart-5: light-dark(#8e5164, #eeb7ca);
+  --studio-bubble: var(--primary-container);
+  --studio-code: var(--surface-container-lowest);
+  --studio-scrim: light-dark(#101c2b66, #03091199);
+  --studio-shadow: light-dark(#243e5914, #0000003d);
+  --studio-elevation-1: 0 1px 2px var(--studio-shadow),
+    0 3px 8px var(--studio-shadow);
+  --studio-elevation-2: 0 2px 6px var(--studio-shadow),
+    0 8px 24px var(--studio-shadow);
+  --studio-elevation-3: 0 8px 24px var(--studio-shadow),
+    0 24px 64px var(--studio-shadow);
 
   color-scheme: light;
+}
+
+.studio-theme[data-studio-theme] {
   background-color: var(--background);
   color: var(--foreground);
   font-family: var(--font-studio-sans), ui-sans-serif, system-ui, sans-serif;
+  font-feature-settings: "cv11", "ss01";
 }
 
 .studio-theme[data-studio-theme="dark"] {
-  --background: #0e1a23;
-  --foreground: #eef5fa;
-  --card: #14232e;
-  --card-foreground: #eef5fa;
-  --popover: #14232e;
-  --popover-foreground: #eef5fa;
-  --primary: #38bdf8;
-  --primary-foreground: #082f49;
-  --secondary: #1a2d3a;
-  --secondary-foreground: #eef5fa;
-  --muted: #172834;
-  --muted-foreground: #93a8b7;
-  --accent: #1d3343;
-  --accent-foreground: #eef5fa;
-  --destructive: #f07167;
-  --border: #223646;
-  --input: #2b4253;
-  --ring: #38bdf8;
-  --chart-4: #f59e0b;
-  --sidebar: #0a141b;
-  --sidebar-foreground: #c6d5df;
-  --sidebar-accent: #172a37;
-  --sidebar-accent-foreground: #eef5fa;
-  --sidebar-border: #1b2d3a;
-  --studio-bubble: #0b161e;
-  --studio-code: #0a141b;
-
   color-scheme: dark;
 }
 
-@media (prefers-color-scheme: dark) {
-  .studio-theme[data-studio-theme="system"] {
-    --background: #0e1a23;
-    --foreground: #eef5fa;
-    --card: #14232e;
-    --card-foreground: #eef5fa;
-    --popover: #14232e;
-    --popover-foreground: #eef5fa;
-    --primary: #38bdf8;
-    --primary-foreground: #082f49;
-    --secondary: #1a2d3a;
-    --secondary-foreground: #eef5fa;
-    --muted: #172834;
-    --muted-foreground: #93a8b7;
-    --accent: #1d3343;
-    --accent-foreground: #eef5fa;
-    --destructive: #f07167;
-    --border: #223646;
-    --input: #2b4253;
-    --ring: #38bdf8;
-    --chart-4: #f59e0b;
-    --sidebar: #0a141b;
-    --sidebar-foreground: #c6d5df;
-    --sidebar-accent: #172a37;
-    --sidebar-accent-foreground: #eef5fa;
-    --sidebar-border: #1b2d3a;
-    --studio-bubble: #0b161e;
-    --studio-code: #0a141b;
-
-    color-scheme: dark;
-  }
+.studio-theme[data-studio-theme="system"] {
+  color-scheme: light dark;
 }
 
-/* Chữ serif cho tiêu đề và câu trả lời của agent. */
+.studio-display {
+  font-family: var(--font-studio-sans), ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -0.035em;
+}
+
+/* Giữ nhịp đọc serif cho câu trả lời dài của agent. */
 .studio-serif {
   font-family: var(--font-studio-serif), ui-serif, Georgia, serif;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-theme *,
+  .studio-theme *::before,
+  .studio-theme *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
 }

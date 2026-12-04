@@ -7,5 +7,9 @@ export const metadata: Metadata = {
 
 export default async function AgentPage({ params }: { params: Promise<{ agentId: string }> }) {
   const { agentId } = await params;
-  return <AgentEditor agentId={agentId} />;
+  return (
+    <div className="studio-agent-detail-page mx-auto grid w-full max-w-6xl gap-8 px-4 py-8 sm:px-8 lg:py-10">
+      <AgentEditor agentId={agentId} />
+    </div>
+  );
 }

@@ -6,5 +6,9 @@ export const metadata: Metadata = {
 };
 
 export default function AgentOverviewPage() {
-  return <Overview />;
+  return (
+    <div className="studio-overview-page mx-auto grid w-full max-w-6xl gap-8 px-4 py-8 sm:px-8 lg:py-10">
+      <Overview />
+    </div>
+  );
 }

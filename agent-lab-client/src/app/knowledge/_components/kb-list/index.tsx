@@ -5,8 +5,10 @@ import Link from "next/link";
 import { DatabaseBanner } from "~/app/_components/database-banner";
 import { PageHeading } from "~/app/_components/page-heading";
 import { Button } from "~/components/ui/button";
+import { cardVariants } from "~/components/ui/card";
 import { Spinner } from "~/components/ui/spinner";
 import { formatDateTime } from "~/lib/format";
+import { cn } from "~/lib/utils";
 import { KbFormDialog } from "../kb-form";
 import { defaultKbValues, useKbList } from "./hook";
 
@@ -43,7 +45,7 @@ export const KbList = () => {
           <span className="grid size-12 place-items-center rounded-2xl bg-primary/12 text-primary">
             <Library className="size-6" />
           </span>
-          <p className="studio-serif text-lg font-semibold">No knowledge bases yet</p>
+          <p className="studio-display text-lg font-semibold">No knowledge bases yet</p>
           <p className="max-w-sm text-sm text-muted-foreground">
             Create a knowledge base, upload a few documents, then attach it to an agent.
           </p>
@@ -60,14 +62,17 @@ export const KbList = () => {
             <li key={kb.id} data-kb-id={kb.id}>
               <Link
                 href={`/knowledge/${kb.id}`}
-                className="grid h-full gap-3 rounded-xl border border-border bg-card p-5 transition-colors hover:border-primary/50"
+                className={cn(
+                  cardVariants(),
+                  "grid h-full gap-3 p-5 hover:border-primary/60 hover:shadow-elevation-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                )}
               >
                 <span className="flex items-start gap-3">
                   <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/12 text-primary">
                     <Library className="size-5" />
                   </span>
                   <span className="grid min-w-0 gap-0.5">
-                    <span className="studio-serif truncate text-lg font-semibold">{kb.name}</span>
+                    <span className="studio-display truncate text-lg font-semibold">{kb.name}</span>
                     <span className="line-clamp-2 text-sm text-muted-foreground">
                       {kb.description || "No description"}
                     </span>

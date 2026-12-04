@@ -40,7 +40,7 @@ export const ConversationActionDialog = ({
         if (!open) closeConversationAction();
       }}
     >
-      <DialogContent className="bg-card backdrop-blur-none">
+      <DialogContent>
         <form
           className="grid gap-4"
           aria-busy={actionPending}
@@ -80,7 +80,7 @@ export const ConversationActionDialog = ({
           <DialogFooter>
             <Button
               type="button"
-              variant="outline"
+              variant="text"
               onClick={closeConversationAction}
               disabled={actionPending}
             >
