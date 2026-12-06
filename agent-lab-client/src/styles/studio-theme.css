@@ -4,14 +4,20 @@
  * Theme và font được gắn lên body để các Radix portal dùng cùng token.
  * light-dark() giữ một bảng token cho cả light, dark và system (kể cả SSR).
  */
-/* Khai báo lại token trên elevated để nền trắng có chữ/controls tông sáng cả ở dark. */
-.studio-theme[data-studio-theme],
-.studio-card-elevated {
+.studio-theme[data-studio-theme] {
   --radius: 1rem;
   --background: light-dark(#f7f9fc, #111a24);
   --foreground: light-dark(#192733, #e6eef5);
   --card: light-dark(#fcfdff, #17232f);
   --card-foreground: var(--foreground);
+  /* Raised cards stay lighter than the canvas in dark mode. */
+  --studio-card-surface: light-dark(#ffffff, #1b2937);
+  --studio-card-border: light-dark(transparent, #314355);
+  --studio-card-shadow: light-dark(#243e5914, #03091129);
+  --studio-card-elevation: inset 0 1px 0 var(--studio-card-highlight),
+    0 2px 4px var(--studio-card-shadow),
+    0 8px 24px var(--studio-card-shadow);
+  --studio-card-highlight: light-dark(transparent, #ffffff06);
   --popover: var(--surface-container-high);
   --popover-foreground: var(--foreground);
 
@@ -56,7 +62,8 @@
   --chart-4: light-dark(#a75b08, #f3bc73);
   --chart-5: light-dark(#8e5164, #eeb7ca);
   --studio-bubble: var(--primary-container);
-  --studio-code: var(--surface-container-lowest);
+  --studio-code: light-dark(#e4ecf4, #0d151e);
+  --studio-tab-active: light-dark(#b9dfff, #154962);
   --studio-scrim: light-dark(#101c2b66, #03091199);
   --studio-shadow: light-dark(#243e5914, #0000003d);
   --studio-elevation-1: 0 1px 2px var(--studio-shadow),
@@ -82,6 +89,80 @@
 
 .studio-theme[data-studio-theme="system"] {
   color-scheme: light dark;
+}
+
+.studio-nav-link {
+  transition: background-color 200ms, color 200ms, box-shadow 200ms,
+    transform 200ms;
+}
+
+.studio-nav-icon {
+  transition: background-color 200ms, box-shadow 200ms, transform 250ms;
+}
+
+.studio-nav-link:hover .studio-nav-icon {
+  transform: translateY(-1px);
+}
+
+.studio-nav-link-active {
+  overflow: hidden;
+  color: #ffffff;
+  background: linear-gradient(115deg, #087da7 0%, #0865a7 60%, #345cc4 100%);
+  box-shadow: inset 0 1px 0 #ffffff38,
+    inset 0 0 0 1px #ffffff14,
+    0 3px 6px light-dark(#07598526, #00000033),
+    0 8px 18px light-dark(#0284c726, #0284c71f);
+  animation: studio-nav-arrive 350ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.studio-nav-link-active::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 10% 0%, #67e8f94d, transparent 65%);
+}
+
+.studio-nav-link-active::after {
+  content: "";
+  position: absolute;
+  inset: -100% -50%;
+  pointer-events: none;
+  background: linear-gradient(110deg, transparent 40%, #ffffff1f 50%, transparent 60%);
+  transform: translateX(-70%);
+  animation: studio-nav-sheen 900ms ease-out both;
+}
+
+.studio-nav-link-active:hover {
+  transform: translateY(-1px);
+  box-shadow: inset 0 1px 0 #ffffff4d, inset 0 0 0 1px #ffffff26,
+    0 6px 20px light-dark(#0284c740, #0284c733);
+}
+
+.studio-nav-link-active .studio-nav-icon {
+  background: linear-gradient(145deg, #ffffff30, #ffffff0d);
+  box-shadow: inset 0 1px 0 #ffffff4d, inset 0 0 0 1px #ffffff26,
+    0 2px 6px #00344e26;
+  animation: studio-nav-icon-arrive 450ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.studio-nav-indicator {
+  background: #cffafe;
+  box-shadow: 0 0 0 4px #ffffff12, 0 0 10px #67e8f980;
+}
+
+@keyframes studio-nav-arrive {
+  from { opacity: 0.6; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes studio-nav-icon-arrive {
+  from { transform: scale(0.85) rotate(-8deg); }
+  to { transform: scale(1) rotate(0); }
+}
+
+@keyframes studio-nav-sheen {
+  to { transform: translateX(70%); }
 }
 
 .studio-display {

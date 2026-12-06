@@ -48,7 +48,7 @@ const IntegrationCard = ({
             onClick={() => onLanguageChange(value)}
             className={cn(
               "rounded-full px-2.5 py-1 font-medium transition-colors",
-              language === value ? "bg-primary-container text-on-primary-container" : "text-muted-foreground"
+              language === value ? "bg-[var(--studio-tab-active)] text-on-primary-container" : "text-muted-foreground"
             )}
           >
             {label}

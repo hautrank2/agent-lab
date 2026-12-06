@@ -53,15 +53,20 @@ const ConsoleNavLink = ({ item, active, collapsed }: ConsoleNavLinkProps) => {
       aria-label={collapsed ? label : undefined}
       title={collapsed ? label : undefined}
       className={cn(
-        "flex items-center gap-2.5 rounded-full px-2.5 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+        "studio-nav-link group relative isolate flex min-h-11 items-center gap-2.5 rounded-2xl px-2 py-1.5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
         collapsed && "lg:justify-center lg:px-0",
         active
-          ? "bg-sidebar-accent text-sidebar-accent-foreground"
+          ? "studio-nav-link-active"
           : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground",
       )}
     >
-      <Icon className="size-4 shrink-0" />
-      <span className={cn("truncate", collapsed && "lg:hidden")}>{label}</span>
+      <span className="studio-nav-icon relative z-10 grid size-8 shrink-0 place-items-center rounded-xl">
+        <Icon className="size-4" />
+      </span>
+      <span className={cn("relative z-10 truncate", collapsed && "lg:hidden")}>{label}</span>
+      {active && (
+        <span aria-hidden="true" className={cn("studio-nav-indicator relative z-10 ml-auto mr-2 size-1.5 shrink-0 rounded-full", collapsed && "lg:hidden")} />
+      )}
     </Link>
   );
 };
@@ -160,7 +165,7 @@ export const ConsoleShell = ({ children }: ConsoleShellProps) => {
 
         <nav
           aria-label="Console"
-          className="studio-console-nav grid gap-0.5 px-3"
+          className="studio-console-nav grid gap-1.5 px-3"
         >
           {navData.map((item) => (
             <ConsoleNavLink

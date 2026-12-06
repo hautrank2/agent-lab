@@ -4,14 +4,14 @@ import * as React from "react";
 import { cn } from "~/lib/utils";
 
 // Share surfaces with semantic section/li/link cards without changing their layout.
-// Outline is opt-in for deliberate emphasis; regular cards use elevation.
+// Theme-aware surfaces keep raised cards distinct from the canvas in both modes.
 const cardVariants = cva(
   "rounded-2xl border text-card-foreground transition-[background-color,border-color,box-shadow] duration-200",
   {
     variants: {
       variant: {
         outline: "border-border bg-card shadow-none",
-        elevated: "studio-card-elevated border-transparent bg-surface-container-lowest shadow-elevation-1",
+        elevated: "border-[var(--studio-card-border)] bg-[var(--studio-card-surface)] shadow-[var(--studio-card-elevation)]",
       },
     },
     defaultVariants: {

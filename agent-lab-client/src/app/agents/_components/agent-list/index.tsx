@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, CircleAlert, Library, MessagesSquare, Plus } from "lucide-react";
+import { Bot, CircleAlert, Copy, Library, MessagesSquare, Plus } from "lucide-react";
 import Link from "next/link";
 import { AgentAvatar } from "~/app/_components/agent-avatar";
 import { DatabaseBanner } from "~/app/_components/database-banner";
@@ -12,7 +12,7 @@ import { cn } from "~/lib/utils";
 import { useAgentList } from "./hook";
 
 export const AgentList = () => {
-  const { agents, error, kbNames } = useAgentList();
+  const { agents, error, kbNames, duplicate, duplicatingId, duplicatedAgent } = useAgentList();
 
   return (
     <>
@@ -28,6 +28,11 @@ export const AgentList = () => {
         </Button>
       </PageHeading>
       <DatabaseBanner />
+      {duplicatedAgent && (
+        <p role="status" className="text-sm text-muted-foreground">
+          Created <Link href={`/agents/${duplicatedAgent.id}`} className="font-medium text-primary underline underline-offset-4">{duplicatedAgent.name}</Link>. Configure the copy to make it your own.
+        </p>
+      )}
 
       {error && (
         <p className="flex gap-2 text-sm text-destructive">
@@ -92,9 +97,21 @@ export const AgentList = () => {
                     top_k {agent.top_k} · T {agent.temperature}
                   </span>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Button asChild variant="outline" size="sm">
                     <Link href={`/agents/${agent.id}`}>Configure</Link>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={duplicatingId !== null}
+                    aria-label={`Duplicate ${agent.name}`}
+                    aria-busy={duplicatingId === agent.id}
+                    onClick={() => void duplicate(agent)}
+                  >
+                    {duplicatingId === agent.id ? <Spinner /> : <Copy />}
+                    {duplicatingId === agent.id ? "Duplicating…" : "Duplicate"}
                   </Button>
                   <Button asChild size="sm">
                     <Link href={`/qa?agent=${agent.id}`}>
