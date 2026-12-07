@@ -1,5 +1,5 @@
 /*
- * Material 3, với màu sky của Nimbus. Các surface có sắc độ riêng để
+ * Material 3, với màu sky của H2 Studio. Các surface có sắc độ riêng để
  * phân tầng bằng màu nền; elevation chỉ thêm vào những khối cần nổi lên.
  * Theme và font được gắn lên body để các Radix portal dùng cùng token.
  * light-dark() giữ một bảng token cho cả light, dark và system (kể cả SSR).

@@ -181,7 +181,7 @@ export const QaApp = () => {
                 {agent && (
                   <AgentAvatar
                     name={agent.name}
-                    color={agent.color}
+                    icon={agent.icon} color={agent.color}
                     size="sm"
                   />
                 )}
@@ -216,7 +216,7 @@ export const QaApp = () => {
                         <span className="flex items-center gap-2">
                           <AgentAvatar
                             name={item.name}
-                            color={item.color}
+                            icon={item.icon} color={item.color}
                             size="sm"
                           />
                           {item.name}
@@ -300,7 +300,7 @@ export const QaApp = () => {
                 <div className="grid justify-items-center gap-3 text-center">
                   <AgentAvatar
                     name={agent.name}
-                    color={agent.color}
+                    icon={agent.icon} color={agent.color}
                     size="lg"
                   />
                   <h1 className="studio-display text-3xl font-semibold tracking-tight sm:text-4xl">

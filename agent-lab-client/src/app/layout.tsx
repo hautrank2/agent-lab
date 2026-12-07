@@ -19,11 +19,11 @@ const serif = Source_Serif_4({
 
 export const metadata: Metadata = {
   title: {
-    default: `${STUDIO_NAME} RAG Studio`,
+    default: STUDIO_NAME,
     template: `${STUDIO_NAME} | %s`,
   },
   description:
-    "RAG Studio: knowledge base, agents that read documents and query databases, Q&A with sources.",
+    `${STUDIO_NAME}: knowledge base, agents that read documents and query databases, Q&A with sources.`,
 };
 
 /** Khung chung: theme, font, cấu hình server và console (sidebar) cho mọi trang. */

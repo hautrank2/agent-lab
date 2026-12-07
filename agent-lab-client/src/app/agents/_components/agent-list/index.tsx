@@ -75,7 +75,7 @@ export const AgentList = () => {
                 className={cn(cardVariants(), "grid gap-4 p-5")}
               >
                 <Link href={`/agents/${agent.id}`} className="flex items-start gap-3">
-                  <AgentAvatar name={agent.name} color={agent.color} />
+                  <AgentAvatar name={agent.name} icon={agent.icon} color={agent.color} />
                   <span className="grid min-w-0 gap-0.5">
                     <span className="studio-display truncate text-lg font-semibold hover:text-primary">
                       {agent.name}

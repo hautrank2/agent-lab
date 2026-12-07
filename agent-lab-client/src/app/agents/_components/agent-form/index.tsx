@@ -11,7 +11,7 @@ import {
   Undo2,
 } from "lucide-react";
 import Link from "next/link";
-import { AgentAvatar, agentColorsData } from "~/app/_components/agent-avatar";
+import { AgentAvatar, agentColorsData, agentIconsData } from "~/app/_components/agent-avatar";
 import { RangeField } from "~/app/_components/range-field";
 import { Button } from "~/components/ui/button";
 import { cardVariants } from "~/components/ui/card";
@@ -79,7 +79,7 @@ export const AgentForm = (props: AgentFormProps) => {
     >
       <FormSection title="Details" desc="Name and description are shown on the Q&A page.">
         <div className="flex items-start gap-4">
-          <AgentAvatar name={values.name || "?"} color={values.color} size="lg" />
+          <AgentAvatar name={values.name || "?"} color={values.color} icon={values.icon} size="lg" />
           <div className="grid flex-1 gap-4">
             <label className="grid gap-1.5 text-sm">
               <span className="font-medium">Agent name</span>
@@ -94,6 +94,22 @@ export const AgentForm = (props: AgentFormProps) => {
                 {...register("description")}
               />
             </label>
+            <div className="flex flex-wrap items-center gap-2 text-sm" role="group" aria-label="Agent icon">
+              <span className="font-medium">Icon</span>
+              <button type="button" aria-label="Use initial" aria-pressed={!values.icon}
+                onClick={() => setValue("icon", "", { shouldDirty: true })}
+                className={cn("grid size-9 place-items-center rounded-md border", !values.icon && "border-primary bg-primary/10")}>
+                {values.name.trim().charAt(0).toUpperCase() || "A"}
+              </button>
+              {Object.entries(agentIconsData).map(([name, Icon]) => (
+                <button key={name} type="button" aria-label={`Icon ${name}`} title={name}
+                  aria-pressed={values.icon === name}
+                  onClick={() => setValue("icon", name, { shouldDirty: true })}
+                  className={cn("grid size-9 place-items-center rounded-md border hover:bg-accent", values.icon === name && "border-primary bg-primary/10")}>
+                  <Icon className="size-4" />
+                </button>
+              ))}
+            </div>
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <span className="font-medium">Color</span>
               {Object.entries(agentColorsData).map(([name, className]) => (

@@ -6,6 +6,7 @@ export const agentFormSchema = z
     name: z.string().trim().min(1, "Required").max(80),
     description: z.string().max(500),
     color: z.string(),
+    icon: z.string().max(40),
     provider: z.enum(["anthropic", "groq", "gemini", "openrouter", "ollama", "custom"]),
     model: z.string().trim().max(200),
     /** URL của LLM bên ngoài — chỉ dùng khi provider = custom. */

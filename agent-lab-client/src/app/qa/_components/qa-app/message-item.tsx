@@ -29,7 +29,7 @@ export const MessageItem = ({ message, agent, copied, onCopy }: MessageItemProps
 
   return (
     <div className="studio-qa-assistant flex gap-3" data-message-id={message.id}>
-      <AgentAvatar name={agent?.name ?? "?"} color={agent?.color ?? "sky"} size="sm" className="mt-1" />
+      <AgentAvatar name={agent?.name ?? "?"} icon={agent?.icon} color={agent?.color ?? "sky"} size="sm" className="mt-1" />
       <div className="grid min-w-0 flex-1 gap-3">
         {message.content ? (
           <div className="studio-serif text-[16px] leading-7">

@@ -110,6 +110,7 @@ AGENT_FIELDS = (
     "name",
     "description",
     "color",
+    "icon",
     "provider",
     "model",
     "base_url",

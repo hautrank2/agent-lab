@@ -37,6 +37,7 @@ const toValues = (agent: AgentProfileModel): AgentFormValues => ({
   name: agent.name,
   description: agent.description,
   color: agent.color,
+  icon: agent.icon ?? "",
   provider: agent.provider,
   model: agent.model,
   base_url: agent.base_url ?? "",
@@ -126,6 +127,7 @@ export const useAgentEditor = ({ agentId }: UseAgentEditorProps) => {
           name: "",
           description: "",
           color: "sky",
+          icon: "bot",
           // Ưu tiên nhà cung cấp cloud đã có key; không có key nào thì dùng LLM local.
           provider:
             config.providers.find((p) => p.env_key && p.configured)?.name ?? "ollama",

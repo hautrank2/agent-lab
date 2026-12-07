@@ -25,9 +25,15 @@ const dateTimeFormat = new Intl.DateTimeFormat("en-US", {
 /** Chuỗi ISO -> "Nov 29, 10:15 AM" theo giờ máy người xem. */
 export const formatDateTime = (iso: string): string => dateTimeFormat.format(new Date(iso));
 
-/** 850 -> "850 ms", 4100 -> "4.1 s". */
-export const formatMs = (ms: number): string =>
-  ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`;
+/** 850 -> "850 ms", 4100 -> "4.1s", 100800 -> "1m 40.8s". */
+export const formatMs = (ms: number): string => {
+  if (ms < 1000) return `${Math.round(ms)} ms`;
+  const tenths = Math.round(ms / 100);
+  const minutes = Math.floor(tenths / 600);
+  const seconds = (tenths % 600) / 10;
+  if (!minutes) return `${seconds.toFixed(1)}s`;
+  return seconds ? `${minutes}m ${seconds}s` : `${minutes}m`;
+};
 
 /** Phần trăm thay đổi dung lượng, vd 1000 -> 370 = -63. */
 export const sizeDeltaPercent = (before: number, after: number): number =>

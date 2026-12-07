@@ -239,6 +239,7 @@ export type AgentProfileInputModel = {
   name: string;
   description: string;
   color: string;
+  icon: string;
   provider: AgentProviderType;
   /** Rỗng = model mặc định của provider. */
   model: string;

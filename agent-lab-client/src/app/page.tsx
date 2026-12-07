@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { Overview } from "./_components/overview";
+import { STUDIO_NAME } from "./_components/studio-logo";
 
 export const metadata: Metadata = {
-  title: { absolute: "Nimbus | Overview" },
+  title: { absolute: `${STUDIO_NAME} | Overview` },
 };
 
 export default function AgentOverviewPage() {

@@ -12,6 +12,7 @@ from schemas.retrieval import AgentChunkHitModel
 class AgentProfileBaseModel(BaseModel):
     name: str = Field(..., min_length=1, max_length=80)
     description: str = Field("", max_length=500)
+    icon: str = Field("", max_length=40)  # tên icon, rỗng = chữ cái đầu
     color: str = Field("sky", max_length=20)  # tên màu Tailwind cho avatar
     provider: AgentLlmProviderEnum = AgentLlmProviderEnum.groq
     model: str = Field("", max_length=200, description="Rỗng = model mặc định của provider")
@@ -35,6 +36,7 @@ class AgentProfileUpdateModel(BaseModel):
     """Chỉ gửi field muốn đổi."""
     name: str | None = Field(None, min_length=1, max_length=80)
     description: str | None = Field(None, max_length=500)
+    icon: str | None = Field(None, max_length=40)
     color: str | None = Field(None, max_length=20)
     provider: AgentLlmProviderEnum | None = None
     model: str | None = Field(None, max_length=200)

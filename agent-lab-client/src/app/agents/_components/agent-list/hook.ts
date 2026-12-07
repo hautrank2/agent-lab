@@ -49,6 +49,7 @@ export const useAgentList = () => {
         name,
         description: agent.description,
         color: agent.color,
+        icon: agent.icon ?? "",
         provider: agent.provider,
         model: agent.model,
         base_url: agent.base_url ?? "",

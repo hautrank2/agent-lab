@@ -30,7 +30,7 @@ export const Overview = () => {
     <>
       <PageHeading
         title="Overview"
-        description="Nimbus is a small RAG studio: knowledge base → chunks + vectors in MongoDB → an agent on a free LLM that answers with citations. Follow the 4 steps below."
+        description="H2 Studio is a small RAG studio: knowledge base → chunks + vectors in MongoDB → an agent on a free LLM that answers with citations. Follow the 4 steps below."
       />
       <DatabaseBanner />
       {error && !overview && (

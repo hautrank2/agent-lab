@@ -17,7 +17,7 @@ import Link from "next/link";
 import { apiDocsUrlData } from "~/data/api";
 import { cn } from "~/lib/utils";
 import { useStudioConfig } from "~/app/_components/config-provider/hook";
-import { StudioLogo } from "~/app/_components/studio-logo";
+import { STUDIO_NAME, StudioLogo } from "~/app/_components/studio-logo";
 import { ThemeToggle } from "~/app/_components/theme-toggle";
 import { useConsoleShell } from "./hook";
 import type {
@@ -146,7 +146,7 @@ export const ConsoleShell = ({ children }: ConsoleShellProps) => {
             collapsed && "lg:justify-center lg:px-0",
           )}
         >
-          <Link href="/" aria-label="Nimbus — overview">
+          <Link href="/" aria-label={`${STUDIO_NAME} — overview`}>
             {/* Thu nhỏ: chỉ giữ biểu tượng, ẩn tên + caption. */}
             <StudioLogo
               caption="RAG Studio"
