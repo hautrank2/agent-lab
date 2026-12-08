@@ -32,6 +32,8 @@ export const ConversationActionDialog = ({
   submitConversationAction,
 }: ConversationActionDialogProps) => {
   const renaming = conversationAction?.type === "rename";
+  const deletingMany = conversationAction?.type === "deleteMany";
+  const deleteCount = deletingMany ? conversationAction.conversations.length : 1;
 
   return (
     <Dialog
@@ -50,11 +52,13 @@ export const ConversationActionDialog = ({
           }}
         >
           <DialogHeader>
-            <DialogTitle>{renaming ? "Rename conversation" : "Delete conversation"}</DialogTitle>
+            <DialogTitle>{renaming ? "Rename conversation" : deletingMany ? `Delete ${deleteCount} conversation(s)` : "Delete conversation"}</DialogTitle>
             <DialogDescription className="break-words">
               {renaming
                 ? "Enter a new name for this conversation."
-                : `Delete “${conversationAction?.conversation.title ?? ""}”? This conversation and its messages will be permanently deleted.`}
+                : deletingMany
+                  ? `Permanently delete the ${deleteCount} selected conversation(s) and all their messages? This cannot be undone.`
+                  : `Delete “${conversationAction?.conversation.title ?? ""}”? This conversation and its messages will be permanently deleted.`}
             </DialogDescription>
           </DialogHeader>
 
@@ -72,7 +76,7 @@ export const ConversationActionDialog = ({
           )}
 
           {actionError && (
-            <p role="alert" className="text-sm text-destructive">
+            <p role="alert" className="max-h-40 overflow-y-auto break-words text-sm text-destructive">
               {actionError}
             </p>
           )}
@@ -94,7 +98,7 @@ export const ConversationActionDialog = ({
               {actionPending && <Spinner />}
               {renaming
                 ? actionPending ? "Saving…" : "Save"
-                : actionPending ? "Deleting…" : "Delete"}
+                : actionPending ? "Deleting…" : deletingMany ? `Delete ${deleteCount}` : "Delete"}
             </Button>
           </DialogFooter>
         </form>

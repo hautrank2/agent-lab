@@ -83,10 +83,12 @@ export const useQaApp = () => {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [conversationCopyState, setConversationCopyState] = useState<QaConversationCopyState | null>(null);
+  const [selecting, setSelecting] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [conversationAction, setConversationAction] = useState<{
     type: "rename" | "delete";
     conversation: AgentConversationModel;
-  } | null>(null);
+  } | { type: "deleteMany"; conversations: AgentConversationModel[] } | null>(null);
   const [conversationTitle, setConversationTitle] = useState("");
   const [actionPending, setActionPending] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -279,6 +281,7 @@ export const useQaApp = () => {
     controllerRef.current?.abort();
     setConversationId(null);
     setThreadToLoad(null);
+    setThreadLoading(false);
     setMessages([]);
     setThreadError(null);
     setSidebarOpen(false);
@@ -313,6 +316,38 @@ export const useQaApp = () => {
     setActionError(null);
   };
 
+  const toggleSelecting = () => {
+    if (actionPending) return;
+    setSelecting((value) => !value);
+    setSelectedIds(new Set());
+  };
+
+  const toggleSelected = (id: string) => {
+    if (actionPending) return;
+    setSelectedIds((previous) => {
+      const next = new Set(previous);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectAll = () => {
+    if (actionPending) return;
+    setSelectedIds((previous) =>
+      conversations.every((item) => previous.has(item.id))
+        ? new Set()
+        : new Set(conversations.map((item) => item.id)),
+    );
+  };
+
+  const deleteSelected = () => {
+    const selected = conversations.filter((item) => selectedIds.has(item.id));
+    if (selected.length === 0 || actionPending) return;
+    setConversationAction({ type: "deleteMany", conversations: selected });
+    setActionError(null);
+  };
+
   const closeConversationAction = () => {
     if (actionPending) return;
     setConversationAction(null);
@@ -321,6 +356,34 @@ export const useQaApp = () => {
 
   const submitConversationAction = async () => {
     if (!conversationAction || actionPending) return;
+    if (conversationAction.type === "deleteMany") {
+      setActionPending(true);
+      setActionError(null);
+      const deleted = new Set<string>();
+      const failed: AgentConversationModel[] = [];
+      const errors: string[] = [];
+      for (const conversation of conversationAction.conversations) {
+        try {
+          await conversationDeleteApi(conversation.id);
+          deleted.add(conversation.id);
+        } catch (err) {
+          failed.push(conversation);
+          errors.push(`${conversation.title}: ${errorMessage(err)}`);
+        }
+      }
+      setConversations((previous) => previous.filter((item) => !deleted.has(item.id)));
+      setSelectedIds(new Set(failed.map((item) => item.id)));
+      if (conversationId && deleted.has(conversationId)) newChat();
+      if (failed.length > 0) {
+        setConversationAction({ type: "deleteMany", conversations: failed });
+        setActionError(`Deleted ${deleted.size} conversation(s). Could not delete ${failed.length}: ${errors.join("; ")}`);
+      } else {
+        setConversationAction(null);
+        setSelecting(false);
+      }
+      setActionPending(false);
+      return;
+    }
     const { type, conversation } = conversationAction;
     const title = conversationTitle.trim();
     if (type === "rename") {
@@ -416,6 +479,12 @@ export const useQaApp = () => {
     selectConversation,
     renameConversation,
     deleteConversation,
+    selecting,
+    selectedIds,
+    toggleSelecting,
+    toggleSelected,
+    toggleSelectAll,
+    deleteSelected,
     conversationCopyState,
     copyConversationJson,
     conversationAction,

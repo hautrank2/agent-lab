@@ -52,7 +52,14 @@ export const AgentAvatar = ({ name, color, icon = "", size = "md", className }: 
       className
     )}
   >
-    {Icon ? <Icon className={size === "sm" ? "size-3.5" : size === "lg" ? "size-6" : "size-4.5"} /> : name.trim().charAt(0).toUpperCase() || "?"}
+    {Icon ? (
+      <Icon
+        className={cn(
+          "text-white",
+          size === "sm" ? "size-3.5" : size === "lg" ? "size-6" : "size-4.5",
+        )}
+      />
+    ) : name.trim().charAt(0).toUpperCase() || "?"}
   </span>
 );
 }

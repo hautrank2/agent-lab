@@ -45,6 +45,12 @@ export const QaApp = () => {
     selectConversation,
     renameConversation,
     deleteConversation,
+    selecting,
+    selectedIds,
+    toggleSelecting,
+    toggleSelected,
+    toggleSelectAll,
+    deleteSelected,
     conversationCopyState,
     copyConversationJson,
     conversationAction,
@@ -135,6 +141,13 @@ export const QaApp = () => {
         collapsed={sidebarCollapsed}
         loading={listLoading}
         copyState={conversationCopyState}
+        selecting={selecting}
+        selectedIds={selectedIds}
+        actionPending={actionPending}
+        onToggleSelecting={toggleSelecting}
+        onToggleSelected={toggleSelected}
+        onToggleSelectAll={toggleSelectAll}
+        onDeleteSelected={deleteSelected}
         onClose={closeSidebar}
         onToggleCollapsed={toggleSidebarCollapsed}
         onNewChat={newChat}

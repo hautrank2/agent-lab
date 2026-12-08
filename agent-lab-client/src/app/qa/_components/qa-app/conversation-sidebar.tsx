@@ -1,10 +1,12 @@
 import {
   Bot,
+  ListChecks,
   History,
   MessageSquare,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
+  Trash2,
   X,
 } from "lucide-react";
 import { badgeVariants } from "~/components/ui/badge";
@@ -22,6 +24,13 @@ export const ConversationSidebar = ({
   collapsed,
   loading,
   copyState,
+  selecting,
+  selectedIds,
+  actionPending,
+  onToggleSelecting,
+  onToggleSelected,
+  onToggleSelectAll,
+  onDeleteSelected,
   onClose,
   onToggleCollapsed,
   onNewChat,
@@ -32,6 +41,10 @@ export const ConversationSidebar = ({
 }: ConversationSidebarProps) => {
   const conversationCount = groups.reduce(
     (total, group) => total + group.items.length,
+    0,
+  );
+  const selectedCount = groups.reduce(
+    (total, group) => total + group.items.filter((item) => selectedIds.has(item.id)).length,
     0,
   );
 
@@ -96,6 +109,37 @@ export const ConversationSidebar = ({
           <span className={cn(collapsed && "lg:hidden")}>New conversation</span>
         </Button>
       </div>
+
+      {conversationCount > 0 && (
+        <div className={cn("grid shrink-0 gap-2 px-3 pb-3", collapsed && "lg:hidden")}>
+          <div className="flex items-center justify-between gap-2">
+            <Button type="button" variant="ghost" size="sm" disabled={actionPending} onClick={onToggleSelecting}>
+              <ListChecks className="size-4" />
+              {selecting ? "Cancel selection" : "Select conversations"}
+            </Button>
+            {selecting && <span role="status" className="text-xs text-muted-foreground">{selectedCount} selected</span>}
+          </div>
+          {selecting && (
+            <div className="flex items-center justify-between gap-2">
+              <label className="flex cursor-pointer items-center gap-2 text-xs">
+                <input
+                  type="checkbox"
+                  checked={selectedCount === conversationCount}
+                  ref={(node) => { if (node) node.indeterminate = selectedCount > 0 && selectedCount < conversationCount; }}
+                  onChange={onToggleSelectAll}
+                  disabled={actionPending}
+                  className="size-4 accent-primary"
+                />
+                Select all
+              </label>
+              <Button type="button" variant="destructive" size="sm" disabled={actionPending || selectedCount === 0} onClick={onDeleteSelected}>
+                <Trash2 className="size-3.5" />
+                Delete ({selectedCount})
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
 
       <nav
         id="qa-conversation-history"
@@ -165,6 +209,7 @@ export const ConversationSidebar = ({
                     active
                       ? "border-primary/25 bg-sidebar-accent shadow-elevation-1"
                       : "border-transparent hover:border-sidebar-border hover:bg-sidebar-accent/50",
+                    selecting && selectedIds.has(conversation.id) && "border-primary/50 bg-primary/10",
                     collapsed && "lg:rounded-xl",
                   )}
                 >
@@ -173,16 +218,29 @@ export const ConversationSidebar = ({
                       "studio-qa-conversation-link relative grid w-full min-w-0 gap-2.5 rounded-[inherit] p-3 text-left",
                       collapsed &&
                         "lg:min-h-11 lg:place-items-center lg:gap-0 lg:px-0 lg:py-3",
+                      selecting && "pl-10",
                     )}
                   >
                     <button
                       type="button"
-                      onClick={() => onSelect(conversation)}
+                      onClick={() => selecting ? onToggleSelected(conversation.id) : onSelect(conversation)}
+                      disabled={actionPending}
+                      aria-pressed={selecting ? selectedIds.has(conversation.id) : undefined}
                       aria-current={active ? "page" : undefined}
                       aria-label={`${conversation.title} · ${conversation.agent_name}`}
                       title={collapsed ? `${conversation.title} · ${conversation.agent_name}` : undefined}
                       className="absolute inset-0 rounded-[inherit] focus-visible:outline-2 focus-visible:outline-primary"
                     />
+                    {selecting && (
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.has(conversation.id)}
+                        onChange={() => onToggleSelected(conversation.id)}
+                        disabled={actionPending}
+                        aria-label={`Select ${conversation.title}`}
+                        className={cn("absolute top-4 left-3 z-10 size-4 accent-primary", collapsed && "lg:hidden")}
+                      />
+                    )}
                     <MessageSquare
                       className={cn("pointer-events-none relative hidden size-4", collapsed && "lg:block")}
                       aria-hidden
@@ -214,13 +272,13 @@ export const ConversationSidebar = ({
                           {conversation.agent_name}
                         </span>
                       </span>
-                      <ConversationActions
+                      {!selecting && <ConversationActions
                         conversation={conversation}
                         copyState={copyState}
                         onRename={onRename}
                         onDelete={onDelete}
                         onCopyJson={onCopyJson}
-                      />
+                      />}
                     </div>
                   </div>
                 </div>

@@ -34,6 +34,13 @@ export type ConversationSidebarProps = {
   collapsed: boolean;
   loading: boolean;
   copyState: QaConversationCopyState | null;
+  selecting: boolean;
+  selectedIds: Set<string>;
+  actionPending: boolean;
+  onToggleSelecting: () => void;
+  onToggleSelected: (id: string) => void;
+  onToggleSelectAll: () => void;
+  onDeleteSelected: () => void;
   onClose: () => void;
   onToggleCollapsed: () => void;
   onNewChat: () => void;
