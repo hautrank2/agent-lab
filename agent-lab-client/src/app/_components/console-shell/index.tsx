@@ -2,6 +2,7 @@
 
 import {
   Bot,
+  ChartNoAxesCombined,
   Braces,
   Database,
   FlaskConical,
@@ -28,6 +29,7 @@ import type {
 
 const navData: ConsoleNavItemModel[] = [
   { href: "/", label: "Overview", icon: LayoutDashboard, exact: true },
+  { href: "/dashboard", label: "Dashboard", icon: ChartNoAxesCombined },
   { href: "/knowledge", label: "Knowledge base", icon: Library },
   { href: "/data-sources", label: "Data sources", icon: Database },
   { href: "/agents", label: "Agents", icon: Bot },

@@ -20,6 +20,7 @@ from schemas import (
     AgentAskResultModel,
     AgentChunkPreviewModel,
     AgentConfigModel,
+    AgentDashboardModel,
     AgentConversationCreateModel,
     AgentConversationDetailModel,
     AgentConversationModel,
@@ -50,6 +51,7 @@ from schemas import (
 )
 from service.rag import chat as agent_chat
 from service import config as agent_config
+from service import dashboard as agent_dashboard
 from service import data_sources as agent_data_sources
 from service import kb as agent_kb
 from service import lab as agent_lab
@@ -86,6 +88,15 @@ def llm_models_endpoint(
 def overview_endpoint() -> AgentOverviewModel:
     """Trạng thái DB + số lượng kho / tài liệu / chunk / agent / hội thoại."""
     return common.run(agent_config.overview)
+
+
+@router.get("/dashboard", response_model=AgentDashboardModel)
+def dashboard_endpoint(
+    days: int = Query(30, ge=0, le=3650),
+    model: str = Query("", max_length=500),
+) -> AgentDashboardModel:
+    """Hiệu suất Q&A; days=0 lấy toàn bộ, model có dạng provider/model."""
+    return common.run(agent_dashboard.dashboard, days, model)
 
 
 # ======================= Knowledge base =======================

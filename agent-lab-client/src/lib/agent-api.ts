@@ -5,6 +5,7 @@ import type {
   AgentConfigModel,
   AgentConversationDetailModel,
   AgentConversationModel,
+  AgentDashboardModel,
   AgentDataSourceInputModel,
   AgentDataSourceModel,
   AgentDataSourceProbeModel,
@@ -99,6 +100,15 @@ export const agentLlmModelsApi = (
 
 export const agentOverviewApi = (signal?: AbortSignal) =>
   getJson<AgentOverviewModel>("/overview", signal);
+
+export const agentDashboardApi = (
+  days: string,
+  model: string,
+  signal?: AbortSignal,
+) => {
+  const query = new URLSearchParams({ days, model });
+  return getJson<AgentDashboardModel>(`/dashboard?${query}`, signal);
+};
 
 // ======================= Knowledge base =======================
 

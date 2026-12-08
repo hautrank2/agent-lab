@@ -136,6 +136,41 @@ export type AgentOverviewModel = {
   counts: AgentOverviewCountsModel | null;
 };
 
+export type AgentPerformanceStatsModel = {
+  requests: number;
+  completed: number;
+  errors: number;
+  stopped: number;
+  samples: number;
+  avg_total_ms: number | null;
+  avg_llm_ms: number | null;
+  retrieval_samples: number;
+  avg_retrieval_ms: number | null;
+  source_samples: number;
+  source_errors: number;
+  avg_source_ms: number | null;
+};
+
+export type AgentPerformanceRowModel = {
+  provider: string;
+  model: string;
+  category: string;
+  stats: AgentPerformanceStatsModel;
+};
+
+export type AgentDashboardModel = {
+  generated_at: string;
+  days: number;
+  knowledge_bases: number;
+  data_sources: number;
+  agents: number;
+  models: string[];
+  summary: AgentPerformanceStatsModel;
+  by_model: AgentPerformanceRowModel[];
+  by_knowledge_type: AgentPerformanceRowModel[];
+  by_source_type: AgentPerformanceRowModel[];
+};
+
 // ======================= Knowledge base =======================
 
 export type AgentKnowledgeBaseInputModel = {

@@ -76,6 +76,30 @@ Server khởi động lại giữa chừng → tài liệu `processing`/`queued`
 | GET | `/config` | Model embedding, provider LLM (`configured` = đã có key), trạng thái DB, system prompt mặc định, `prompt_presets` (mẫu prompt theo phòng ban: `{id, label, prompt}`), giới hạn upload |
 | GET | `/llm-models?provider=&base_url=` | Model chat đang có: `ollama` / `custom` hỏi thẳng `GET <url>/models` (bỏ model embedding), cloud trả danh sách gợi ý. Trả `{provider, base_url, models[], error}` — lỗi kết nối nằm trong `error`, không trả 5xx |
 | GET | `/overview` | Trạng thái DB + số lượng kho / tài liệu / chunk / agent / hội thoại / tin nhắn |
+| GET | `/dashboard?days=30&model=` | Hiệu suất Q&A theo model, loại KB và loại data source; `days=0` lấy toàn bộ, `model` có dạng `provider/model` |
+
+### Dashboard hiệu suất
+
+Client: `/dashboard`. Response gồm `generated_at`, `days`, tổng hiện tại
+`knowledge_bases`, `data_sources`, `agents`, danh sách `models` trong khoảng thời
+gian, `summary`, `by_model`, `by_knowledge_type`, `by_source_type`.
+Mỗi dòng gồm `provider`, `model`, `category`, `stats`.
+
+- `requests`, `completed`, `errors`, `stopped`: lượt assistant, không đếm câu hỏi user.
+- `samples`, `avg_total_ms`, `avg_llm_ms`: mẫu hoàn tất có đủ thời gian.
+  Tổng = retrieval + LLM; LLM đã bao gồm tools nên không cộng source thêm lần nữa.
+- `retrieval_samples`, `avg_retrieval_ms`: số lượt truy xuất KB và thời gian TB.
+- `source_samples`, `source_errors`, `avg_source_ms`: số truy vấn thành công có số
+  đo, số truy vấn lỗi và thời gian TB mỗi truy vấn thành công.
+- Không có mẫu trả `null`, không thay bằng 0. Trung bình tổng được tính trực tiếp
+  từ mẫu, không lấy trung bình của trung bình từng model.
+- Loại KB là model embedding; lượt dùng nhiều loại kho hiển thị tổ hợp model vì
+  retrieval hiện chỉ đo thời gian chung. Một lượt có thể xuất hiện ở nhiều nhóm
+  data source; không cộng số lượt giữa các nhóm.
+- Chỉ dùng lịch sử Q&A hiện còn lưu; Ask API không lưu nên không được thống kê.
+  Lượt lỗi/dừng không tham gia trung bình thời gian toàn lượt. Bộ lọc thời gian
+  tính lùi từ hiện tại; tổng kho, nguồn và agent không phụ thuộc bộ lọc.
+- Endpoint không trả nội dung hội thoại, prompt, câu truy vấn hoặc URI database.
 
 ## Knowledge base
 

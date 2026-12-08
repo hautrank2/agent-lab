@@ -138,6 +138,7 @@ def get_db() -> Database:
         db.messages.create_index(
             [("conversation_id", ASCENDING), ("created_at", ASCENDING)]
         )
+        db.messages.create_index([("role", ASCENDING), ("created_at", DESCENDING)])
         db.data_sources.create_index([("updated_at", DESCENDING)])
         _db = db
 

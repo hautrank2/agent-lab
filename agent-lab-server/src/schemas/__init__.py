@@ -13,6 +13,11 @@ Mỗi nhóm một file trong package này; `__init__` re-export để import g�
 `from schemas import AgentKnowledgeBaseModel`.
 """
 
+from schemas.dashboard import (
+    AgentDashboardModel,
+    AgentPerformanceRowModel,
+    AgentPerformanceStatsModel,
+)
 from schemas.enums import (
     AgentEmbeddingModelEnum,
     AgentLlmProviderEnum,
