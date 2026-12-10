@@ -17,6 +17,7 @@ import type {
   AgentMessageModel,
   AgentProfileModel,
 } from "~/types";
+import { useQaSettings } from "../qa-settings/hook";
 import type { QaConversationCopyState, QaConversationGroupModel, QaMessageModel } from "./type";
 
 const errorMessage = (err: unknown): string =>
@@ -449,8 +450,18 @@ export const useQaApp = () => {
   const activeConversation = conversations.find((c) => c.id === conversationId) ?? null;
   // Hội thoại của agent đã bị xoá thì không gửi tiếp được.
   const agentMissing = Boolean(conversationId && agents && !agent);
+  const {
+    settings: readingSettings,
+    style: readingStyle,
+    updateSettings: updateReadingSettings,
+    resetSettings: resetReadingSettings,
+  } = useQaSettings();
 
   return {
+    readingSettings,
+    readingStyle,
+    updateReadingSettings,
+    resetReadingSettings,
     llmOptions,
     selectedLlm,
     agentLlmValue,

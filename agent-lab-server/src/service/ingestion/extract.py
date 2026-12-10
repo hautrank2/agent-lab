@@ -14,6 +14,25 @@ from schemas import AgentSectionDto
 SUPPORTED_EXTS = {".pdf", ".docx", ".xlsx", ".txt", ".md"}
 
 
+def format_cell(value: object) -> str:
+    """Giá trị ô Excel → chuỗi; số thực nguyên (3.0) in thành "3"."""
+    if value is None:
+        return ""
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    return str(value).strip()
+
+
+def decode_text(raw: bytes) -> str:
+    """Giải mã file txt / md: UTF-16 (có BOM) → UTF-8 → cp1258 (Windows tiếng Việt)."""
+    if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return raw.decode("utf-16")
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return raw.decode("cp1258", errors="replace")
+
+
 def extract_sections(filename: str, raw: bytes) -> list[AgentSectionDto]:
     """
     Tách chữ từ file. PDF trả về một section mỗi trang, XLSX một section mỗi sheet
@@ -70,15 +89,7 @@ def extract_sections(filename: str, raw: bytes) -> list[AgentSectionDto]:
             headers: list[str] | None = None
             lines = [f"Sheet: {sheet.title}"]
             for row in sheet.iter_rows(values_only=True):
-                cells = []
-                for value in row:
-                    if value is None:
-                        cell = ""
-                    elif isinstance(value, float) and value.is_integer():
-                        cell = str(int(value))
-                    else:
-                        cell = str(value).strip()
-                    cells.append(cell)
+                cells = [format_cell(value) for value in row]
                 if not any(cells):
                     continue
                 if headers is None:
@@ -94,14 +105,7 @@ def extract_sections(filename: str, raw: bytes) -> list[AgentSectionDto]:
                 sections.append(AgentSectionDto(index, "\n\n".join(lines)))
         workbook.close()
     else:
-        if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
-            text = raw.decode("utf-16")
-        else:
-            try:
-                text = raw.decode("utf-8-sig")
-            except UnicodeDecodeError:
-                text = raw.decode("cp1258", errors="replace")
-        sections = [AgentSectionDto(None, text)]
+        sections = [AgentSectionDto(None, decode_text(raw))]
 
     normalized: list[AgentSectionDto] = []
     for section in sections:

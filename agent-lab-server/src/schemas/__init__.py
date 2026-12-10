@@ -38,6 +38,7 @@ from schemas.dto import (
     AgentPreparedTurnDto,
     AgentLlmToolDto,
     AgentToolOutcomeDto,
+    AgentDocumentFileDto,
 )
 from schemas.config import (
     AgentEmbeddingInfoModel,
@@ -56,11 +57,26 @@ from schemas.knowledge_base import (
     AgentKnowledgeBaseUpdateResultModel,
 )
 from schemas.document import (
+    AgentProcessingArtifactKindType,
+    AgentProcessingArtifactModel,
+    AgentProcessingDataModel,
+    AgentIngestionStepModel,
     AgentDocumentModel,
     AgentUploadSkipModel,
     AgentUploadResultModel,
     AgentChunkInfoModel,
+    AgentChunkVectorModel,
+    AgentSectionInfoModel,
+    AgentDocumentPipelineModel,
     AgentDocumentChunksModel,
+    AgentChunkVectorFullModel,
+    AgentDocumentVectorsModel,
+    AgentPreviewBlockModel,
+    AgentPreviewSheetModel,
+    AgentDocumentPreviewModel,
+    AgentReaderSpanModel,
+    AgentReaderSectionModel,
+    AgentDocumentReaderModel,
 )
 from schemas.retrieval import (
     AgentSearchRequestModel,

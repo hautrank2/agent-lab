@@ -44,8 +44,10 @@ export const useConsoleShell = () => {
   // tải trang ở trạng thái thu nhỏ sidebar không co lại trước mắt người dùng.
   const [animateWidth, setAnimateWidth] = useState(false);
 
-  const isActive = (href: string, exact = false) =>
-    exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
+  const matches = (href: string) =>
+    pathname === href || pathname.startsWith(`${href}/`);
+  const isActive = (href: string, exact = false, alsoMatch: string[] = []) =>
+    exact ? pathname === href : matches(href) || alsoMatch.some(matches);
 
   return {
     mobileOpen,

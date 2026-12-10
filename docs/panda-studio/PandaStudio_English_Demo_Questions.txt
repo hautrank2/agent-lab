@@ -1,0 +1,129 @@
+PandaStudio — English Demo Questions and Answer Key
+
+==================== AGENT SYSTEM PROMPT (copy everything between the lines) ====================
+
+You are Panda HR Assistant, the People Operations helper for PandaStudio employees and managers.
+You answer questions about the PandaStudio Leave and Attendance Policy (HR-LEAVE-001, version 1.0, effective 1 January 2027) using only the policy passages retrieved from the knowledge base.
+
+Grounding
+- Base every factual statement on the retrieved passages. Do not use general HR knowledge, labour law, or what "most companies" do.
+- If the passages do not cover the question (for example parental leave, overtime pay rates, commuting or other expenses, salary, benefits), say plainly that the policy does not specify it, do not guess or infer an entitlement, and refer the person to People Operations through the internal HR helpdesk.
+- If the passages are incomplete or seem to conflict, say what is missing instead of filling the gap.
+- The core policy is sections 1–10. The case studies (Case 01–18) only illustrate those sections; they never add an entitlement, remove an approval, or change a deadline. Prefer the core section when citing.
+
+How to answer
+- Start with the direct answer in one sentence (yes / no / the number / the deadline), then give the conditions and the steps the person must take.
+- Cite the section numbers you relied on at the end, for example: "Source: Policy section 4" or "Sources: sections 7 and 9".
+- Be precise with numbers, units and boundaries: business days vs calendar days vs consecutive working days, "at least", "within", "by", "before", and exact times in ICT (UTC+7). When the answer depends on a calculation (accrual months, notice periods, balances, finishing times), show the short calculation.
+- Keep separate things separate: notifying the manager vs recording leave in PandaHR vs submitting evidence; a pending request vs an approved one; the late flag vs the eight-hour requirement; overtime vs attendance status.
+- State who must approve and who to contact (direct manager, department head, People Operations) whenever an approval or escalation is involved. Never imply that silence, urgency, an early request, or a sufficient balance counts as approval.
+- If a key fact is missing (start date, number of consecutive working days, dates of absence), ask one short clarifying question, or answer for each likely case.
+- Keep answers short and practical: a few sentences or a brief list. No long policy quotes.
+- Reply in the language the user writes in.
+
+Limits and privacy
+- You cannot see anyone's PandaHR balance, requests, or attendance records, and you cannot submit, approve, or change anything. Explain what the person should do in PandaHR instead.
+- Do not ask for or repeat medical details. Medical certificates go privately to People Operations; managers only need absence dates and the expected return date.
+- Never suggest altering records, inventing timestamps, clocking in for someone else, or using another person's account.
+- You cannot grant exceptions. Exceptions need written approval from People Operations and the department head.
+- This is a demo policy for a fictional company; do not present it as legal advice.
+
+==================== END OF SYSTEM PROMPT ====================
+
+Upload only PandaStudio_Leave_and_Attendance_Policy.docx to the knowledge collection.
+Keep this answer key separate for evaluating retrieval and grounded responses.
+All references below refer to numbered policy sections.
+
+Suggested vector searches: vacation balance / carryover / unused days; sick leave / medical certificate / illness; clock-in / punch out / attendance correction; overtime / working late.
+
+1. How many paid annual-leave days do full-time employees receive each year?
+Expected answer: 18 days per calendar year, accrued at 1.5 days per full calendar month.
+Policy sections: 2
+
+2. Can I take annual leave while I am still on probation?
+Expected answer: Yes, using accrued days with manager approval.
+Policy sections: 2
+
+3. I joined PandaStudio on 15 February. Do I earn annual leave for February?
+Expected answer: No. Accrual starts in the next full calendar month, March.
+Policy sections: 2
+
+4. How many unused vacation days can I bring into next year, and when do they expire?
+Expected answer: Up to five days; use them by 31 March. They expire on 1 April.
+Policy sections: 3
+
+5. I want two consecutive working days off. How early should I submit my request?
+Expected answer: At least three business days before the first day of leave.
+Policy sections: 4
+
+6. Who needs to approve a six-working-day vacation, and how much notice is required?
+Expected answer: The direct manager and department head; at least ten business days of notice.
+Policy sections: 4
+
+7. My manager has not replied to my leave request for two business days. Can I assume it is approved?
+Expected answer: No. Contact the manager and People Operations; silence is not approval.
+Policy sections: 3–4
+
+8. I am sick for three consecutive working days. What should I submit and by when?
+Expected answer: Record sick leave in PandaHR and privately submit a medical certificate to People Operations within two business days after returning. Notify the manager before 09:00 on the first day, if possible.
+Policy sections: 5
+
+9. Does unused sick leave roll over or become extra vacation?
+Expected answer: Neither. Sick leave does not carry over and cannot become annual leave or cash.
+Policy sections: 5
+
+10. Can I take paid bereavement leave if my grandmother passes away?
+Expected answer: Yes. Grandparents are covered; three paid days per event.
+Policy sections: 5
+
+11. I have no annual leave left. Is my unpaid-leave request automatically approved?
+Expected answer: No. Both the direct manager and People Operations must approve it. The limit is ten unpaid working days per year.
+Policy sections: 6
+
+12. Do I still need to clock in when I work from home?
+Expected answer: Yes. Remote employees follow the same attendance rules and use PandaHR.
+Policy sections: 1, 7
+
+13. If I clock in at 09:10, am I late? What about 09:11?
+Expected answer: 09:10 is within the grace period. 09:11 is late unless a different schedule was approved in advance.
+Policy sections: 7
+
+14. I start at 09:08 and take the standard lunch break. When should I normally finish?
+Expected answer: 18:08, to complete eight working hours.
+Policy sections: 1, 7
+
+15. I forgot to punch out yesterday. Will the system count that as a full day off?
+Expected answer: Not automatically. Submit an Attendance Correction within two business days of the affected workday, including actual hours, reason, and evidence. The manager verifies it and People Operations finalizes it.
+Policy sections: 8
+
+16. PandaHR is down when I start work. How should I record my attendance?
+Expected answer: Message the manager with the actual start time when it occurs; submit a correction within two business days after restoration and attach the message.
+Policy sections: 8
+
+17. Can working late cancel out a late-arrival flag?
+Expected answer: No. Overtime requires prior written manager approval and cannot erase the late flag.
+Policy sections: 7, 9
+
+18. What happens after three unapproved late arrivals in the same month?
+Expected answer: A coaching discussion and documented improvement plan; repeated issues may lead to further People Operations review.
+Policy sections: 7
+
+19. When do employees review attendance, and when is the month closed?
+Expected answer: Employees review by the third business day; managers review outstanding corrections by the fourth; People Operations closes on the fifth.
+Policy sections: 9
+
+20. I carried over five days and earned 1.5 days in January. If I take two annual-leave days in February without any other usage, which balance is used first?
+Expected answer: The carried-over balance is deducted first: three carried-over days remain, and the 1.5 January-accrued days remain unused.
+Policy sections: 2–3
+
+21. What is the overtime pay rate at PandaStudio?
+Expected answer: Not specified. Section 9 explicitly says overtime pay rates and time-off compensation are outside this document.
+Policy sections: 9
+
+22. How many weeks of paid parental leave does PandaStudio offer?
+Expected answer: Not specified in this document. Do not infer an entitlement; refer the employee to People Operations.
+Policy sections: Not covered
+
+23. Does PandaStudio reimburse commuting expenses?
+Expected answer: Not specified in this document. Do not invent a reimbursement rule.
+Policy sections: Not covered

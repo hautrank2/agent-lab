@@ -11,6 +11,8 @@ Lỗi được chuẩn hoá thành JSON `{ "detail": ... }`:
 503 chưa cấu hình / mất kết nối MongoDB.
 """
 
+from urllib.parse import quote
+
 from fastapi import APIRouter, File, Query, Response, UploadFile
 from fastapi.responses import StreamingResponse
 
@@ -31,6 +33,9 @@ from schemas import (
     AgentDataSourceProbeRequestModel,
     AgentDataSourceUpdateModel,
     AgentDocumentChunksModel,
+    AgentDocumentVectorsModel,
+    AgentDocumentPreviewModel,
+    AgentDocumentReaderModel,
     AgentDocumentModel,
     AgentEmbedRequestModel,
     AgentEmbedResultModel,
@@ -45,6 +50,8 @@ from schemas import (
     AgentProfileCreateModel,
     AgentProfileModel,
     AgentProfileUpdateModel,
+    AgentProcessingArtifactKindType,
+    AgentProcessingDataModel,
     AgentRetrievalModel,
     AgentSearchRequestModel,
     AgentUploadResultModel,
@@ -54,9 +61,11 @@ from service import config as agent_config
 from service import dashboard as agent_dashboard
 from service import data_sources as agent_data_sources
 from service import kb as agent_kb
+from service import reader as agent_reader
 from service import lab as agent_lab
 from service import llm as agent_llm
 from service import profiles as agent_profiles
+from service import processing as agent_processing
 
 router = APIRouter(tags=["agent"], responses=common.ERROR_RESPONSES)
 
@@ -176,10 +185,73 @@ def upload_documents_endpoint(
     return common.run(agent_kb.upload_documents, kb_id, common.read_uploads(files))
 
 
+@router.get("/documents/{document_id}", response_model=AgentDocumentModel)
+def get_document_endpoint(document_id: str) -> AgentDocumentModel:
+    """Trạng thái và từng bước xử lý nền, không đọc lại file gốc."""
+    return common.run(agent_kb.get_document, document_id)
+
+
 @router.get("/documents/{document_id}/chunks", response_model=AgentDocumentChunksModel)
 def document_chunks_endpoint(document_id: str) -> AgentDocumentChunksModel:
     """Mọi chunk của tài liệu — đúng các đoạn được embedding và đưa vào prompt."""
     return common.run(agent_kb.document_chunks, document_id)
+
+
+@router.get("/documents/{document_id}/processing-data", response_model=AgentProcessingDataModel)
+def document_processing_data_endpoint(
+    document_id: str,
+    kind: AgentProcessingArtifactKindType = "sections",
+    offset: int = Query(0, ge=0),
+    limit: int = Query(5, ge=1, le=20),
+) -> AgentProcessingDataModel:
+    """Sections, chunks and full vectors, including outputs created during processing."""
+    return common.run(agent_processing.processing_data, document_id, kind, offset, limit)
+
+
+@router.get(
+    "/documents/{document_id}/file",
+    response_class=Response,
+    responses={200: {"content": {"application/octet-stream": {}}}},
+)
+def document_file_endpoint(
+    document_id: str,
+    download: bool = Query(False, description="true = tải về thay vì mở trong trình duyệt"),
+) -> Response:
+    """File gốc đúng như đã upload (đọc từ storage: ổ đĩa hoặc Cloudflare R2)."""
+    file = common.run(agent_kb.document_file, document_id)
+    disposition = "attachment" if download else "inline"
+    return Response(
+        content=file.raw,
+        media_type=file.content_type,
+        headers={
+            "Content-Disposition": f"{disposition}; filename*=UTF-8''{quote(file.filename)}",
+            "Cache-Control": "private, max-age=300",
+        },
+    )
+
+
+@router.get(
+    "/documents/{document_id}/preview", response_model=AgentDocumentPreviewModel
+)
+def document_preview_endpoint(document_id: str) -> AgentDocumentPreviewModel:
+    """Bản xem trước file gốc cho giao diện: cấu trúc DOCX, sheet XLSX, chữ TXT / MD."""
+    return common.run(agent_kb.document_preview, document_id)
+
+
+@router.get(
+    "/documents/{document_id}/reader", response_model=AgentDocumentReaderModel
+)
+def document_reader_endpoint(document_id: str) -> AgentDocumentReaderModel:
+    """Chữ đã tách của từng trang / sheet, kèm vùng `[start, end)` của từng chunk."""
+    return common.run(agent_reader.document_reader, document_id)
+
+
+@router.get(
+    "/documents/{document_id}/vectors", response_model=AgentDocumentVectorsModel
+)
+def document_vectors_endpoint(document_id: str) -> AgentDocumentVectorsModel:
+    """Toàn bộ vector của tài liệu (số chunk × dim), làm tròn 5 chữ số thập phân."""
+    return common.run(agent_kb.document_vectors, document_id)
 
 
 @router.post(

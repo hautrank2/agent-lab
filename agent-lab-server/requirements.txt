@@ -20,6 +20,9 @@ openpyxl==3.1.5               # XLSX, mỗi sheet một section
 openai==3.60.0                # client chuẩn OpenAI cho Groq / Gemini / OpenRouter / Ollama
 anthropic==2.15.0             # SDK chính thức cho Claude (service/llm/claude.py)
 
+# --- File gốc trên Cloudflare R2 (API S3) ---
+boto3==1.44.21
+
 # --- MongoDB: knowledge base, chunk + vector, agent, hội thoại ---
 pymongo==4.20.2
 mongomock==4.3.0              # MONGODB_URI=mongomock:// — chạy thử trong RAM

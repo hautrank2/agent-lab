@@ -8,9 +8,10 @@ src/
 │   ├── common.py     # chuẩn hoá lỗi service, đọc upload có giới hạn
 │   └── agent.py      # mọi endpoint RAG Studio
 ├── service/
-│   ├── db.py  kb.py  profiles.py  data_sources.py  lab.py  config.py
-│   ├── ingestion/    # file → chunk + vector: extract.py  chunking.py  embedding.py  pipeline.py
+│   ├── db.py  kb.py  reader.py  profiles.py  data_sources.py  lab.py  config.py
+│   ├── ingestion/    # file → chunk + vector: extract.py  chunking.py  embedding.py  pipeline.py  preview.py
 │   ├── rag/          # trả lời: retrieval.py  clock.py  tools.py  chat.py
+│   ├── storage/      # file gốc: __init__.py (chọn backend)  local.py  r2.py
 │   ├── llm/          # gọi LLM: __init__.py (chọn provider)  openai_compat.py  ollama.py  claude.py
 │   └── connectors/   # database ngoài (data source): __init__.py (chọn loại)  mongo.py  sql.py
 └── schemas/          # enums, dto, config, knowledge_base, document, retrieval,
@@ -24,7 +25,7 @@ src/
   Helper HTTP dùng chung đặt trong `api/common.py`, không đặt nghiệp vụ ở router.
 - Nhóm module theo **giai đoạn xử lý** thành package con khi một giai đoạn có từ 3 module
   trở lên (`ingestion`, `rag`) hoặc có nhiều cách làm cùng một việc (`llm`: mỗi nhà cung cấp
-  một file, `__init__.py` chỉ chọn provider; `connectors`: mỗi họ database một file — SQL dùng
+  một file, `__init__.py` chỉ chọn provider; `storage`: ổ đĩa / Cloudflare R2; `connectors`: mỗi họ database một file — SQL dùng
   chung `sql.py` cho PostgreSQL và MySQL). Module dùng chung (`db.py`, `config.py`) giữ ở gốc `service/`.
 - Thêm nhà cung cấp LLM: dùng SDK chính thức của họ trong file riêng ở `service/llm/`,
   không ép qua lớp tương thích của SDK khác.

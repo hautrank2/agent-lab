@@ -128,6 +128,11 @@ def get_db() -> Database:
             [("kb_id", ASCENDING), ("content_hash", ASCENDING)], unique=True
         )
         db.documents.create_index([("status", ASCENDING)])
+        db.ingestion_artifacts.create_index([
+            ("document_id", ASCENDING), ("run_id", ASCENDING),
+            ("kind", ASCENDING), ("index", ASCENDING),
+        ])
+        db.ingestion_artifacts.create_index([("kb_id", ASCENDING)])
         db.chunks.create_index([("kb_id", ASCENDING), ("embedding_model", ASCENDING)])
         db.chunks.create_index([("document_id", ASCENDING), ("index", ASCENDING)])
         db.agents.create_index([("updated_at", DESCENDING)])

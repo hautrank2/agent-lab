@@ -30,7 +30,12 @@ import type {
 const navData: ConsoleNavItemModel[] = [
   { href: "/", label: "Overview", icon: LayoutDashboard, exact: true },
   { href: "/dashboard", label: "Dashboard", icon: ChartNoAxesCombined },
-  { href: "/knowledge", label: "Knowledge base", icon: Library },
+  {
+    href: "/knowledge",
+    label: "Knowledge base",
+    icon: Library,
+    alsoMatch: ["/document"],
+  },
   { href: "/data-sources", label: "Data sources", icon: Database },
   { href: "/agents", label: "Agents", icon: Bot },
   { href: "/lab", label: "Lab", icon: FlaskConical },
@@ -173,7 +178,7 @@ export const ConsoleShell = ({ children }: ConsoleShellProps) => {
             <ConsoleNavLink
               key={item.href}
               item={item}
-              active={isActive(item.href, item.exact)}
+              active={isActive(item.href, item.exact, item.alsoMatch)}
               collapsed={collapsed}
             />
           ))}

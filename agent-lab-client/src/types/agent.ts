@@ -196,6 +196,41 @@ export type AgentKnowledgeBaseUpdateResultModel = {
   reindexed: number;
 };
 
+export type AgentIngestionStepModel = {
+  id: "read" | "extract" | "chunk" | "embed" | "store";
+  title: string;
+  status: "pending" | "running" | "complete" | "error";
+  detail: string;
+  output: string | null;
+  preview: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+  elapsed_ms: number | null;
+  completed_units: number | null;
+  total_units: number | null;
+};
+
+export type AgentProcessingArtifactKindType = "sections" | "chunks" | "vectors";
+
+export type AgentProcessingArtifactModel = {
+  index: number;
+  page: number | null;
+  n_chars: number;
+  text: string;
+  overlap_chars: number;
+  vector: number[] | null;
+};
+
+export type AgentProcessingDataModel = {
+  document_id: string;
+  run_id: string | null;
+  kind: AgentProcessingArtifactKindType;
+  offset: number;
+  limit: number;
+  total: number;
+  items: AgentProcessingArtifactModel[];
+};
+
 export type AgentDocumentModel = {
   id: string;
   kb_id: string;
@@ -212,6 +247,8 @@ export type AgentDocumentModel = {
   chunk_size: number | null;
   chunk_overlap: number | null;
   processing_ms: number | null;
+  processing_steps: AgentIngestionStepModel[];
+  processing_run_id: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -223,17 +260,114 @@ export type AgentUploadResultModel = {
   skipped: AgentUploadSkipModel[];
 };
 
+export type AgentChunkVectorModel = {
+  dim: number;
+  /** Độ dài L2 — ≈ 1 vì vector đã được normalize. */
+  norm: number;
+  /** Vài chiều đầu tiên của vector, làm tròn. */
+  preview: number[];
+};
+
 export type AgentChunkInfoModel = {
   id?: string | null;
   index: number;
   page: number | null;
   n_chars: number;
   text: string;
+  /** Số ký tự đầu chunk lặp lại từ đuôi chunk trước. */
+  overlap_chars?: number;
+  vector?: AgentChunkVectorModel | null;
+};
+
+export type AgentSectionInfoModel = {
+  page: number | null;
+  n_chars: number;
+  preview: string;
+};
+
+/** Tài liệu đã đi qua pipeline thế nào: file gốc → section → chunk → vector. */
+export type AgentDocumentPipelineModel = {
+  storage_backend: "local" | "r2";
+  /** "knowledge_base/<kb_id>/<doc_id><ext>" */
+  storage_key: string | null;
+  /** Đường dẫn trên đĩa hoặc r2://bucket/key. */
+  storage_location: string | null;
+  storage_exists: boolean;
+  sections: AgentSectionInfoModel[];
+  extract_error: string | null;
+  embedding_repo: string | null;
+  embedding_dim: number | null;
+  max_seq_length: number | null;
+  passage_prefix: string;
+  collection: string;
+  vector_field: string | null;
 };
 
 export type AgentDocumentChunksModel = {
   document: AgentDocumentModel;
   chunks: AgentChunkInfoModel[];
+  pipeline?: AgentDocumentPipelineModel | null;
+};
+
+export type AgentChunkVectorFullModel = {
+  index: number;
+  page: number | null;
+  vector: number[];
+};
+
+/** Toàn bộ vector đã lưu của một tài liệu — ma trận (số chunk × dim). */
+export type AgentDocumentVectorsModel = {
+  document_id: string;
+  embedding_model: AgentEmbeddingModelType | null;
+  dim: number;
+  vector_field: string | null;
+  chunks: AgentChunkVectorFullModel[];
+};
+
+/** Một khối của DOCX theo thứ tự trong file. */
+export type AgentPreviewBlockModel = {
+  type: "heading" | "paragraph" | "list_item" | "table";
+  level?: number | null;
+  text: string;
+  rows: string[][];
+};
+
+export type AgentPreviewSheetModel = {
+  name: string;
+  rows: string[][];
+  /** Tổng số hàng có dữ liệu (rows có thể bị cắt bớt). */
+  n_rows: number;
+  truncated: boolean;
+};
+
+/** Bản xem trước file gốc; PDF xem thẳng bằng file gốc. */
+export type AgentDocumentPreviewModel = {
+  kind: "pdf" | "docx" | "xlsx" | "text";
+  blocks: AgentPreviewBlockModel[];
+  sheets: AgentPreviewSheetModel[];
+  text: string | null;
+  truncated: boolean;
+};
+
+/** Vị trí một chunk trong text của section: `text.slice(start, end)`. */
+export type AgentReaderSpanModel = {
+  index: number;
+  start: number;
+  end: number;
+};
+
+export type AgentReaderSectionModel = {
+  page: number | null;
+  text: string;
+  spans: AgentReaderSpanModel[];
+};
+
+/** Toàn bộ chữ đã tách của tài liệu, đánh dấu vùng của từng chunk. */
+export type AgentDocumentReaderModel = {
+  document_id: string;
+  sections: AgentReaderSectionModel[];
+  /** Chunk không định vị được trong text. */
+  unmatched: number[];
 };
 
 // ======================= Retrieval =======================

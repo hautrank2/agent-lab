@@ -1,0 +1,19 @@
+# Thư mục làm việc tạm (kiểm tra UI, dựng demo, ảnh render) — không phải mã nguồn
+/artifacts/
+
+# Cấu hình Claude Code chỉ dành cho máy này (giữ lại .claude/agents/)
+.claude/settings.local.json
+.claude/launch.json
+
+# Editor / hệ điều hành
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Log
+*.log
+
+# File khoá tạm của Word/Excel khi đang mở tài liệu
+~$*

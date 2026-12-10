@@ -2,7 +2,10 @@
 .vscode
 __pycache__/
 .env
-storage/
+# Dữ liệu runtime ở gốc server (không phải package src/service/storage)
+/storage/
 
 # File khoá tạm của Word/Excel khi đang mở tài liệu
 ~$*
+.pytest_cache/
+*.py[cod]

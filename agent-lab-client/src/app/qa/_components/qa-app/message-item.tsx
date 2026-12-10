@@ -13,7 +13,7 @@ export const MessageItem = ({ message, agent, copied, onCopy }: MessageItemProps
   if (message.role === "user") {
     return (
       <div className="studio-qa-user flex justify-end" data-message-id={message.id}>
-        <p className="max-w-[85%] whitespace-pre-wrap rounded-2xl bg-[var(--studio-bubble)] px-4 py-2.5 text-[15px] leading-7">
+        <p className="max-w-[85%] whitespace-pre-wrap rounded-2xl bg-[var(--studio-bubble)] px-4 py-2.5 text-[length:calc(var(--qa-font-size)-1px)] leading-[var(--qa-line-height)]">
           {message.content}
         </p>
       </div>
@@ -32,7 +32,7 @@ export const MessageItem = ({ message, agent, copied, onCopy }: MessageItemProps
       <AgentAvatar name={agent?.name ?? "?"} icon={agent?.icon} color={agent?.color ?? "sky"} size="sm" className="mt-1" />
       <div className="grid min-w-0 flex-1 gap-3">
         {message.content ? (
-          <div className="studio-serif text-[16px] leading-7">
+          <div className="studio-qa-answer font-[family-name:var(--qa-font)] text-[length:var(--qa-font-size)] leading-[var(--qa-line-height)]">
             <AnswerText
               text={message.content}
               anchorPrefix={anchorPrefix}

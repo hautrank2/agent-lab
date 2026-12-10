@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import {
+  BookOpen,
   CheckCircle2,
   CircleAlert,
   Clock,
@@ -13,19 +15,14 @@ import {
 import { useStudioConfig } from "~/app/_components/config-provider/hook";
 import { PageHeading } from "~/app/_components/page-heading";
 import { KbFormDialog } from "~/app/knowledge/_components/kb-form";
+import { DocumentProcessing } from "~/components/shared/document-processing";
 import { FileDropzone } from "~/components/shared/file-dropzone";
 import { Button } from "~/components/ui/button";
 import { cardVariants } from "~/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "~/components/ui/dialog";
 import { Spinner } from "~/components/ui/spinner";
 import { formatBytes, formatDateTime, formatMs } from "~/lib/format";
 import { cn } from "~/lib/utils";
+import { DocumentViewer } from "../document-viewer";
 import { KbSearch } from "../kb-search";
 import { useKbDetail } from "./hook";
 import type { DocumentRowProps, KbDetailProps } from "./type";
@@ -85,6 +82,15 @@ const DocumentRow = ({ doc, kb, busy, onView, onReindex, onDelete }: DocumentRow
         {status.label}
       </span>
       <div className="flex justify-end gap-1">
+        <Button asChild variant="ghost" size="icon" className="size-8">
+          <Link
+            href={`/document/${doc.id}`}
+            aria-label={`Open ${doc.filename} in the reader`}
+            title="Open in reader"
+          >
+            <BookOpen />
+          </Link>
+        </Button>
         <Button
           variant="ghost"
           size="icon"
@@ -116,6 +122,17 @@ const DocumentRow = ({ doc, kb, busy, onView, onReindex, onDelete }: DocumentRow
           {busy ? <Spinner /> : <Trash2 />}
         </Button>
       </div>
+      {(working || doc.processing_steps?.length > 0) && (
+        <details
+          open
+          className="studio-document-processing-details min-w-0 rounded-lg bg-muted/30 p-3 sm:col-span-3"
+        >
+          <summary className="mb-2 w-fit cursor-pointer text-xs font-medium">
+            Processing steps
+          </summary>
+          <DocumentProcessing doc={doc} />
+        </details>
+      )}
     </li>
   );
 };
@@ -269,41 +286,12 @@ export const KbDetail = (props: KbDetailProps) => {
         onSubmit={saveKb}
       />
 
-      <Dialog open={viewing !== null} onOpenChange={(open) => !open && closeViewer()}>
-        <DialogContent className="studio-chunk-viewer sm:max-w-3xl">
-          <DialogHeader>
-            <DialogTitle className="studio-display truncate pr-8 text-xl">{viewing?.filename}</DialogTitle>
-            <DialogDescription>
-              {viewing &&
-                `${viewing.n_chunks} chunks · ${viewing.embedding_model} · chunk_size ${viewing.chunk_size} / overlap ${viewing.chunk_overlap}. These are exactly the passages that get embedded and put into the prompt.`}
-            </DialogDescription>
-          </DialogHeader>
-          {viewerError && <p className="text-sm text-destructive">{viewerError}</p>}
-          {!viewerData && !viewerError && (
-            <p className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Spinner /> Loading chunks…
-            </p>
-          )}
-          {viewerData && (
-            <ol className="grid max-h-[65vh] gap-3 overflow-y-auto pr-1">
-              {viewerData.chunks.map((chunk) => (
-                <li
-                  key={chunk.index}
-                  data-chunk-index={chunk.index}
-                  className="rounded-xl border border-border bg-background"
-                >
-                  <p className="flex flex-wrap gap-x-3 border-b border-border px-3 py-1.5 font-mono text-xs text-muted-foreground">
-                    <span className="text-primary">#{chunk.index}</span>
-                    {chunk.page && <span>page {chunk.page}</span>}
-                    <span>{chunk.n_chars} chars</span>
-                  </p>
-                  <p className="whitespace-pre-wrap px-3 py-2 text-sm leading-6">{chunk.text}</p>
-                </li>
-              ))}
-            </ol>
-          )}
-        </DialogContent>
-      </Dialog>
+      <DocumentViewer
+        doc={viewing}
+        data={viewerData}
+        error={viewerError}
+        onClose={closeViewer}
+      />
     </>
   );
 };

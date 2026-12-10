@@ -19,7 +19,9 @@ Backend cho RAG Studio: **knowledge base** (kho tài liệu) → **chunk + vecto
 | `MONGODB_DB` | `ai4us_agent` | Tên database |
 | `AGENT_VECTOR_SEARCH` | `local` | `local` (numpy, mọi MongoDB) hoặc `atlas` (`$vectorSearch`) |
 | `AGENT_ATLAS_INDEX_PREFIX` | `chunks_` | Tên index Atlas: `chunks_bge_m3`, `chunks_e5_small` |
-| `AGENT_STORAGE_DIR` | `storage/agent` | Nơi lưu file gốc (để xử lý lại) |
+| `AGENT_STORAGE_BACKEND` | `local` | Nơi lưu file gốc (để xử lý lại): `local` (ổ đĩa server) hoặc `r2` (Cloudflare R2, bucket private) |
+| `AGENT_STORAGE_DIR` | `storage/agent` | Thư mục file gốc khi backend `local` |
+| `R2_ENDPOINT` *(hoặc `R2_ACCOUNT_ID`)*, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME` | | Cấu hình khi backend `r2`. Thiếu biến nào thì upload / xử lý trả `503`. Không cần Public Development URL |
 | `ANTHROPIC_API_KEY`, `GROQ_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY` | | Key LLM, chỉ cần một. Ollama không cần key. Claude (`anthropic`) gọi qua SDK `anthropic`, các provider khác qua SDK `openai` |
 | `<PROVIDER>_MODEL`, `<PROVIDER>_BASE_URL` | | Ghi đè model / địa chỉ mặc định của từng provider |
 | `AGENT_URL`, `AGENT_MODEL` | | LLM local (Ollama): địa chỉ gốc của server (vd `http://localhost:11434`, tự thêm `/v1`) và model mặc định |
@@ -31,7 +33,8 @@ Backend cho RAG Studio: **knowledge base** (kho tài liệu) → **chunk + vecto
 ```
 knowledge_bases  {name, description, embedding_model, chunk_size, chunk_overlap, revision, created_at, updated_at}
 documents        {kb_id, filename, ext, size, content_hash, status, error, n_pages, n_chars, n_chunks,
-                  embedding_model, chunk_size, chunk_overlap, processing_ms, storage_path, ...}
+                  embedding_model, chunk_size, chunk_overlap, processing_ms,
+                  storage_key: "knowledge_base/<kb_id>/<doc_id><ext>" (khoá file gốc trong storage), ...}
 chunks           {kb_id, document_id, index, page, text, n_chars, embedding_model,
                   vectors: {bge_m3: [1024 số]} | {e5_small: [384 số]}}
 agents           {name, description, color, provider, model, base_url, system_prompt, temperature,
@@ -120,7 +123,13 @@ Mỗi dòng gồm `provider`, `model`, `category`, `stats`.
 |--------|------|--------|
 | GET | `/knowledge-bases/{id}/documents` | `Document[]` mới nhất trước |
 | POST | `/knowledge-bases/{id}/documents` | `202 {documents, skipped}` — field `files` lặp cho mỗi file |
-| GET | `/documents/{id}/chunks` | `{document, chunks[]}` (không kèm vector) |
+| GET | `/documents/{id}` | `Document` — trạng thái và `processing_steps`, không đọc lại file hoặc tải vector; dùng để poll tiến độ |
+| GET | `/documents/{id}/processing-data?kind=sections&offset=0&limit=5` | `{document_id, run_id, kind, offset, limit, total, items[]}` — nội dung thật của lần xử lý hiện tại, có phân trang; `kind=sections\|chunks\|vectors`, `offset>=0`, `1<=limit<=20` |
+| GET | `/documents/{id}/chunks` | `{document, chunks[], pipeline}` — mỗi chunk có `overlap_chars` + `vector {dim, norm, preview[32]}`; `pipeline` gồm `storage_backend`, `storage_key`, `storage_location` (đường dẫn hoặc `r2://bucket/key`), các section sau khi tách chữ, model / field vector |
+| GET | `/documents/{id}/vectors` | `{document_id, embedding_model, dim, vector_field, chunks[{index, page, vector[dim]}]}` — vector đầy đủ, làm tròn 5 chữ số |
+| GET | `/documents/{id}/reader` | `{document_id, sections[{page, text, spans[{index, start, end}]}], unmatched[]}` — toàn bộ chữ đã tách theo trang / sheet, vùng của từng chunk là `text[start:end]` (so khớp bỏ khoảng trắng). Dùng cho trang trình đọc `/document/:id` |
+| GET | `/documents/{id}/file?download=` | File gốc đúng như đã upload, `Content-Disposition: inline` (hoặc `attachment` khi `download=true`) với tên file gốc. `404` nếu file không còn trong storage |
+| GET | `/documents/{id}/preview` | `{kind: pdf\|docx\|xlsx\|text, blocks[], sheets[], text, truncated}` — xem trước file gốc: DOCX theo khối (heading / paragraph / list_item / table), XLSX ≤ 500 hàng mỗi sheet, TXT / MD ≤ 200k ký tự. PDF chỉ trả `kind`, xem bằng `/file` |
 | POST | `/documents/{id}/reindex` | `202 Document` (status `queued`) |
 | DELETE | `/documents/{id}` | `204` |
 
@@ -130,6 +139,33 @@ curl -F "files=@chinh-sach.pdf" -F "files=@ghi-chu.md" \
 ```
 
 File bị bỏ qua (kèm `reason`): đuôi không phải pdf/docx/xlsx/txt/md, rỗng, > 20MB, hoặc trùng nội dung với tài liệu đã có trong kho. Tối đa 20 file mỗi lần.
+
+`Document.processing_steps` là danh sách tiến độ thực của lần xử lý hiện tại:
+`read` → `extract` → `chunk` → `embed` → `store`. Mỗi bước có `id`, `title`,
+`status` (`pending`, `running`, `complete`, `error`), `detail`, `output`,
+`preview` (mẫu đầu ra giới hạn 500 ký tự), `started_at`, `completed_at`,
+`elapsed_ms`, `completed_units`, `total_units`. Bước embedding cập nhật số
+chunk đã encode sau mỗi batch (16 chunk); lúc tải model, số hoàn tất vẫn là 0.
+Đầu ra gồm số byte file, số section/ký tự, số chunk, số vector và số chiều,
+rồi số bản ghi đã lưu. Chỉ bước hoàn tất mới có `output`; mẫu vector chỉ gồm
+8 chiều đầu của vector đầu tiên. Không có phần trăm thời gian ước lượng.
+
+Client poll danh sách tài liệu hoặc `GET /documents/{id}` trong khi
+`queued`/`processing`, dừng khi `ready`/`error`. Các bước hoàn tất được giữ lại
+để xem sau; reindex hoặc khôi phục worker sau restart xóa tiến độ cũ trước
+khi chạy lại. Tài liệu cũ chưa có lịch sử bước trả `processing_steps: []`.
+Lỗi được gắn vào bước đang chạy, các bước sau vẫn là `pending`.
+
+`Document.processing_run_id` định danh lần xử lý hiện tại, `null` khi đang chờ
+hoặc với tài liệu cũ. `/processing-data` chỉ trả artifact thuộc run đó, không
+trộn đầu ra của các lần reindex. Mỗi item có `index`, `page`, `n_chars`, `text`
+đầy đủ, `overlap_chars`, và `vector` đầy đủ khi `kind=vectors`. Sections và
+chunks không mang vector trong response. Vector được công bố sau từng batch,
+trước khi tài liệu chuyển `ready`; số lượng `total` tăng theo đầu ra thật.
+Đầu ra lưu trong collection riêng `ingestion_artifacts`, không đưa các chunk
+đang làm dở vào collection truy xuất `chunks`. Tài liệu / kho bị xóa thì artifact
+cũng được xóa. Chạy lại thay thế artifact cũ; metadata tiến độ vẫn nhẹ khi poll.
+Tài liệu đã xử lý trước tính năng này cần reindex để có artifact chi tiết.
 
 `Retrieval`:
 

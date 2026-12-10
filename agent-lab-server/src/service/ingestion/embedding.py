@@ -6,6 +6,7 @@ similarity chỉ còn là tích vô hướng — giống cách domain face so kh
 """
 
 import threading
+from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -61,7 +62,12 @@ def is_loaded(model: AgentEmbeddingModelEnum) -> bool:
     return model in _models
 
 
-def embed_passages(texts: list[str], model: AgentEmbeddingModelEnum) -> np.ndarray:
+def embed_passages(
+    texts: list[str],
+    model: AgentEmbeddingModelEnum,
+    on_progress: Callable[[int, int], None] | None = None,
+    on_batch: Callable[[int, np.ndarray], None] | None = None,
+) -> np.ndarray:
     """
     Embedding các chunk tài liệu.
 
@@ -71,14 +77,24 @@ def embed_passages(texts: list[str], model: AgentEmbeddingModelEnum) -> np.ndarr
     spec = EMBEDDING_SPECS[model]
     if not texts:
         return np.zeros((0, spec.dim), dtype=np.float32)
-    vectors = _get_model(model).encode(
-        [spec.passage_prefix + t for t in texts],
-        batch_size=BATCH_SIZE,
-        normalize_embeddings=True,
-        convert_to_numpy=True,
-        show_progress_bar=False,
-    )
-    return vectors.astype(np.float32)
+    st = _get_model(model)
+    if on_progress is not None:
+        on_progress(0, len(texts))
+    batches = []
+    for start in range(0, len(texts), BATCH_SIZE):
+        batch = st.encode(
+            [spec.passage_prefix + t for t in texts[start:start + BATCH_SIZE]],
+            batch_size=BATCH_SIZE,
+            normalize_embeddings=True,
+            convert_to_numpy=True,
+            show_progress_bar=False,
+        )
+        batches.append(batch)
+        if on_batch is not None:
+            on_batch(start, batch)
+        if on_progress is not None:
+            on_progress(min(start + BATCH_SIZE, len(texts)), len(texts))
+    return np.concatenate(batches).astype(np.float32)
 
 
 def tokenize(text: str, model: AgentEmbeddingModelEnum) -> list[str]:

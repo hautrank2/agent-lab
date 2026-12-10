@@ -11,6 +11,9 @@ import type {
   AgentDataSourceProbeModel,
   AgentDataSourceProbeRequestModel,
   AgentDocumentChunksModel,
+  AgentDocumentPreviewModel,
+  AgentDocumentReaderModel,
+  AgentDocumentVectorsModel,
   AgentDocumentModel,
   AgentEmbedRequestModel,
   AgentEmbedResultModel,
@@ -22,6 +25,8 @@ import type {
   AgentOverviewModel,
   AgentProfileInputModel,
   AgentProfileModel,
+  AgentProcessingArtifactKindType,
+  AgentProcessingDataModel,
   AgentProviderType,
   AgentRetrievalModel,
   AgentSearchRequestModel,
@@ -147,8 +152,35 @@ export const documentUploadApi = async (
   return (await res.json()) as AgentUploadResultModel;
 };
 
+export const documentGetApi = (id: string, signal?: AbortSignal) =>
+  getJson<AgentDocumentModel>(`/documents/${id}`, signal);
+
+export const documentProcessingDataApi = (
+  id: string,
+  kind: AgentProcessingArtifactKindType,
+  offset: number,
+  signal?: AbortSignal,
+) =>
+  getJson<AgentProcessingDataModel>(
+    `/documents/${id}/processing-data?kind=${kind}&offset=${offset}&limit=5`,
+    signal,
+  );
+
 export const documentChunksApi = (id: string, signal?: AbortSignal) =>
   getJson<AgentDocumentChunksModel>(`/documents/${id}/chunks`, signal);
+
+export const documentVectorsApi = (id: string, signal?: AbortSignal) =>
+  getJson<AgentDocumentVectorsModel>(`/documents/${id}/vectors`, signal);
+
+/** URL file gốc — mở trong trình duyệt, hoặc tải về khi `download`. */
+export const documentFileUrl = (id: string, download = false) =>
+  `${BASE}/documents/${id}/file${download ? "?download=true" : ""}`;
+
+export const documentPreviewApi = (id: string, signal?: AbortSignal) =>
+  getJson<AgentDocumentPreviewModel>(`/documents/${id}/preview`, signal);
+
+export const documentReaderApi = (id: string, signal?: AbortSignal) =>
+  getJson<AgentDocumentReaderModel>(`/documents/${id}/reader`, signal);
 
 export const documentReindexApi = (id: string) =>
   sendJson<AgentDocumentModel>("POST", `/documents/${id}/reindex`, {});

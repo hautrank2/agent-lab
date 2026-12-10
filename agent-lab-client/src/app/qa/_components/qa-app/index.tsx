@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, CircleAlert, Cpu, History, Settings2 } from "lucide-react";
+import { Bot, CircleAlert, Cpu, History } from "lucide-react";
 import Link from "next/link";
 import { AgentAvatar } from "~/app/_components/agent-avatar";
 import { DatabaseBanner } from "~/app/_components/database-banner";
@@ -14,6 +14,7 @@ import {
 } from "~/components/ui/select";
 import { Spinner } from "~/components/ui/spinner";
 import { cn } from "~/lib/utils";
+import { QaSettings } from "../qa-settings";
 import { Composer } from "./composer";
 import { ConversationActionDialog } from "./conversation-action-dialog";
 import { ConversationSidebar } from "./conversation-sidebar";
@@ -73,6 +74,10 @@ export const QaApp = () => {
     agentLlmValue,
     agentLlmLabel,
     chooseLlm,
+    readingSettings,
+    readingStyle,
+    updateReadingSettings,
+    resetReadingSettings,
   } = useQaApp();
 
   const empty = messages.length === 0 && !threadLoading;
@@ -133,7 +138,10 @@ export const QaApp = () => {
   );
 
   return (
-    <div className="studio-qa flex h-full overflow-hidden">
+    <div
+      className="studio-qa flex h-full overflow-hidden"
+      style={readingStyle}
+    >
       <ConversationSidebar
         groups={groups}
         activeId={conversationId}
@@ -241,23 +249,12 @@ export const QaApp = () => {
               )
             )}
           </div>
-          {agent && (
-            <Button
-              asChild
-              variant="ghost"
-              size="sm"
-              className="text-muted-foreground"
-            >
-              <Link
-                href={`/agents/${agent.id}`}
-                aria-label="Agent settings"
-                title="Agent settings"
-              >
-                <Settings2 />
-                <span className="hidden sm:inline">Agent settings</span>
-              </Link>
-            </Button>
-          )}
+          <QaSettings
+            settings={readingSettings}
+            style={readingStyle}
+            onChange={updateReadingSettings}
+            onReset={resetReadingSettings}
+          />
         </header>
 
         <div
@@ -266,7 +263,7 @@ export const QaApp = () => {
         >
           <div
             className={cn(
-              "mx-auto grid min-w-0 w-full max-w-3xl gap-8 px-4 sm:px-6",
+              "mx-auto grid min-w-0 w-full max-w-[var(--qa-width)] gap-8 px-4 sm:px-6",
               empty ? "min-h-full content-center py-10 sm:py-14" : "py-8",
             )}
           >
@@ -363,7 +360,7 @@ export const QaApp = () => {
 
         {!empty && (
           <div className="studio-qa-dock shrink-0 px-4 pt-3 pb-4 sm:px-6 sm:pb-5">
-            <div className="mx-auto grid min-w-0 w-full max-w-3xl gap-1.5">
+            <div className="mx-auto grid min-w-0 w-full max-w-[var(--qa-width)] gap-1.5">
               {agentMissing ? (
                 <p className="text-center text-sm text-muted-foreground">
                   The agent of this conversation was deleted. Start a new

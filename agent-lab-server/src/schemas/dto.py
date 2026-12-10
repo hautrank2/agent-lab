@@ -110,3 +110,11 @@ class AgentSqlRowsDto(NamedTuple):
 
     columns: list[str]
     rows: list[tuple]
+
+
+class AgentDocumentFileDto(NamedTuple):
+    """File gốc đọc từ storage, kèm tên và kiểu để trả về trình duyệt."""
+
+    filename: str
+    content_type: str
+    raw: bytes
