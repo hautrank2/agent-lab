@@ -122,3 +122,16 @@ def extract_sections(filename: str, raw: bytes) -> list[AgentSectionDto]:
     if not normalized:
         raise ValueError("No text found — scanned PDFs need OCR first")
     return normalized
+
+
+def extract_text(filename: str, raw: bytes) -> str:
+    """
+    Toàn bộ chữ của file thành một chuỗi, PDF / XLSX có đánh số trang / sheet.
+
+    Raises:
+        ValueError: như `extract_sections`
+    """
+    return "\n\n".join(
+        f"[page {s.page}]\n{s.text}" if s.page else s.text
+        for s in extract_sections(filename, raw)
+    )

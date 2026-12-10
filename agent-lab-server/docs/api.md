@@ -27,6 +27,8 @@ Backend cho RAG Studio: **knowledge base** (kho tài liệu) → **chunk + vecto
 | `AGENT_URL`, `AGENT_MODEL` | | LLM local (Ollama): địa chỉ gốc của server (vd `http://localhost:11434`, tự thêm `/v1`) và model mặc định |
 | `CUSTOM_API_KEY` | | Key cho LLM bên ngoài (provider `custom`) nếu server đó cần — key không bao giờ nhận từ client |
 | `AGENT_DATA_SOURCES` | *(tắt)* | `1` = bật data source. Tắt thì mọi endpoint `/data-sources` trả `403` và agent bỏ qua data source đã gắn. Chỉ bật trên server không public: API không có đăng nhập, URI database lưu ở server |
+| `AGENT_ONEDRIVE` | *(tắt)* | `1` = bật Drive. Tắt thì mọi endpoint `/drives` trả `403` và agent bỏ qua drive đã gắn. Chỉ bật trên server không public |
+| `ONEDRIVE_CLIENT_ID` | — | Application (client) ID mặc định cho drive không nhập riêng |
 
 ## Dữ liệu (collections)
 
@@ -292,6 +294,32 @@ Lỗi (truy vấn sai, bị chặn) trả lại cho LLM tự sửa; tối đa 6 
 - MongoDB: chặn `$out`, `$merge`, `$where`, `$function`, `$accumulator`; `$lookup` / `$graphLookup` / `$unionWith` chỉ tới collection được phép; server tự thêm `$limit` và `maxTimeMS`.
 - Field ẩn (`hidden_fields`, cộng mọi tên như `password`, `secret`, `token`, `api_key`, `salt`, `otp`): truy vấn nhắc tới (kể cả để lọc) bị từ chối, và bị xoá khỏi kết quả lẫn schema.
 - Chuỗi dài hơn 500 ký tự bị cắt; kết quả gửi LLM tối đa 15.000 ký tự.
+
+## Drive
+
+Tài khoản OneDrive hoặc Google Drive mà agent **đọc tài liệu trực tiếp** lúc trả lời. Khác Knowledge base (không upload, không index) và Data source (không phải database). Cần `AGENT_ONEDRIVE=1`, nếu không mọi endpoint dưới đây trả `403`. Collection `drives`; agent gắn qua `drive_ids` (tối đa 5).
+
+| Method | Path | Body | Trả về |
+|---|---|---|---|
+| GET | `/drives` | | `Drive[]` |
+| POST | `/drives` | `{name, description?, provider: onedrive\|google, account: personal\|work, client_id?, tenant_id?, links?: [{url, note?}]}` | `Drive` |
+| GET / PATCH / DELETE | `/drives/{id}` | PATCH: field muốn đổi | `Drive` / `204` |
+| POST | `/drives/{id}/sign-in` | | `{user_code, verification_uri, expires_in, interval}` — Google: `user_code` rỗng, mở `verification_uri` |
+| GET | `/drives/oauth/google/callback` | query `state, code` | trang HTML; Google gọi sau khi đăng nhập |
+| POST | `/drives/{id}/sign-in/poll` | | `{pending, drive}` — gọi lại mỗi `interval` giây |
+| POST | `/drives/{id}/check` | `{url}` | `{name, is_folder, n_items, n_characters}` |
+
+`Drive` = các field lúc tạo + `{id, connected, owner, n_agents, created_at, updated_at}`. Token không bao giờ được trả về.
+
+**App registration (một lần):** Entra ID → App registrations → New registration (tài khoản cá nhân chọn *Personal accounts only*); API permissions → Microsoft Graph → Delegated `Files.ReadWrite` (API mở link đòi quyền ghi, server chỉ gọi GET; link người khác chia sẻ có thể cần `Files.ReadWrite.All`) và `offline_access`; Authentication → *Allow public client flows* = Yes.
+
+`provider` chỉ đặt lúc tạo. `account`, `client_id`, `tenant_id` chỉ dùng cho OneDrive.
+
+**Google (một lần):** Google Cloud Console → bật *Google Drive API* → OAuth consent screen (External, thêm Gmail của mình vào *Test users*) → OAuth client loại *Web application*, redirect URI `http://localhost:8100/api/drives/oauth/google/callback` → điền `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` vào `.env`. Scope `drive.readonly`. Khi app còn ở trạng thái *Testing*, refresh token hết hạn sau 7 ngày. Trình duyệt đăng nhập phải ở cùng máy với server. Google Docs / Sheets / Slides được export sang docx / xlsx / text (giới hạn export 10 MB).
+
+**Trong hội thoại:** tool `read_drive` `{drive_id, url, path?, offset?}`. `url` chỉ nhận link đã lưu trên drive hoặc link người dùng gõ. Đọc `pdf, docx, xlsx, txt, md`, tối đa 20 MB mỗi file, 200 mục mỗi thư mục, 15.000 ký tự mỗi lượt, tối đa 6 lượt gọi tool mỗi câu trả lời. SSE phát `drive_result` cho mỗi lần đọc; lưu ở `meta.drive_reads` (và `drive_reads` của `/ask`): `{id, drive_id, drive_name, url, path, name, ok, error, detail, items[], truncated, elapsed_ms}`.
+
+⚠️ API không có đăng nhập: ai gọi được server đều đọc được tài liệu bằng quyền của các drive đã đăng nhập.
 
 ## Lab (không lưu gì)
 

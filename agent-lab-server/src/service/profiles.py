@@ -148,6 +148,7 @@ def _model(agent: dict, n_conversations: int) -> AgentProfileModel:
         id=str(agent["_id"]),
         knowledge_base_ids=[str(i) for i in agent.get("knowledge_base_ids", [])],
         data_source_ids=[str(i) for i in agent.get("data_source_ids", [])],
+        drive_ids=[str(i) for i in agent.get("drive_ids", [])],
         n_conversations=n_conversations,
         created_at=agent["created_at"],
         updated_at=agent["updated_at"],
@@ -209,6 +210,7 @@ def create_agent(body: AgentProfileCreateModel) -> AgentProfileModel:
         "data_source_ids": _ref_ids(
             "data_sources", body.data_source_ids, "Data source"
         ),
+        "drive_ids": _ref_ids("drives", body.drive_ids, "Drive"),
         "created_at": now,
         "updated_at": now,
     }
@@ -228,6 +230,8 @@ def update_agent(agent_id: str, body: AgentProfileUpdateModel) -> AgentProfileMo
         changes["data_source_ids"] = _ref_ids(
             "data_sources", changes["data_source_ids"], "Data source"
         )
+    if "drive_ids" in changes:
+        changes["drive_ids"] = _ref_ids("drives", changes["drive_ids"], "Drive")
     if "suggestions" in changes:
         changes["suggestions"] = _clean_suggestions(changes["suggestions"])
     if "name" in changes:

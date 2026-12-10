@@ -119,6 +119,8 @@ export type AgentConfigModel = {
   supported_exts: string[];
   /** Server bật AGENT_DATA_SOURCES — tắt thì ẩn mọi thứ về data source. */
   data_sources_enabled: boolean;
+  /** Server bật AGENT_ONEDRIVE — tắt thì ẩn mọi thứ về Drive. */
+  drives_enabled: boolean;
 };
 
 export type AgentOverviewCountsModel = {
@@ -419,6 +421,8 @@ export type AgentProfileInputModel = {
   knowledge_base_ids: string[];
   /** Database ngoài agent được truy vấn (chỉ đọc). */
   data_source_ids: string[];
+  /** Tài khoản OneDrive / Google Drive agent được đọc tài liệu trực tiếp. */
+  drive_ids: string[];
   top_k: number;
   min_score: number;
   history_turns: number;
@@ -507,6 +511,69 @@ export type AgentToolCallModel = {
   elapsed_ms: number;
 };
 
+// ======================= Drive =======================
+
+export type AgentDriveProviderType = "onedrive" | "google";
+export type AgentDriveAccountType = "personal" | "work";
+
+export type AgentDriveLinkModel = { url: string; note: string };
+
+export type AgentDriveInputModel = {
+  name: string;
+  description: string;
+  /** Chỉ đặt lúc tạo; account / client_id / tenant_id chỉ dùng cho OneDrive. */
+  provider: AgentDriveProviderType;
+  account: AgentDriveAccountType;
+  client_id: string;
+  tenant_id: string;
+  links: AgentDriveLinkModel[];
+};
+
+export type AgentDriveModel = AgentDriveInputModel & {
+  id: string;
+  connected: boolean;
+  owner: string;
+  n_agents: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export type AgentDriveSignInModel = {
+  /** Rỗng với Google: chỉ cần mở verification_uri. */
+  user_code: string;
+  verification_uri: string;
+  expires_in: number;
+  interval: number;
+};
+
+export type AgentDriveSignInStatusModel = {
+  pending: boolean;
+  drive: AgentDriveModel;
+};
+
+export type AgentDriveCheckModel = {
+  name: string;
+  is_folder: boolean;
+  n_items: number | null;
+  n_characters: number | null;
+};
+
+/** Một lần agent đọc Drive trong lúc trả lời. */
+export type AgentDriveReadModel = {
+  id: string;
+  drive_id: string;
+  drive_name: string;
+  url: string;
+  path: string;
+  name: string;
+  ok: boolean;
+  error: string | null;
+  detail: string;
+  items: string[];
+  truncated: boolean;
+  elapsed_ms: number;
+};
+
 // ======================= Hội thoại =======================
 
 export type AgentConversationModel = {
@@ -531,6 +598,7 @@ export type AgentMessageMetaModel = {
   retrieval: AgentRetrievalModel | null;
   /** Các lần truy vấn data source trong lúc trả lời (bản ghi cũ có thể thiếu). */
   tool_calls?: AgentToolCallModel[];
+  drive_reads?: AgentDriveReadModel[];
   prompt: AgentPromptMessageModel[];
   llm_ms: number | null;
   temperature: number | null;
@@ -571,6 +639,7 @@ export type AgentChatEventType =
   | { event: "delta"; data: { text: string } }
   | { event: "tool_start"; data: { tool: string; input: Record<string, unknown> } }
   | { event: "tool_result"; data: AgentToolCallModel }
+  | { event: "drive_result"; data: AgentDriveReadModel }
   | { event: "error"; data: { detail: string } }
   | { event: "done"; data: { message: AgentMessageModel } };
 

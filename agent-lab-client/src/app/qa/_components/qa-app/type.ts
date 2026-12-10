@@ -2,14 +2,20 @@ import type {
   AgentConversationModel,
   AgentMessageModel,
   AgentProfileModel,
+  AgentDriveReadModel,
   AgentToolCallModel,
 } from "~/types";
 
 /** Tin nhắn trên màn hình: bản đã lưu, hoặc bản tạm đang stream. */
 export type QaMessageModel = AgentMessageModel & {
   streaming?: boolean;
-  /** Agent đang chờ một truy vấn data source chạy xong. */
-  queryRunning?: boolean;
+  /** Agent đang chờ một tool (truy vấn data source, đọc Drive) chạy xong. */
+  runningTool?: string;
+};
+
+export type DriveReadListProps = {
+  reads: AgentDriveReadModel[];
+  open: boolean;
 };
 
 export type ToolCallListProps = {

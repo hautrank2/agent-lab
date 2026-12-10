@@ -64,6 +64,7 @@ class AgentConfigModel(BaseModel):
     supported_exts: list[str]
     # Data source tắt mặc định: server deploy công khai không nên giữ URI database của ai.
     data_sources_enabled: bool
+    drives_enabled: bool  # tắt mặc định, cùng lý do với data source
 
 
 class AgentOverviewCountsModel(BaseModel):

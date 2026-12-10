@@ -1,0 +1,123 @@
+"use client";
+
+import { Bot, CircleAlert, HardDrive, Plus, ShieldAlert } from "lucide-react";
+import Link from "next/link";
+import { DatabaseBanner } from "~/app/_components/database-banner";
+import { PageHeading } from "~/app/_components/page-heading";
+import { Button } from "~/components/ui/button";
+import { cardVariants } from "~/components/ui/card";
+import { Spinner } from "~/components/ui/spinner";
+import { cn } from "~/lib/utils";
+import { useDriveList } from "./hook";
+
+export const DriveList = () => {
+  const { configLoaded, enabled, items, error } = useDriveList();
+
+  return (
+    <>
+      <PageHeading
+        title="Drives"
+        description="OneDrive and Google Drive accounts an agent can read straight from a link, read-only. Nothing is uploaded or indexed — that is what a knowledge base is for."
+      >
+        {enabled && (
+          <Button asChild>
+            <Link href="/drives/new">
+              <Plus />
+              Add drive
+            </Link>
+          </Button>
+        )}
+      </PageHeading>
+      <DatabaseBanner />
+
+      {configLoaded && !enabled && (
+        <p className="studio-drives-disabled flex gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm leading-6">
+          <ShieldAlert className="mt-0.5 size-5 shrink-0 text-amber-600" />
+          <span>
+            Drives are disabled on this server. The RAG Studio API has no login,
+            so a public server must not hold access to anyone&apos;s files. On
+            your own machine, add{" "}
+            <code className="font-mono">AGENT_ONEDRIVE=1</code> to{" "}
+            <code className="font-mono">agent-lab-server/.env</code> and restart
+            the server.
+          </span>
+        </p>
+      )}
+      {error && (
+        <p className="flex gap-2 text-sm text-destructive">
+          <CircleAlert className="mt-0.5 size-4 shrink-0" />
+          {error}
+        </p>
+      )}
+      {enabled && !items && !error && (
+        <p className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Spinner /> Loading…
+        </p>
+      )}
+
+      {items && items.length === 0 && (
+        <div className="studio-empty grid justify-items-center gap-3 rounded-2xl border border-dashed border-border px-6 py-16 text-center">
+          <span className="grid size-12 place-items-center rounded-2xl bg-primary/12 text-primary">
+            <HardDrive className="size-6" />
+          </span>
+          <p className="studio-display text-lg font-semibold">No drives yet</p>
+          <p className="max-w-sm text-sm text-muted-foreground">
+            Add a OneDrive or Google Drive account, sign in, then attach it to an agent.
+          </p>
+          <Button asChild>
+            <Link href="/drives/new">
+              <Plus />
+              Add your first drive
+            </Link>
+          </Button>
+        </div>
+      )}
+
+      {items && items.length > 0 && (
+        <ul className="studio-drive-list grid gap-3 md:grid-cols-2">
+          {items.map((item) => (
+            <li
+              key={item.id}
+              data-drive-id={item.id}
+              className={cn(cardVariants(), "grid gap-3 p-5")}
+            >
+              <Link
+                href={`/drives/${item.id}`}
+                className="flex items-start gap-3"
+              >
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/12 text-primary">
+                  <HardDrive className="size-5" />
+                </span>
+                <span className="grid min-w-0 gap-0.5">
+                  <span className="studio-display truncate text-lg font-semibold hover:text-primary">
+                    {item.name}
+                  </span>
+                  <span className="line-clamp-2 text-sm text-muted-foreground">
+                    {item.description || "No description"}
+                  </span>
+                </span>
+              </Link>
+              <p
+                className={cn(
+                  "text-xs",
+                  item.connected ? "text-emerald-600" : "text-amber-600",
+                )}
+              >
+                {item.provider === "google" ? "Google Drive" : "OneDrive"} ·{" "}
+                {item.connected
+                  ? `Signed in${item.owner ? ` as ${item.owner}` : ""}`
+                  : "Not signed in"}
+              </p>
+              <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                <Bot className="size-3.5" />
+                {item.n_agents} agent{item.n_agents === 1 ? "" : "s"} ·{" "}
+                {item.links.length} saved link
+                {item.links.length === 1 ? "" : "s"}
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+};

@@ -15,6 +15,11 @@ import type {
   AgentDocumentReaderModel,
   AgentDocumentVectorsModel,
   AgentDocumentModel,
+  AgentDriveCheckModel,
+  AgentDriveInputModel,
+  AgentDriveModel,
+  AgentDriveSignInModel,
+  AgentDriveSignInStatusModel,
   AgentEmbedRequestModel,
   AgentEmbedResultModel,
   AgentKnowledgeBaseInputModel,
@@ -227,6 +232,31 @@ export const dataSourceRefreshSchemaApi = (id: string) =>
   sendJson<AgentDataSourceModel>("POST", `/data-sources/${id}/refresh-schema`, {});
 
 export const dataSourceDeleteApi = (id: string) => remove(`/data-sources/${id}`);
+
+// ======================= Drive =======================
+
+export const driveListApi = (signal?: AbortSignal) =>
+  getJson<AgentDriveModel[]>("/drives", signal);
+
+export const driveGetApi = (id: string, signal?: AbortSignal) =>
+  getJson<AgentDriveModel>(`/drives/${id}`, signal);
+
+export const driveCreateApi = (body: AgentDriveInputModel) =>
+  sendJson<AgentDriveModel>("POST", "/drives", body);
+
+export const driveUpdateApi = (id: string, body: Partial<AgentDriveInputModel>) =>
+  sendJson<AgentDriveModel>("PATCH", `/drives/${id}`, body);
+
+export const driveDeleteApi = (id: string) => remove(`/drives/${id}`);
+
+export const driveSignInApi = (id: string) =>
+  sendJson<AgentDriveSignInModel>("POST", `/drives/${id}/sign-in`, {});
+
+export const driveSignInPollApi = (id: string) =>
+  sendJson<AgentDriveSignInStatusModel>("POST", `/drives/${id}/sign-in/poll`, {});
+
+export const driveCheckApi = (id: string, url: string) =>
+  sendJson<AgentDriveCheckModel>("POST", `/drives/${id}/check`, { url });
 
 // ======================= Hội thoại =======================
 

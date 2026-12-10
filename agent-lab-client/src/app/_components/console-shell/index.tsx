@@ -6,6 +6,7 @@ import {
   Braces,
   Database,
   FlaskConical,
+  HardDrive,
   LayoutDashboard,
   Library,
   Menu,
@@ -37,6 +38,7 @@ const navData: ConsoleNavItemModel[] = [
     alsoMatch: ["/document"],
   },
   { href: "/data-sources", label: "Data sources", icon: Database },
+  { href: "/drives", label: "Drives", icon: HardDrive },
   { href: "/agents", label: "Agents", icon: Bot },
   { href: "/lab", label: "Lab", icon: FlaskConical },
 ];

@@ -219,15 +219,25 @@ export const useQaApp = () => {
           }));
           break;
         case "tool_start":
-          patchMessage(replyId, (message) => ({ ...message, queryRunning: true }));
+          patchMessage(replyId, (message) => ({ ...message, runningTool: event.data.tool }));
           break;
         case "tool_result":
           patchMessage(replyId, (message) => ({
             ...message,
-            queryRunning: false,
+            runningTool: undefined,
             meta: message.meta && {
               ...message.meta,
               tool_calls: [...(message.meta.tool_calls ?? []), event.data],
+            },
+          }));
+          break;
+        case "drive_result":
+          patchMessage(replyId, (message) => ({
+            ...message,
+            runningTool: undefined,
+            meta: message.meta && {
+              ...message.meta,
+              drive_reads: [...(message.meta.drive_reads ?? []), event.data],
             },
           }));
           break;

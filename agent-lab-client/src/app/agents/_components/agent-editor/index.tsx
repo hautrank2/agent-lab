@@ -77,6 +77,7 @@ export const AgentEditor = (props: AgentEditorProps) => {
     agent,
     knowledgeBases,
     dataSources,
+    drives,
     error,
     ready,
     defaultValues,
@@ -139,6 +140,7 @@ export const AgentEditor = (props: AgentEditorProps) => {
             config={config}
             knowledgeBases={knowledgeBases}
             dataSources={dataSources}
+            drives={drives}
             onSubmit={submit}
           />
           <aside className="grid gap-4 xl:sticky xl:top-6">

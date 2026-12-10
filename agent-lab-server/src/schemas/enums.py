@@ -32,6 +32,18 @@ class AgentVectorSearchModeEnum(str, Enum):
     atlas = "atlas"  # $vectorSearch của MongoDB Atlas — cần tạo Vector Search index
 
 
+class AgentDriveProviderEnum(str, Enum):
+    """Dịch vụ lưu file của một drive."""
+    onedrive = "onedrive"
+    google = "google"
+
+
+class AgentDriveAccountEnum(str, Enum):
+    """Loại tài khoản Microsoft của một drive."""
+    personal = "personal"
+    work = "work"  # tài khoản công ty / trường, cần tenant_id
+
+
 class AgentDataSourceTypeEnum(str, Enum):
     """Loại database ngoài mà agent được đọc (data source)."""
     mongodb = "mongodb"

@@ -115,7 +115,7 @@ def stream_chat(
                 content = json.dumps({"error": "Tool arguments must be a JSON object"})
             turns.append({"role": "tool", "tool_call_id": slot["id"], "content": content})
         separate = bool(text.strip())
-    yield "delta", {"text": "\n\n_(Stopped: too many database queries for one answer.)_"}
+    yield "delta", {"text": "\n\n_(Stopped: too many tool calls for one answer.)_"}
 
 
 def list_models(base_url: str, api_key: str) -> list[str]:

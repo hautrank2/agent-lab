@@ -57,6 +57,7 @@ export const useAgentList = () => {
         temperature: agent.temperature,
         knowledge_base_ids: agent.knowledge_base_ids,
         data_source_ids: agent.data_source_ids ?? [],
+        drive_ids: agent.drive_ids ?? [],
         top_k: agent.top_k,
         min_score: agent.min_score,
         history_turns: agent.history_turns,

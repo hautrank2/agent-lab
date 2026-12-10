@@ -5,6 +5,7 @@ import {
   CircleAlert,
   Database,
   Globe,
+  HardDrive,
   KeyRound,
   PlugZap,
   TriangleAlert,
@@ -42,7 +43,7 @@ const FormSection = ({ title, desc, children }: FormSectionProps) => (
 );
 
 export const AgentForm = (props: AgentFormProps) => {
-  const { isEdit, config, knowledgeBases, dataSources } = props;
+  const { isEdit, config, knowledgeBases, dataSources, drives } = props;
   const {
     form,
     values,
@@ -51,6 +52,7 @@ export const AgentForm = (props: AgentFormProps) => {
     handleSubmit,
     toggleKb,
     toggleDataSource,
+    toggleDrive,
     mixedModels,
     isSubmitting,
     isDirty,
@@ -433,6 +435,56 @@ export const AgentForm = (props: AgentFormProps) => {
               Small local models handle simple counts, but often write the query as text instead of running it
               when a question needs joins or grouping.
             </p>
+          )}
+        </FormSection>
+      )}
+
+      {config?.drives_enabled && (
+        <FormSection
+          title="Drives"
+          desc="OneDrive or Google Drive accounts the agent may read (read-only) from saved links or links typed in the chat. Needs an LLM that supports tool calling."
+        >
+          {drives.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              No drives yet.{" "}
+              <Link href="/drives/new" className="text-primary hover:underline">
+                Add one
+              </Link>
+              .
+            </p>
+          ) : (
+            <ul className="studio-agent-drives grid gap-2 sm:grid-cols-2">
+              {drives.map((drive) => {
+                const checked = values.drive_ids.includes(drive.id);
+                return (
+                  <li key={drive.id} data-drive-id={drive.id}>
+                    <label
+                      className={cn(
+                        "flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm transition-colors",
+                        checked ? "border-primary bg-primary/5" : "border-border hover:border-primary/40"
+                      )}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleDrive(drive.id)}
+                        className="mt-0.5 size-4 accent-primary"
+                      />
+                      <span className="grid min-w-0 gap-0.5">
+                        <span className="flex items-center gap-1.5 truncate font-medium">
+                          <HardDrive className="size-3.5 shrink-0 text-muted-foreground" />
+                          {drive.name}
+                        </span>
+                        <span className="truncate text-xs text-muted-foreground">
+                          {drive.connected ? `Signed in ${drive.owner}` : "Not signed in"} ·{" "}
+                          {drive.links.length} saved links
+                        </span>
+                      </span>
+                    </label>
+                  </li>
+                );
+              })}
+            </ul>
           )}
         </FormSection>
       )}

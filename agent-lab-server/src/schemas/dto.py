@@ -70,6 +70,17 @@ class AgentPreparedTurnDto(NamedTuple):
     data_sources: list[
         dict
     ]  # record data source agent được truy vấn; rỗng = không có tool
+    drives: list[dict]  # record drive agent được đọc
+    drive_links: list[str]  # link drive người dùng gõ trong hội thoại
+
+
+class AgentDriveItemDto(NamedTuple):
+    """Một file hoặc thư mục đọc từ link drive."""
+
+    name: str
+    text: str | None  # chữ của file; None = đây là thư mục
+    children: list[dict]  # thư mục: name / type / size
+    truncated: bool  # thư mục còn mục chưa liệt kê
 
 
 class AgentLlmToolDto(NamedTuple):

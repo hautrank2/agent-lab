@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 
 from schemas.conversation import AgentChatMessageInModel
 from schemas.data_source import AgentToolCallModel
+from schemas.drive import AgentDriveReadModel
 from schemas.enums import AgentLlmProviderEnum
 from schemas.retrieval import AgentChunkHitModel
 
@@ -22,6 +23,8 @@ class AgentProfileBaseModel(BaseModel):
     knowledge_base_ids: list[str] = Field(default_factory=list, max_length=20)
     # Database ngoài agent được truy vấn (chỉ đọc) qua tool calling.
     data_source_ids: list[str] = Field(default_factory=list, max_length=10)
+    # Tài khoản OneDrive agent được đọc tài liệu trực tiếp.
+    drive_ids: list[str] = Field(default_factory=list, max_length=5)
     top_k: int = Field(5, ge=1, le=20)
     min_score: float = Field(0.0, ge=-1.0, le=1.0)
     history_turns: int = Field(3, ge=0, le=10, description="Số cặp hỏi–đáp cũ gửi kèm")
@@ -45,6 +48,7 @@ class AgentProfileUpdateModel(BaseModel):
     temperature: float | None = Field(None, ge=0.0, le=1.5)
     knowledge_base_ids: list[str] | None = Field(None, max_length=20)
     data_source_ids: list[str] | None = Field(None, max_length=10)
+    drive_ids: list[str] | None = Field(None, max_length=5)
     top_k: int | None = Field(None, ge=1, le=20)
     min_score: float | None = Field(None, ge=-1.0, le=1.0)
     history_turns: int | None = Field(None, ge=0, le=10)
@@ -73,5 +77,6 @@ class AgentAskResultModel(BaseModel):
     model: str
     sources: list[AgentChunkHitModel]
     tool_calls: list[AgentToolCallModel] = Field(default_factory=list)
+    drive_reads: list[AgentDriveReadModel] = Field(default_factory=list)
     retrieval_ms: float
     llm_ms: float

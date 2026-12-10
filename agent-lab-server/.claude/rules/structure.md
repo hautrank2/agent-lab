@@ -8,14 +8,14 @@ src/
 │   ├── common.py     # chuẩn hoá lỗi service, đọc upload có giới hạn
 │   └── agent.py      # mọi endpoint RAG Studio
 ├── service/
-│   ├── db.py  kb.py  reader.py  profiles.py  data_sources.py  lab.py  config.py
+│   ├── db.py  kb.py  reader.py  profiles.py  data_sources.py  drives.py  onedrive.py  gdrive.py  lab.py  config.py
 │   ├── ingestion/    # file → chunk + vector: extract.py  chunking.py  embedding.py  pipeline.py  preview.py
-│   ├── rag/          # trả lời: retrieval.py  clock.py  tools.py  chat.py
+│   ├── rag/          # trả lời: retrieval.py  clock.py  tools.py  drive_tools.py  chat.py
 │   ├── storage/      # file gốc: __init__.py (chọn backend)  local.py  r2.py
 │   ├── llm/          # gọi LLM: __init__.py (chọn provider)  openai_compat.py  ollama.py  claude.py
 │   └── connectors/   # database ngoài (data source): __init__.py (chọn loại)  mongo.py  sql.py
 └── schemas/          # enums, dto, config, knowledge_base, document, retrieval,
-                      # profile, conversation, data_source, lab, common
+                      # profile, conversation, data_source, drive, lab, common
 ```
 
 ## Tách file

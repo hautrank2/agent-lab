@@ -24,6 +24,8 @@ from schemas.enums import (
     AgentDocumentStatusEnum,
     AgentVectorSearchModeEnum,
     AgentDataSourceTypeEnum,
+    AgentDriveAccountEnum,
+    AgentDriveProviderEnum,
 )
 from schemas.dto import (
     AgentSqlRowsDto,
@@ -36,6 +38,7 @@ from schemas.dto import (
     AgentChunkDto,
     AgentKbIndexDto,
     AgentPreparedTurnDto,
+    AgentDriveItemDto,
     AgentLlmToolDto,
     AgentToolOutcomeDto,
     AgentDocumentFileDto,
@@ -112,6 +115,18 @@ from schemas.data_source import (
     AgentDataSourceProbeRequestModel,
     AgentDataSourceProbeModel,
     AgentToolCallModel,
+)
+from schemas.drive import (
+    AgentDriveLinkModel,
+    AgentDriveBaseModel,
+    AgentDriveCreateModel,
+    AgentDriveUpdateModel,
+    AgentDriveModel,
+    AgentDriveSignInModel,
+    AgentDriveSignInStatusModel,
+    AgentDriveCheckRequestModel,
+    AgentDriveCheckModel,
+    AgentDriveReadModel,
 )
 from schemas.lab import (
     AgentChunkPreviewModel,

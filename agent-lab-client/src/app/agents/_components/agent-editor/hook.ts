@@ -9,10 +9,12 @@ import {
   agentGetApi,
   agentUpdateApi,
   dataSourceListApi,
+  driveListApi,
   kbListApi,
 } from "~/lib/agent-api";
 import type {
   AgentDataSourceModel,
+  AgentDriveModel,
   AgentKnowledgeBaseModel,
   AgentProfileInputModel,
   AgentProfileModel,
@@ -45,6 +47,7 @@ const toValues = (agent: AgentProfileModel): AgentFormValues => ({
   temperature: agent.temperature,
   knowledge_base_ids: agent.knowledge_base_ids,
   data_source_ids: agent.data_source_ids ?? [],
+  drive_ids: agent.drive_ids ?? [],
   top_k: agent.top_k,
   min_score: agent.min_score,
   history_turns: agent.history_turns,
@@ -83,6 +86,7 @@ export const useAgentEditor = ({ agentId }: UseAgentEditorProps) => {
   const [agent, setAgent] = useState<AgentProfileModel | null>(null);
   const [knowledgeBases, setKnowledgeBases] = useState<AgentKnowledgeBaseModel[] | null>(null);
   const [dataSources, setDataSources] = useState<AgentDataSourceModel[]>([]);
+  const [drives, setDrives] = useState<AgentDriveModel[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [language, setLanguage] = useState<SnippetLanguageType>("curl");
   const [copied, setCopied] = useState(false);
@@ -117,6 +121,18 @@ export const useAgentEditor = ({ agentId }: UseAgentEditorProps) => {
     return () => controller.abort();
   }, [dataSourcesEnabled]);
 
+  const drivesEnabled = config?.drives_enabled ?? false;
+  useEffect(() => {
+    if (!drivesEnabled) return;
+    const controller = new AbortController();
+    driveListApi(controller.signal)
+      .then(setDrives)
+      .catch((err: unknown) => {
+        if (!controller.signal.aborted) setError(err instanceof Error ? err.message : "Unknown error");
+      });
+    return () => controller.abort();
+  }, [drivesEnabled]);
+
   const ready = knowledgeBases !== null && config !== null && (!agentId || agent !== null);
 
   const defaultValues: AgentFormValues | null = !ready
@@ -138,6 +154,7 @@ export const useAgentEditor = ({ agentId }: UseAgentEditorProps) => {
           // Agent mới: gắn sẵn mọi kho đã có tài liệu, người dùng bỏ bớt nếu muốn.
           knowledge_base_ids: knowledgeBases.filter((kb) => kb.n_chunks > 0).map((kb) => kb.id),
           data_source_ids: [],
+          drive_ids: [],
           top_k: 5,
           min_score: 0,
           history_turns: 3,
@@ -185,6 +202,7 @@ export const useAgentEditor = ({ agentId }: UseAgentEditorProps) => {
     agent,
     knowledgeBases: knowledgeBases ?? [],
     dataSources,
+    drives,
     error,
     ready,
     defaultValues,

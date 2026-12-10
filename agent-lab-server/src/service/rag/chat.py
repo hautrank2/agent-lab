@@ -2,10 +2,11 @@
 
 Một lượt trả lời:
 1. `prepare_turn`: chọn LLM, Retrieval trên các kho của agent, ghép prompt. Agent có data
-   source thì thêm mô tả các database vào system prompt và bật tool truy vấn.
+   source thì thêm mô tả các database vào system prompt và bật tool truy vấn. Agent có
+   Drive thì thêm mô tả drive và bật tool đọc tài liệu.
    Lỗi cấu hình (thiếu API key…) ném ValueError trước khi ghi gì vào DB.
-2. `stream_turn`: gọi LLM dạng stream, phát event context → (delta | tool_start | tool_result)…
-   → done | error.
+2. `stream_turn`: gọi LLM dạng stream, phát event context → (delta | tool_start | tool_result |
+   drive_result)… → done | error.
 3. `send_message` bọc 2 bước trên: lưu câu hỏi, stream Server-Sent Events về client,
    rồi lưu câu trả lời kèm nguồn + prompt + thời gian (kể cả khi lỗi / bị dừng).
 `ask` dùng cùng lõi nhưng không lưu gì — để tích hợp agent vào ứng dụng khác.
@@ -30,8 +31,10 @@ from schemas import (
     AgentRetrievalModel,
 )
 from service.rag import clock as agent_clock
+from service.rag import drive_tools as agent_drive_tools
 from service import data_sources as agent_data_sources
 from service import db as agent_db
+from service import drives as agent_drives
 from service import llm as agent_llm
 from service import profiles as agent_profiles
 from service.rag import retrieval as agent_retrieval
@@ -105,6 +108,19 @@ def prepare_turn(
     system = agent["system_prompt"]
     if data_sources:
         system += "\n\n" + agent_tools.system_section(data_sources)
+    drive_ids = agent.get("drive_ids", [])
+    drives = (
+        # Không đưa token vào dữ liệu của lượt trả lời.
+        list(db.drives.find({"_id": {"$in": drive_ids}}, {"refresh_token": 0, "sign_in": 0}))
+        if drive_ids and agent_drives.enabled()
+        else []
+    )
+    drive_links = []
+    if drives:
+        # Chỉ lấy link người dùng gõ — không lấy từ tài liệu hay câu trả lời.
+        typed = [m["content"] for m in history if m["role"] == "user"]
+        drive_links = agent_drives.find_links("\n".join([*typed, question]))
+        system += "\n\n" + agent_drive_tools.system_section(drives, drive_links)
     messages = [
         {"role": "system", "content": system},
         *({"role": m["role"], "content": m["content"][:HISTORY_CHARS]} for m in recent),
@@ -116,6 +132,8 @@ def prepare_turn(
         messages=messages,
         temperature=agent.get("temperature", 0.2),
         data_sources=data_sources,
+        drives=drives,
+        drive_links=drive_links,
     )
 
 
@@ -131,22 +149,34 @@ def stream_turn(prepared: AgentPreparedTurnDto) -> Iterator[tuple[str, dict]]:
     }
     started = time.perf_counter()
     try:
-        sources = prepared.data_sources
-        yield from agent_llm.stream_chat(
+        sources, drives = prepared.data_sources, prepared.drives
+        tools = agent_tools.build_tools(sources) if sources else []
+        drive_tool = (
+            agent_drive_tools.build_tool(drives, prepared.drive_links) if drives else None
+        )
+        if drive_tool:
+            tools.append(drive_tool)
+        for event, data in agent_llm.stream_chat(
             prepared.target,
             prepared.messages,
             prepared.temperature,
-            agent_tools.build_tools(sources) if sources else None,
+            tools or None,
             (
                 (
-                    lambda name, tool_input: agent_tools.execute(
-                        sources, name, tool_input
+                    lambda name, tool_input: (
+                        agent_drive_tools.execute(drives, prepared.drive_links, tool_input)
+                        if name == agent_drive_tools.TOOL_NAME
+                        else agent_tools.execute(sources, name, tool_input)
                     )
                 )
-                if sources
+                if tools
                 else None
             ),
-        )
+        ):
+            # Kết quả đọc drive đi event riêng, không trộn với truy vấn data source.
+            if event == "tool_result" and "drive_id" in data:
+                event = "drive_result"
+            yield event, data
     except Exception as e:
         yield "error", {"detail": agent_llm.describe_error(e, prepared.target)}
         return
@@ -154,13 +184,17 @@ def stream_turn(prepared: AgentPreparedTurnDto) -> Iterator[tuple[str, dict]]:
 
 
 def _meta(
-    prepared: AgentPreparedTurnDto, llm_ms: float | None, tool_calls: list[dict]
+    prepared: AgentPreparedTurnDto,
+    llm_ms: float | None,
+    tool_calls: list[dict],
+    drive_reads: list[dict],
 ) -> AgentMessageMetaModel:
     return AgentMessageMetaModel(
         provider=prepared.target.provider,
         model=prepared.target.model,
         retrieval=prepared.retrieval,
         tool_calls=tool_calls,
+        drive_reads=drive_reads,
         prompt=prepared.messages,
         llm_ms=llm_ms,
         temperature=prepared.temperature,
@@ -345,12 +379,15 @@ def send_message(
     def events() -> Iterator[str]:
         yield _sse("message", user_message.model_dump(mode="json"))
         answer, status, error, llm_ms, tool_calls = "", "done", None, None, []
+        drive_reads: list[dict] = []
         try:
             for event, data in stream_turn(prepared):
                 if event == "delta":
                     answer += data["text"]
                 elif event == "tool_result":
                     tool_calls.append(data)
+                elif event == "drive_result":
+                    drive_reads.append(data)
                 elif event == "error":
                     status, error = "error", data["detail"]
                 elif event == "done":
@@ -365,7 +402,7 @@ def send_message(
                 answer,
                 status="stopped",
                 error=None,
-                meta=_meta(prepared, llm_ms, tool_calls).model_dump(mode="json"),
+                meta=_meta(prepared, llm_ms, tool_calls, drive_reads).model_dump(mode="json"),
             )
             raise
         saved = _insert_message(
@@ -374,7 +411,7 @@ def send_message(
             answer,
             status=status,
             error=error,
-            meta=_meta(prepared, llm_ms, tool_calls).model_dump(mode="json"),
+            meta=_meta(prepared, llm_ms, tool_calls, drive_reads).model_dump(mode="json"),
         )
         yield _sse("done", {"message": saved.model_dump(mode="json")})
 
@@ -398,11 +435,14 @@ def ask(agent_id: str, body: AgentAskRequestModel) -> AgentAskResultModel:
         agent, body.question.strip(), history, body.provider, body.model
     )
     answer, llm_ms, tool_calls = "", 0.0, []
+    drive_reads: list[dict] = []
     for event, data in stream_turn(prepared):
         if event == "delta":
             answer += data["text"]
         elif event == "tool_result":
             tool_calls.append(data)
+        elif event == "drive_result":
+            drive_reads.append(data)
         elif event == "error":
             raise LlmCallError(data["detail"])
         elif event == "done":
@@ -413,6 +453,7 @@ def ask(agent_id: str, body: AgentAskRequestModel) -> AgentAskResultModel:
         model=prepared.target.model,
         sources=prepared.retrieval.hits if prepared.retrieval else [],
         tool_calls=tool_calls,
+        drive_reads=drive_reads,
         retrieval_ms=prepared.retrieval.elapsed_ms if prepared.retrieval else 0.0,
         llm_ms=llm_ms,
     )

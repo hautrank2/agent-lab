@@ -1,5 +1,10 @@
 import { z } from "zod";
-import type { AgentConfigModel, AgentDataSourceModel, AgentKnowledgeBaseModel } from "~/types";
+import type {
+  AgentConfigModel,
+  AgentDataSourceModel,
+  AgentDriveModel,
+  AgentKnowledgeBaseModel,
+} from "~/types";
 
 export const agentFormSchema = z
   .object({
@@ -15,6 +20,7 @@ export const agentFormSchema = z
     temperature: z.number().min(0).max(1.5),
     knowledge_base_ids: z.array(z.string()),
     data_source_ids: z.array(z.string()),
+    drive_ids: z.array(z.string()),
     top_k: z.number().int().min(1).max(20),
     min_score: z.number().min(0).max(1),
     history_turns: z.number().int().min(0).max(10),
@@ -44,6 +50,8 @@ export type AgentFormProps = {
   knowledgeBases: AgentKnowledgeBaseModel[];
   /** Rỗng khi server tắt data source. */
   dataSources: AgentDataSourceModel[];
+  /** Rỗng khi server tắt Drive. */
+  drives: AgentDriveModel[];
   /** Ném Error để hiện lỗi trong form. */
   onSubmit: (values: AgentFormValues) => Promise<void>;
 };

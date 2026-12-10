@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from schemas.data_source import AgentToolCallModel
+from schemas.drive import AgentDriveReadModel
 from schemas.enums import AgentLlmProviderEnum
 from schemas.retrieval import AgentRetrievalModel
 
@@ -39,6 +40,7 @@ class AgentMessageMetaModel(BaseModel):
     model: str | None = None
     retrieval: AgentRetrievalModel | None = None
     tool_calls: list[AgentToolCallModel] = Field(default_factory=list)  # truy vấn data source
+    drive_reads: list[AgentDriveReadModel] = Field(default_factory=list)
     prompt: list[dict] = Field(default_factory=list)  # đúng các message đã gửi cho LLM
     llm_ms: float | None = None
     temperature: float | None = None

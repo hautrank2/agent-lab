@@ -9,6 +9,7 @@ from schemas import (
 )
 from service import data_sources as agent_data_sources
 from service import db as agent_db
+from service import drives as agent_drives
 from service.ingestion import extract as agent_extract
 from service.ingestion import embedding as agent_embedding
 from service import kb as agent_kb
@@ -37,6 +38,7 @@ def config() -> AgentConfigModel:
         max_file_mb=agent_kb.MAX_FILE_MB,
         supported_exts=sorted(agent_extract.SUPPORTED_EXTS),
         data_sources_enabled=agent_data_sources.enabled(),
+        drives_enabled=agent_drives.enabled(),
     )
 
 

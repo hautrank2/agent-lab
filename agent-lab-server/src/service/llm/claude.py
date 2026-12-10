@@ -87,7 +87,7 @@ def stream_chat(
         turns.append({"role": "user", "content": results})
         separate = any(b.type == "text" and b.text.strip() for b in final.content)
     else:
-        yield "delta", {"text": "\n\n_(Stopped: too many database queries for one answer.)_"}
+        yield "delta", {"text": "\n\n_(Stopped: too many tool calls for one answer.)_"}
         return
 
     if final.stop_reason == "refusal":

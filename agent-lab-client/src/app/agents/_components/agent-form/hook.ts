@@ -118,7 +118,10 @@ export const useAgentForm = ({
     }
   };
 
-  const toggleId = (field: "knowledge_base_ids" | "data_source_ids", id: string) => {
+  const toggleId = (
+    field: "knowledge_base_ids" | "data_source_ids" | "drive_ids",
+    id: string
+  ) => {
     const current = form.getValues(field);
     const next = current.includes(id) ? current.filter((item) => item !== id) : [...current, id];
     form.setValue(field, next, { shouldDirty: true });
@@ -139,6 +142,7 @@ export const useAgentForm = ({
     handleSubmit,
     toggleKb: (id: string) => toggleId("knowledge_base_ids", id),
     toggleDataSource: (id: string) => toggleId("data_source_ids", id),
+    toggleDrive: (id: string) => toggleId("drive_ids", id),
     mixedModels: selectedModels.size > 1,
     isSubmitting: form.formState.isSubmitting,
     isDirty: form.formState.isDirty,

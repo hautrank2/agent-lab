@@ -11,10 +11,11 @@ Lỗi được chuẩn hoá thành JSON `{ "detail": ... }`:
 503 chưa cấu hình / mất kết nối MongoDB.
 """
 
+import html
 from urllib.parse import quote
 
 from fastapi import APIRouter, File, Query, Response, UploadFile
-from fastapi.responses import StreamingResponse
+from fastapi.responses import HTMLResponse, StreamingResponse
 
 from api import common
 from schemas import (
@@ -27,6 +28,13 @@ from schemas import (
     AgentConversationDetailModel,
     AgentConversationModel,
     AgentConversationUpdateModel,
+    AgentDriveCheckModel,
+    AgentDriveCheckRequestModel,
+    AgentDriveCreateModel,
+    AgentDriveModel,
+    AgentDriveSignInModel,
+    AgentDriveSignInStatusModel,
+    AgentDriveUpdateModel,
     AgentDataSourceCreateModel,
     AgentDataSourceModel,
     AgentDataSourceProbeModel,
@@ -60,6 +68,7 @@ from service.rag import chat as agent_chat
 from service import config as agent_config
 from service import dashboard as agent_dashboard
 from service import data_sources as agent_data_sources
+from service import drives as agent_drives
 from service import kb as agent_kb
 from service import reader as agent_reader
 from service import lab as agent_lab
@@ -371,6 +380,80 @@ def delete_data_source_endpoint(source_id: str) -> Response:
     """Xoá data source và gỡ khỏi các agent đang dùng (database ngoài không bị đụng tới)."""
     common.run(agent_data_sources.delete_data_source, source_id)
     return Response(status_code=204)
+
+
+# ======================= Drive =======================
+
+
+@router.get("/drives", response_model=list[AgentDriveModel])
+def list_drives_endpoint() -> list[AgentDriveModel]:
+    """Tài khoản OneDrive / Google Drive agent được đọc. Không bao giờ trả token."""
+    return common.run(agent_drives.list_drives)
+
+
+@router.post("/drives", response_model=AgentDriveModel, status_code=201)
+def create_drive_endpoint(body: AgentDriveCreateModel) -> AgentDriveModel:
+    """Tạo drive (chưa đăng nhập)."""
+    return common.run(agent_drives.create_drive, body)
+
+
+@router.get("/drives/oauth/google/callback", response_class=HTMLResponse)
+def google_drive_callback_endpoint(
+    state: str = "", code: str = "", error: str = ""
+) -> HTMLResponse:
+    """Google chuyển trình duyệt về đây sau khi đăng nhập; trả trang báo kết quả."""
+    try:
+        name = agent_drives.finish_google_sign_in(state, code, error)
+        status, message = 200, f"Signed in to drive “{name}”. You can close this tab."
+    except (ValueError, PermissionError) as e:
+        status, message = 400, str(e)
+    return HTMLResponse(
+        f"<!doctype html><meta charset=utf-8><title>Google Drive</title><p>{html.escape(message)}</p>",
+        status_code=status,
+    )
+
+
+@router.get("/drives/{drive_id}", response_model=AgentDriveModel)
+def get_drive_endpoint(drive_id: str) -> AgentDriveModel:
+    """Đọc cấu hình một drive."""
+    return common.run(agent_drives.get_drive, drive_id)
+
+
+@router.patch("/drives/{drive_id}", response_model=AgentDriveModel)
+def update_drive_endpoint(
+    drive_id: str, body: AgentDriveUpdateModel
+) -> AgentDriveModel:
+    """Đổi loại tài khoản / client_id / tenant_id thì phải đăng nhập lại."""
+    return common.run(agent_drives.update_drive, drive_id, body)
+
+
+@router.delete("/drives/{drive_id}", status_code=204)
+def delete_drive_endpoint(drive_id: str) -> Response:
+    """Xoá drive và gỡ khỏi các agent đang dùng (file trên drive không bị đụng tới)."""
+    common.run(agent_drives.delete_drive, drive_id)
+    return Response(status_code=204)
+
+
+@router.post("/drives/{drive_id}/sign-in", response_model=AgentDriveSignInModel)
+def start_drive_sign_in_endpoint(drive_id: str) -> AgentDriveSignInModel:
+    """Xin mã đăng nhập Microsoft (device code)."""
+    return common.run(agent_drives.start_sign_in, drive_id)
+
+
+@router.post(
+    "/drives/{drive_id}/sign-in/poll", response_model=AgentDriveSignInStatusModel
+)
+def poll_drive_sign_in_endpoint(drive_id: str) -> AgentDriveSignInStatusModel:
+    """Hỏi xem người dùng đã nhập mã chưa."""
+    return common.run(agent_drives.poll_sign_in, drive_id)
+
+
+@router.post("/drives/{drive_id}/check", response_model=AgentDriveCheckModel)
+def check_drive_link_endpoint(
+    drive_id: str, body: AgentDriveCheckRequestModel
+) -> AgentDriveCheckModel:
+    """Mở thử một link bằng tài khoản của drive."""
+    return common.run(agent_drives.check_link, drive_id, body)
 
 
 # ======================= Hội thoại =======================
