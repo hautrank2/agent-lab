@@ -40,7 +40,7 @@ documents        {kb_id, filename, ext, size, content_hash, status, error, n_pag
 chunks           {kb_id, document_id, index, page, text, n_chars, embedding_model,
                   vectors: {bge_m3: [1024 số]} | {e5_small: [384 số]}}
 agents           {name, description, color, provider, model, base_url, system_prompt, temperature,
-                  knowledge_base_ids[], data_source_ids[], top_k, min_score, history_turns, suggestions[]}
+                  knowledge_base_ids[], data_source_ids[], cv_search, top_k, min_score, history_turns, suggestions[]}
 data_sources     {name, description, type: mongodb|postgres|mysql, uri (có mật khẩu, không trả ra API),
                   database, all_tables, tables: [{name, description, hidden_fields[]}], row_limit, timeout_s,
                   table_schemas: [{name, fields: [{name, type}], n_rows}], inspected_at, ...}
@@ -335,3 +335,13 @@ Tài khoản OneDrive hoặc Google Drive mà agent **đọc tài liệu trực 
 3. Đặt `AGENT_VECTOR_SEARCH=atlas`, restart. Atlas trả `vectorSearchScore = (1 + cos) / 2`; server đổi lại về cosine để cùng thang với chế độ `local`.
 
 > Chế độ `atlas` chưa được chạy thử trên Atlas thật trong phiên phát triển này (máy dev không có Atlas). Chế độ `local` đã test end-to-end.
+
+## Tool tìm CV (`search_cv`)
+
+Agent có `cv_search: true` (mặc định `false`, gửi trong `POST` / `PATCH /agents`) được tìm và lọc CV trực tiếp trên bộ
+[`lang-uk/recruitment-dataset-candidate-profiles-english`](https://huggingface.co/datasets/lang-uk/recruitment-dataset-candidate-profiles-english)
+(khoảng 210.000 hồ sơ ẩn danh, tiếng Anh) qua Dataset Viewer API của Hugging Face. Không cần key, không tải
+dữ liệu, không embedding. Tham số LLM truyền: `keywords[]` (phải khớp hết, khớp chuỗi con), `category`,
+`min_years`, `max_years`, `english_levels[]`, `offset`, `limit` (tối đa 10). Điều kiện lọc được gửi tới
+Hugging Face. Lời gọi hiện trong `tool_calls` với `source_id: "huggingface"`, `source_type: null`; dashboard
+xếp vào nhóm `huggingface`. Lần gọi đầu có thể lỗi `503` khi bên họ đang nạp chỉ mục — hỏi lại sau ít phút.

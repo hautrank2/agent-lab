@@ -1,5 +1,6 @@
 # Thư mục làm việc tạm (kiểm tra UI, dựng demo, ảnh render) — không phải mã nguồn
 /artifacts/
+/.tmp/
 
 # Cấu hình Claude Code chỉ dành cho máy này (giữ lại .claude/agents/)
 .claude/settings.local.json

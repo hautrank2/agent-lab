@@ -423,6 +423,8 @@ export type AgentProfileInputModel = {
   data_source_ids: string[];
   /** Tài khoản OneDrive / Google Drive agent được đọc tài liệu trực tiếp. */
   drive_ids: string[];
+  /** Tool tìm CV trực tiếp trên Hugging Face. */
+  cv_search: boolean;
   top_k: number;
   min_score: number;
   history_turns: number;

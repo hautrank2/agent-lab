@@ -4,6 +4,7 @@ Không biết gì về database; `service/drives.py` giữ cấu hình và token
 Không log và không đưa token vào thông báo lỗi.
 """
 
+import hashlib
 import json
 import re
 import urllib.error
@@ -23,7 +24,7 @@ MAX_CHILDREN = 200
 TIMEOUT_S = 30
 _FOLDER = "application/vnd.google-apps.folder"
 _SHORTCUT = "application/vnd.google-apps.shortcut"
-_FIELDS = "id,name,mimeType,size,shortcutDetails"
+_FIELDS = "id,name,mimeType,size,shortcutDetails,md5Checksum"
 # File gốc của Google không tải thẳng được, phải export sang định dạng bộ đọc file hiểu.
 _EXPORTS = {
     "application/vnd.google-apps.document": (
@@ -71,7 +72,9 @@ def post_token(form: dict) -> dict:
 
 def _open(token: str, path: str, params: dict, resource_keys: str = "") -> bytes:
     """GET một đường dẫn Drive API; trả bytes, tối đa MAX_FILE_MB + 1 byte."""
-    headers = {"Authorization": f"Bearer {token}"}
+    # File có thể vừa được sửa; metadata và nội dung phải được xác thực lại,
+    # kể cả khi cùng URL và access token được dùng ở nhiều lượt hỏi.
+    headers = {"Authorization": f"Bearer {token}", "Cache-Control": "no-cache", "Pragma": "no-cache"}
     if resource_keys:
         headers["X-Goog-Drive-Resource-Keys"] = resource_keys
     request = urllib.request.Request(
@@ -202,6 +205,14 @@ def read(token: str, link: str, path: str = "") -> AgentDriveItemDto:
                 f"Cannot read {name} — supported: Google Docs / Sheets / Slides, pdf, docx, xlsx, txt, md"
             )
         raw = _open(token, item_path, {"alt": "media", "supportsAllDrives": "true"}, resource_keys)
+        # Google cung cấp checksum cho file upload (DOCX/PDF…), không có cho
+        # Google Docs export. Không đưa bản tải lệch metadata cho model.
+        checksum = item.get("md5Checksum")
+        if checksum and hashlib.md5(raw).hexdigest() != checksum:
+            raise ValueError(
+                "Google Drive returned file content that does not match its metadata. "
+                "The file may be updating; try reading it again."
+            )
     if len(raw) > MAX_FILE_MB * 1024 * 1024:
         raise ValueError(f"{name} is larger than {MAX_FILE_MB} MB")
     return AgentDriveItemDto(

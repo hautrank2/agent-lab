@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350" viewBox="0 0 1080 1350"><defs xmlns="http://www.w3.org/2000/svg">
+<linearGradient id="bg" x2="1" y2="1"><stop stop-color="#07111f" /><stop offset="1" stop-color="#15122c" /></linearGradient>
+<linearGradient id="card" x2=".7" y2="1"><stop stop-color="#203348" /><stop offset="1" stop-color="#101b2d" /></linearGradient>
+<linearGradient id="glass" x2="1" y2="1"><stop stop-color="#182c40" /><stop offset="1" stop-color="#151c31" /></linearGradient>
+<linearGradient id="paper" x2="1" y2="1"><stop stop-color="#f0ffff" /><stop offset=".5" stop-color="#80dff9" /><stop offset="1" stop-color="#3582ca" /></linearGradient>
+<linearGradient id="purple" x2="1" y2="1"><stop stop-color="#e0caff" /><stop offset=".5" stop-color="#a78bfa" /><stop offset="1" stop-color="#6350d8" /></linearGradient>
+<linearGradient id="teal" x2="1" y2="1"><stop stop-color="#b9fff2" /><stop offset=".5" stop-color="#45dfcb" /><stop offset="1" stop-color="#159db0" /></linearGradient>
+<linearGradient id="edge"><stop stop-color="#37d8ed" /><stop offset="1" stop-color="#a58bff" /></linearGradient>
+<radialGradient id="glow"><stop stop-color="#253c70" stop-opacity=".55" /><stop offset="1" stop-color="#16223e" stop-opacity="0" /></radialGradient>
+<filter id="shadow" x="-.5" y="-.5" width="2" height="2"><feDropShadow dx="0" dy="14" stdDeviation="12" flood-color="#000814" flood-opacity=".6" /></filter>
+<filter id="smallshadow" x="-.5" y="-.5" width="2" height="2"><feDropShadow dx="0" dy="5" stdDeviation="4" flood-color="#020917" flood-opacity=".6" /></filter>
+<marker id="arrow" markerWidth="11" markerHeight="11" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#75e6ee" /></marker>
+<marker id="big" markerWidth="24" markerHeight="24" refX="21" refY="12" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 1L22 12L0 23L6 12Z" fill="#7de8ef" /></marker>
+<marker id="violetArrow" markerWidth="13" markerHeight="13" refX="11" refY="6" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L12 6L0 12Z" fill="#bda5ff" /></marker>
+<pattern id="grid" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0H0V50" fill="none" stroke="#8eb3dd" stroke-opacity=".035" /></pattern>
+</defs>
+<rect width="1080" height="1350" fill="#FAF9F6"/><g font-family="Segoe UI,Arial,sans-serif">
+<text x="45" y="46" fill="#027BB9" font-size="18" font-weight="700">AGENT LAB  /  DOCUMENT INTELLIGENCE</text>
+<text x="45" y="109" fill="#202B36" font-size="55" font-weight="700">One document.</text>
+<text x="45" y="168" fill="#202B36" font-size="55" font-weight="700">Five transformations.</text>
+<text x="47" y="208" fill="#607080" font-size="24" font-weight="400">Follow the file. Watch it enter, transform, and move on.</text>
+<rect x="25" y="230" width="1030" height="920" rx="25" fill="#F0F5F8" stroke="#DFE6EB"/>
+<text x="48" y="252" fill="#027BB9" font-size="17" font-weight="700">DOCUMENT PROCESSING SERVICE</text>
+<text x="852" y="252" fill="#027BB9" font-size="17" font-weight="700">DATA FLOW</text>
+<path d="M925 340V1040" stroke="#D0E6F2" stroke-width="13" stroke-linecap="round"/>
+<path d="M925 340H796" stroke="#B6D9EC" stroke-width="6"/><path d="M807 333L796 340L807 347" fill="none" stroke="#027BB9" stroke-width="3"/>
+<rect x="45" y="260" width="750" height="160" rx="20" fill="white" stroke="#D6E3EC" stroke-width="1.5"/>
+<rect x="616" y="268" width="169" height="144" rx="16" fill="#F2F8FC"/>
+<text x="166" y="299" fill="#202B36" font-size="31" font-weight="700">Upload original</text>
+<text x="166" y="340" fill="#607080" font-size="24" font-weight="400">Validate and save the file.</text>
+<text x="166" y="375" fill="#607080" font-size="21" font-weight="400">Local / R2 · storage key</text>
+<text x="60" y="285" fill="#027BB9" font-size="16" font-weight="700">01</text>
+<text x="812" y="415" fill="#027BB9" font-size="17" font-weight="700">DOCX</text>
+<path d="M925 515H796" stroke="#B6D9EC" stroke-width="6"/><path d="M807 508L796 515L807 522" fill="none" stroke="#027BB9" stroke-width="3"/>
+<rect x="45" y="435" width="750" height="160" rx="20" fill="white" stroke="#D6E3EC" stroke-width="1.5"/>
+<rect x="616" y="443" width="169" height="144" rx="16" fill="#F2F8FC"/>
+<text x="166" y="474" fill="#202B36" font-size="31" font-weight="700">Extract sections</text>
+<text x="166" y="515" fill="#607080" font-size="24" font-weight="400">Read and normalize text.</text>
+<text x="166" y="550" fill="#607080" font-size="21" font-weight="400">Keep page / sheet references</text>
+<text x="60" y="460" fill="#027BB9" font-size="16" font-weight="700">02</text>
+<text x="812" y="590" fill="#027BB9" font-size="17" font-weight="700">SECTIONS</text>
+<path d="M925 690H796" stroke="#B6D9EC" stroke-width="6"/><path d="M807 683L796 690L807 697" fill="none" stroke="#027BB9" stroke-width="3"/>
+<rect x="45" y="610" width="750" height="160" rx="20" fill="white" stroke="#D6E3EC" stroke-width="1.5"/>
+<rect x="616" y="618" width="169" height="144" rx="16" fill="#F2F8FC"/>
+<text x="166" y="649" fill="#202B36" font-size="31" font-weight="700">Split chunks</text>
+<text x="166" y="690" fill="#607080" font-size="24" font-weight="400">Split text with overlap.</text>
+<text x="166" y="725" fill="#607080" font-size="21" font-weight="400">Paragraph → sentence → word</text>
+<text x="60" y="635" fill="#027BB9" font-size="16" font-weight="700">03</text>
+<text x="812" y="765" fill="#027BB9" font-size="17" font-weight="700">CHUNKS</text>
+<path d="M925 865H796" stroke="#B6D9EC" stroke-width="6"/><path d="M807 858L796 865L807 872" fill="none" stroke="#027BB9" stroke-width="3"/>
+<rect x="45" y="785" width="750" height="160" rx="20" fill="white" stroke="#D6E3EC" stroke-width="1.5"/>
+<rect x="616" y="793" width="169" height="144" rx="16" fill="#F2F8FC"/>
+<text x="166" y="824" fill="#202B36" font-size="31" font-weight="700">Embed chunks</text>
+<text x="166" y="865" fill="#607080" font-size="24" font-weight="400">Turn each chunk into numbers.</text>
+<text x="166" y="900" fill="#607080" font-size="21" font-weight="400">One L2-normalized vector / chunk</text>
+<text x="60" y="810" fill="#027BB9" font-size="16" font-weight="700">04</text>
+<text x="812" y="940" fill="#027BB9" font-size="17" font-weight="700">VECTORS</text>
+<path d="M925 1040H796" stroke="#B6D9EC" stroke-width="6"/><path d="M807 1033L796 1040L807 1047" fill="none" stroke="#027BB9" stroke-width="3"/>
+<rect x="45" y="960" width="750" height="160" rx="20" fill="white" stroke="#D6E3EC" stroke-width="1.5"/>
+<rect x="616" y="968" width="169" height="144" rx="16" fill="#F2F8FC"/>
+<text x="166" y="999" fill="#202B36" font-size="31" font-weight="700">Store index</text>
+<text x="166" y="1040" fill="#607080" font-size="24" font-weight="400">Save text + vectors + metadata.</text>
+<text x="166" y="1075" fill="#607080" font-size="21" font-weight="400">MongoDB · KB revision · ready</text>
+<text x="60" y="985" fill="#027BB9" font-size="16" font-weight="700">05</text>
+<rect x="45" y="1171" width="990" height="67" rx="18" fill="#E7F2F9"/>
+<text x="65" y="1195" fill="#027BB9" font-size="16" font-weight="700">ENTER → TRANSFORM → CONTINUE</text>
+<text x="65" y="1223" fill="#202B36" font-size="24" font-weight="400">DOCX → sections → chunks → vector → indexed</text>
+<text x="45" y="1278" fill="#607080" font-size="22" font-weight="400">Save + enqueue → HTTP 202; the worker processes in the background.</text>
+<text x="45" y="1315" fill="#607080" font-size="20" font-weight="400">Original retained · illustrative timing · looping data flow</text>
+</g></svg>

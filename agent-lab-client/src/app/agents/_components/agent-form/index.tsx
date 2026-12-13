@@ -489,6 +489,26 @@ export const AgentForm = (props: AgentFormProps) => {
         </FormSection>
       )}
 
+      <FormSection
+        title="CV search"
+        desc="Search about 210,000 public, anonymised CVs on Hugging Face. Nothing is downloaded; search terms are sent to Hugging Face. Needs an LLM that supports tool calling."
+      >
+        <label
+          className={cn(
+            "studio-agent-cv-search flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm transition-colors",
+            values.cv_search ? "border-primary bg-primary/5" : "border-border hover:border-primary/40"
+          )}
+        >
+          <input type="checkbox" className="mt-0.5 size-4 accent-primary" {...register("cv_search")} />
+          <span className="grid min-w-0 gap-0.5">
+            <span className="font-medium">Allow this agent to search CVs</span>
+            <span className="text-xs text-muted-foreground">
+              English CVs, mostly IT. Keyword and filter search, no embedding.
+            </span>
+          </span>
+        </label>
+      </FormSection>
+
       <FormSection title="Suggested questions" desc="Shown on the Q&A welcome screen. One per line, up to 6.">
         <textarea
           rows={4}

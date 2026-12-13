@@ -14,7 +14,8 @@ export const ToolCallList = ({ calls, open }: ToolCallListProps) => (
   <details className="studio-qa-queries group/queries" open={open}>
     <summary className="w-fit cursor-pointer list-none text-xs text-muted-foreground transition-colors hover:text-foreground [&::-webkit-details-marker]:hidden">
       <ChevronRight className="mr-1 inline size-3.5 align-[-2px] transition-transform group-open/queries:rotate-90" />
-      {calls.length} database quer{calls.length === 1 ? "y" : "ies"} ·{" "}
+      {calls.length} {calls.every((call) => call.source_type) ? "database " : ""}
+      quer{calls.length === 1 ? "y" : "ies"} ·{" "}
       {[...new Set(calls.map((call) => call.source_name))].join(", ")}
     </summary>
     <ol className="mt-2 divide-y divide-border/60 overflow-hidden rounded-lg border border-border/60 text-xs">

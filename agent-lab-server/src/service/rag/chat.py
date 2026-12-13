@@ -31,6 +31,7 @@ from schemas import (
     AgentRetrievalModel,
 )
 from service.rag import clock as agent_clock
+from service.rag import cv_tools as agent_cv_tools
 from service.rag import drive_tools as agent_drive_tools
 from service import data_sources as agent_data_sources
 from service import db as agent_db
@@ -121,6 +122,9 @@ def prepare_turn(
         typed = [m["content"] for m in history if m["role"] == "user"]
         drive_links = agent_drives.find_links("\n".join([*typed, question]))
         system += "\n\n" + agent_drive_tools.system_section(drives, drive_links)
+    cv_search = agent.get("cv_search", False)
+    if cv_search:
+        system += "\n\n" + agent_cv_tools.system_section()
     messages = [
         {"role": "system", "content": system},
         *({"role": m["role"], "content": m["content"][:HISTORY_CHARS]} for m in recent),
@@ -134,6 +138,7 @@ def prepare_turn(
         data_sources=data_sources,
         drives=drives,
         drive_links=drive_links,
+        cv_search=cv_search,
     )
 
 
@@ -156,6 +161,8 @@ def stream_turn(prepared: AgentPreparedTurnDto) -> Iterator[tuple[str, dict]]:
         )
         if drive_tool:
             tools.append(drive_tool)
+        if prepared.cv_search:
+            tools.append(agent_cv_tools.build_tool())
         for event, data in agent_llm.stream_chat(
             prepared.target,
             prepared.messages,
@@ -166,6 +173,8 @@ def stream_turn(prepared: AgentPreparedTurnDto) -> Iterator[tuple[str, dict]]:
                     lambda name, tool_input: (
                         agent_drive_tools.execute(drives, prepared.drive_links, tool_input)
                         if name == agent_drive_tools.TOOL_NAME
+                        else agent_cv_tools.execute(tool_input)
+                        if name == agent_cv_tools.TOOL_NAME and prepared.cv_search
                         else agent_tools.execute(sources, name, tool_input)
                     )
                 )

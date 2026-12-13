@@ -72,6 +72,7 @@ class AgentPreparedTurnDto(NamedTuple):
     ]  # record data source agent được truy vấn; rỗng = không có tool
     drives: list[dict]  # record drive agent được đọc
     drive_links: list[str]  # link drive người dùng gõ trong hội thoại
+    cv_search: bool = False
 
 
 class AgentDriveItemDto(NamedTuple):
