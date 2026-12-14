@@ -28,6 +28,14 @@ export type DataSourceTypeOptionModel = {
   value: AgentDataSourceType;
   label: string;
   placeholder: string;
+  /** Tên một "bảng" của loại này: collection, table, split. */
+  tableWord: string;
+  /** Nhãn ô chọn "database": Database, hoặc Config với dataset Hugging Face. */
+  databaseLabel: string;
+  /** Nhãn ô URI. */
+  uriLabel: string;
+  /** Dòng ghi chú dưới ô URI. */
+  uriNote: string;
 };
 
 export type TagInputProps = {

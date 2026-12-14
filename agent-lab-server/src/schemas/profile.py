@@ -25,8 +25,6 @@ class AgentProfileBaseModel(BaseModel):
     data_source_ids: list[str] = Field(default_factory=list, max_length=10)
     # Tài khoản OneDrive agent được đọc tài liệu trực tiếp.
     drive_ids: list[str] = Field(default_factory=list, max_length=5)
-    # Tool tìm CV trực tiếp trên Hugging Face (không cần data source).
-    cv_search: bool = False
     top_k: int = Field(5, ge=1, le=20)
     min_score: float = Field(0.0, ge=-1.0, le=1.0)
     history_turns: int = Field(3, ge=0, le=10, description="Số cặp hỏi–đáp cũ gửi kèm")
@@ -51,7 +49,6 @@ class AgentProfileUpdateModel(BaseModel):
     knowledge_base_ids: list[str] | None = Field(None, max_length=20)
     data_source_ids: list[str] | None = Field(None, max_length=10)
     drive_ids: list[str] | None = Field(None, max_length=5)
-    cv_search: bool | None = None
     top_k: int | None = Field(None, ge=1, le=20)
     min_score: float | None = Field(None, ge=-1.0, le=1.0)
     history_turns: int | None = Field(None, ge=0, le=10)

@@ -1,14 +1,6 @@
 "use client";
 
-import {
-  Bot,
-  CircleAlert,
-  Copy,
-  Library,
-  MessagesSquare,
-  Plus,
-  UserSearch,
-} from "lucide-react";
+import { Bot, CircleAlert, Copy, Library, MessagesSquare, Plus } from "lucide-react";
 import Link from "next/link";
 import { AgentAvatar } from "~/app/_components/agent-avatar";
 import { DatabaseBanner } from "~/app/_components/database-banner";
@@ -101,12 +93,6 @@ export const AgentList = () => {
                     <Library className="size-3.5" />
                     {names.length > 0 ? names.join(", ") : "no knowledge base"}
                   </span>
-                  {agent.cv_search && (
-                    <span className="studio-agent-cv-badge flex items-center gap-1">
-                      <UserSearch className="size-3.5" />
-                      CV search
-                    </span>
-                  )}
                   <span>
                     top_k {agent.top_k} · T {agent.temperature}
                   </span>

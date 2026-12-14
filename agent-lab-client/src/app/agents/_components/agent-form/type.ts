@@ -21,7 +21,6 @@ export const agentFormSchema = z
     knowledge_base_ids: z.array(z.string()),
     data_source_ids: z.array(z.string()),
     drive_ids: z.array(z.string()),
-    cv_search: z.boolean(),
     top_k: z.number().int().min(1).max(20),
     min_score: z.number().min(0).max(1),
     history_turns: z.number().int().min(0).max(10),

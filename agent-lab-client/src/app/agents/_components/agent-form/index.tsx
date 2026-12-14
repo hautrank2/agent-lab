@@ -489,33 +489,6 @@ export const AgentForm = (props: AgentFormProps) => {
         </FormSection>
       )}
 
-      <FormSection
-        title="CV search"
-        desc="Search about 210,000 public, anonymised CVs on Hugging Face. Nothing is downloaded; search terms are sent to Hugging Face. Needs an LLM that supports tool calling."
-      >
-        <label
-          className={cn(
-            "studio-agent-cv-search flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm transition-colors",
-            values.cv_search ? "border-primary bg-primary/5" : "border-border hover:border-primary/40"
-          )}
-        >
-          <input type="checkbox" className="mt-0.5 size-4 accent-primary" {...register("cv_search")} />
-          <span className="grid min-w-0 gap-0.5">
-            <span className="font-medium">Allow this agent to search CVs</span>
-            <span className="text-xs text-muted-foreground">
-              English CVs, mostly IT. Keyword and filter search, no embedding.
-            </span>
-          </span>
-        </label>
-        {values.cv_search && values.provider === "ollama" && (
-          <p className="flex gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs leading-5">
-            <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-600" />
-            Small local models often answer from memory instead of calling the search, so
-            counts and candidates may be made up. Check the CV searches under each answer.
-          </p>
-        )}
-      </FormSection>
-
       <FormSection title="Suggested questions" desc="Shown on the Q&A welcome screen. One per line, up to 6.">
         <textarea
           rows={4}

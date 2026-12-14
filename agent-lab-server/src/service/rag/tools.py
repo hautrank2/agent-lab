@@ -3,6 +3,7 @@
 Mỗi loại truy vấn một tool, tham số `source_id` chọn database:
 - query_sql    PostgreSQL / MySQL — một câu SELECT
 - query_mongo  MongoDB — collection + aggregation pipeline
+- query_dataset  dataset Hugging Face — split + WHERE / ORDER BY, trả kèm tổng số dòng khớp
 Schema các bảng (đọc sẵn lúc lưu data source) được ghép vào system prompt để LLM viết
 truy vấn đúng tên bảng / cột mà không phải gọi thêm tool khám phá.
 """
@@ -24,6 +25,11 @@ _SQL_TYPES = (
     AgentDataSourceTypeEnum.postgres.value,
     AgentDataSourceTypeEnum.mysql.value,
 )
+# Loại data source → tool của nó; loại không có trong đây dùng query_sql.
+_TOOL_BY_TYPE = {
+    AgentDataSourceTypeEnum.mongodb.value: "query_mongo",
+    AgentDataSourceTypeEnum.huggingface.value: "query_dataset",
+}
 
 
 def build_tools(sources: list[dict]) -> list[AgentLlmToolDto]:
@@ -31,6 +37,9 @@ def build_tools(sources: list[dict]) -> list[AgentLlmToolDto]:
     tools = []
     sql_ids = [str(s["_id"]) for s in sources if s["type"] in _SQL_TYPES]
     mongo = [s for s in sources if s["type"] == AgentDataSourceTypeEnum.mongodb.value]
+    datasets = [
+        s for s in sources if s["type"] == AgentDataSourceTypeEnum.huggingface.value
+    ]
     if sql_ids:
         tools.append(
             AgentLlmToolDto(
@@ -83,6 +92,41 @@ def build_tools(sources: list[dict]) -> list[AgentLlmToolDto]:
                 },
             )
         )
+    if datasets:
+        tools.append(
+            AgentLlmToolDto(
+                name="query_dataset",
+                description=(
+                    "Filter, sort and page rows of one split of a Hugging Face dataset listed in "
+                    "the system prompt. There is no GROUP BY or COUNT: the result's `total` is the "
+                    "exact number of matching rows, so use it to answer 'how many'. `where` and "
+                    "`orderby` use DuckDB SQL syntax; quote column names in double quotes and "
+                    "strings in single quotes, e.g. \"Experience Years\" >= 5 AND "
+                    "\"CV\" ILIKE '%kafka%'. ILIKE is a plain substring match, not semantic. "
+                    "Only a page of rows comes back; use `offset` for the next page."
+                ),
+                input_schema={
+                    "type": "object",
+                    "properties": {
+                        "source_id": {
+                            "type": "string",
+                            "enum": [str(s["_id"]) for s in datasets],
+                        },
+                        "split": {"type": "string"},
+                        "where": {
+                            "type": "string",
+                            "description": "Condition without the WHERE keyword; empty = all rows",
+                        },
+                        "orderby": {
+                            "type": "string",
+                            "description": 'Without ORDER BY, e.g. "Experience Years" DESC',
+                        },
+                        "offset": {"type": "integer", "minimum": 0},
+                    },
+                    "required": ["source_id", "split"],
+                },
+            )
+        )
     return tools
 
 
@@ -90,7 +134,7 @@ def system_section(sources: list[dict]) -> str:
     """Mô tả các database + schema, nối vào cuối system prompt của agent."""
     lines = [
         "## Databases",
-        "You can query these read-only databases with the tools "
+        "You can query these read-only databases and datasets with the tools "
         f"({', '.join(t.name for t in build_tools(sources))}). Use them for questions about "
         "records, counts, lists, totals or rankings; use the <context> passages for policies "
         "and documents. Questions about the structure itself (which tables / collections exist, "
@@ -99,7 +143,9 @@ def system_section(sources: list[dict]) -> str:
         "again. Do not show internal IDs unless asked.",
     ]
     for source in sources:
-        database = f", database {source['database']}" if source.get("database") else ""
+        # Dataset Hugging Face: "database" là config, bảng là split.
+        word = "config" if source["type"] == "huggingface" else "database"
+        database = f", {word} {source['database']}" if source.get("database") else ""
         lines.append(
             f"\n### source_id {source['_id']}: {source['name']} ({source['type']}{database})"
         )
@@ -146,7 +192,7 @@ def execute(sources: list[dict], name: str, tool_input: dict) -> AgentToolOutcom
     try:
         if source is None:
             raise ValueError(f"Unknown source_id. Use one of: {', '.join(by_id)}")
-        expected = "query_mongo" if source["type"] == "mongodb" else "query_sql"
+        expected = _TOOL_BY_TYPE.get(source["type"], "query_sql")
         if name != expected:
             raise ValueError(
                 f"{source['name']} is a {source['type']} source — use {expected}"
@@ -163,11 +209,17 @@ def execute(sources: list[dict], name: str, tool_input: dict) -> AgentToolOutcom
         )
         payload = {
             "row_count": len(result.rows),
+            **({"total": result.total} if result.total is not None else {}),
             "truncated": result.truncated,
             "columns": result.columns,
             "rows": result.rows,
         }
-        if result.truncated:
+        if result.truncated and result.total is not None:
+            payload["note"] = (
+                f"{result.total} rows match; only {len(result.rows)} are shown. Use `total` "
+                "for counts and `offset` for the next page."
+            )
+        elif result.truncated:
             payload["note"] = (
                 f"Only the first {len(result.rows)} rows are shown — there are more. "
                 "Use COUNT / $count or tighter filters instead of reading all rows."

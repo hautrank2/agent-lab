@@ -1,4 +1,4 @@
-import { ChevronRight, CircleAlert, Database, UserSearch } from "lucide-react";
+import { ChevronRight, CircleAlert, Database } from "lucide-react";
 import { formatMs } from "~/lib/format";
 import type { ToolCallListProps } from "./type";
 
@@ -10,7 +10,7 @@ const cellText = (value: unknown) => {
 };
 
 /**
- * Các truy vấn agent đã chạy (data source hoặc tìm CV trên Hugging Face):
+ * Các truy vấn data source agent đã chạy (database hoặc dataset Hugging Face):
  * câu truy vấn + bảng kết quả, cùng kiểu với danh sách nguồn.
  */
 export const ToolCallList = ({ calls, open }: ToolCallListProps) => (
@@ -27,12 +27,10 @@ export const ToolCallList = ({ calls, open }: ToolCallListProps) => (
           <details data-tool-call-id={call.id} className="group/query">
             <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-1.5 text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground [&::-webkit-details-marker]:hidden">
               <span className="w-4 shrink-0 text-right font-mono tabular-nums">{index + 1}</span>
-              {!call.ok ? (
-                <CircleAlert className="size-3.5 shrink-0 text-destructive" />
-              ) : call.source_type ? (
+              {call.ok ? (
                 <Database className="size-3.5 shrink-0" />
               ) : (
-                <UserSearch className="size-3.5 shrink-0" />
+                <CircleAlert className="size-3.5 shrink-0 text-destructive" />
               )}
               <span className="min-w-0 truncate font-mono text-foreground/80">{call.query}</span>
               <span className="ml-auto shrink-0 tabular-nums">
@@ -82,9 +80,10 @@ export const ToolCallList = ({ calls, open }: ToolCallListProps) => (
                 <p className="text-muted-foreground">
                   {call.rows.length > MAX_ROWS_SHOWN && `Showing ${MAX_ROWS_SHOWN} of ${call.rows.length} rows. `}
                   {call.truncated &&
-                    (call.source_type
-                      ? "The database had more rows than the row limit."
-                      : "More results match; the agent fetches them a page at a time.")}
+                    // Dataset Hugging Face (và lượt search_cv cũ không có source_type) phân trang.
+                    (call.source_type === "huggingface" || !call.source_type
+                      ? "More rows match; the agent fetches them a page at a time."
+                      : "The database had more rows than the row limit.")}
                 </p>
               )}
             </div>

@@ -72,7 +72,6 @@ class AgentPreparedTurnDto(NamedTuple):
     ]  # record data source agent được truy vấn; rỗng = không có tool
     drives: list[dict]  # record drive agent được đọc
     drive_links: list[str]  # link drive người dùng gõ trong hội thoại
-    cv_search: bool = False
 
 
 class AgentDriveItemDto(NamedTuple):
@@ -115,6 +114,7 @@ class AgentDataSourceQueryDto(NamedTuple):
     columns: list[str]
     rows: list[dict]
     truncated: bool
+    total: int | None = None  # tổng số dòng khớp, khi nguồn cho biết (Hugging Face)
 
 
 class AgentSqlRowsDto(NamedTuple):

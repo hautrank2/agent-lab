@@ -34,16 +34,39 @@ export const dataSourceTypesData: DataSourceTypeOptionModel[] = [
     value: "mongodb",
     label: "MongoDB",
     placeholder: "mongodb://reader:password@localhost:27017/opsdesk",
+    tableWord: "collection",
+    databaseLabel: "Database",
+    uriLabel: "Connection URI",
+    uriNote: "Stored on the server only; the page never receives the password back.",
   },
   {
     value: "postgres",
     label: "PostgreSQL",
     placeholder: "postgresql://reader:password@localhost:5432/app",
+    tableWord: "table",
+    databaseLabel: "Database",
+    uriLabel: "Connection URI",
+    uriNote: "Stored on the server only; the page never receives the password back.",
   },
   {
     value: "mysql",
     label: "MySQL",
     placeholder: "mysql://reader:password@localhost:3306/app",
+    tableWord: "table",
+    databaseLabel: "Database",
+    uriLabel: "Connection URI",
+    uriNote:
+      "Stored on the server only; the page never receives the password back. MySQL also covers MariaDB.",
+  },
+  {
+    value: "huggingface",
+    label: "Hugging Face",
+    placeholder: "https://huggingface.co/datasets/<owner>/<name>",
+    tableWord: "split",
+    databaseLabel: "Config",
+    uriLabel: "Dataset link",
+    uriNote:
+      "Public datasets only; nothing is downloaded. The agent's filters are sent to Hugging Face, which can be slow on the first filter. Keep the row limit low (5–10) for long text such as CVs.",
   },
 ];
 
@@ -76,7 +99,8 @@ export const DataSourceEditor = (props: DataSourceEditorProps) => {
     remove,
   } = useDataSourceEditor(props);
   const typeOption = dataSourceTypesData.find((option) => option.value === draft.type);
-  const tableWord = draft.type === "mongodb" ? "collection" : "table";
+  const tableWord = typeOption?.tableWord ?? "table";
+  const tableTitle = `${tableWord[0].toUpperCase()}${tableWord.slice(1)}s`;
 
   return (
     <>
@@ -120,7 +144,7 @@ export const DataSourceEditor = (props: DataSourceEditorProps) => {
           >
             <section className={cn(cardVariants(), "studio-form-section grid gap-4 p-5")}>
               <h2 className="studio-display text-lg font-semibold">Connection</h2>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto]">
                 <label className="grid gap-1.5 text-sm">
                   <span className="font-medium">Name</span>
                   <Input
@@ -135,7 +159,7 @@ export const DataSourceEditor = (props: DataSourceEditorProps) => {
                   <div
                     role="radiogroup"
                     aria-label="Database type"
-                    className="studio-data-source-type inline-flex w-fit rounded-lg bg-muted p-0.5"
+                    className="studio-data-source-type inline-flex w-fit flex-wrap rounded-lg bg-muted p-0.5"
                   >
                     {dataSourceTypesData.map(({ value, label }) => (
                       <button
@@ -147,7 +171,7 @@ export const DataSourceEditor = (props: DataSourceEditorProps) => {
                         disabled={Boolean(source) && draft.type !== value}
                         onClick={() => changeType(value)}
                         className={cn(
-                          "rounded-md px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-40",
+                          "whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-40",
                           draft.type === value ? "bg-primary-container text-on-primary-container" : "text-muted-foreground"
                         )}
                       >
@@ -169,13 +193,13 @@ export const DataSourceEditor = (props: DataSourceEditorProps) => {
                 />
               </label>
               <div className="grid gap-1.5 text-sm">
-                <span className="font-medium">Connection URI</span>
+                <span className="font-medium">{typeOption?.uriLabel ?? "Connection URI"}</span>
                 <div className="flex flex-wrap gap-2">
                   <Input
                     value={draft.uri}
                     onChange={(e) => update({ uri: e.target.value })}
                     placeholder={source ? `${source.uri_masked} (leave empty to keep)` : typeOption?.placeholder}
-                    aria-label="Connection URI"
+                    aria-label={typeOption?.uriLabel ?? "Connection URI"}
                     autoComplete="off"
                     spellCheck={false}
                     className="min-w-0 flex-1 font-mono text-xs"
@@ -192,7 +216,7 @@ export const DataSourceEditor = (props: DataSourceEditorProps) => {
                 </div>
                 <p className="flex gap-1.5 text-xs text-muted-foreground">
                   <ShieldCheck className="mt-px size-3.5 shrink-0" />
-                  Stored on the server only; the page never receives the password back. MySQL also covers MariaDB.
+                  {typeOption?.uriNote}
                 </p>
                 {probeError && (
                   <p className="flex gap-2 text-xs text-destructive">
@@ -209,11 +233,11 @@ export const DataSourceEditor = (props: DataSourceEditorProps) => {
               </div>
               {probe && (
                 <label className="grid gap-1.5 text-sm sm:max-w-xs">
-                  <span className="font-medium">Database</span>
+                  <span className="font-medium">{typeOption?.databaseLabel ?? "Database"}</span>
                   {probe.databases.length > 0 ? (
                     <Select value={draft.database} onValueChange={changeDatabase}>
                       <SelectTrigger className="studio-data-source-database w-full">
-                        <SelectValue placeholder="Pick a database" />
+                        <SelectValue placeholder={`Pick a ${(typeOption?.databaseLabel ?? "database").toLowerCase()}`} />
                       </SelectTrigger>
                       <SelectContent>
                         {probe.databases.map((name) => (
@@ -233,7 +257,7 @@ export const DataSourceEditor = (props: DataSourceEditorProps) => {
             <section className={cn(cardVariants(), "studio-form-section grid gap-4 p-5")}>
               <div className="grid gap-0.5">
                 <h2 className="studio-display text-lg font-semibold">
-                  {draft.type === "mongodb" ? "Collections" : "Tables"} the agent may read
+                  {tableTitle} the agent may read
                 </h2>
                 <p className="text-sm text-muted-foreground">
                   Only the selected {tableWord}s are queried. A short description helps the LLM pick the right one.

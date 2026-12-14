@@ -120,7 +120,7 @@ def dashboard(days: int, model: str) -> AgentDashboardModel:
             ).add(message)
         calls_by_type: dict[str, list[dict]] = {}
         for call in meta.get("tool_calls") or []:
-            # Tool CV không thuộc data source nào nên không có source_type.
+            # Lượt gọi tool search_cv cũ (trước khi Hugging Face thành data source) không có source_type.
             category = call.get("source_type") or (
                 "huggingface" if call.get("source_id") == "huggingface" else "unknown"
             )

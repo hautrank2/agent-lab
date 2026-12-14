@@ -40,8 +40,8 @@ documents        {kb_id, filename, ext, size, content_hash, status, error, n_pag
 chunks           {kb_id, document_id, index, page, text, n_chars, embedding_model,
                   vectors: {bge_m3: [1024 số]} | {e5_small: [384 số]}}
 agents           {name, description, color, provider, model, base_url, system_prompt, temperature,
-                  knowledge_base_ids[], data_source_ids[], cv_search, top_k, min_score, history_turns, suggestions[]}
-data_sources     {name, description, type: mongodb|postgres|mysql, uri (có mật khẩu, không trả ra API),
+                  knowledge_base_ids[], data_source_ids[], top_k, min_score, history_turns, suggestions[]}
+data_sources     {name, description, type: mongodb|postgres|mysql|huggingface, uri (có mật khẩu, không trả ra API),
                   database, all_tables, tables: [{name, description, hidden_fields[]}], row_limit, timeout_s,
                   table_schemas: [{name, fields: [{name, type}], n_rows}], inspected_at, ...}
 conversations    {agent_id, title, n_messages, created_at, updated_at}
@@ -252,7 +252,7 @@ Client ngắt kết nối giữa chừng → phần đã viết được lưu v�
 
 ## Data source
 
-Database ngoài (MongoDB, PostgreSQL, MySQL / MariaDB) mà agent được **truy vấn chỉ đọc** qua tool calling. Cần `AGENT_DATA_SOURCES=1`, nếu không mọi endpoint dưới đây trả `403`.
+Database ngoài (MongoDB, PostgreSQL, MySQL / MariaDB) hoặc dataset công khai trên Hugging Face mà agent được **truy vấn chỉ đọc** qua tool calling. Cần `AGENT_DATA_SOURCES=1`, nếu không mọi endpoint dưới đây trả `403`.
 
 | Method | Path | Body | Trả về |
 |--------|------|------|--------|
@@ -268,22 +268,23 @@ Database ngoài (MongoDB, PostgreSQL, MySQL / MariaDB) mà agent được **truy
 |-------|------|:--------:|---|
 | `name` | string 1–80 | — | |
 | `description` | string ≤ 500 | `""` | Gửi cho LLM: database chứa gì |
-| `type` | `mongodb`/`postgres`/`mysql` | — | URI phải khớp: `mongodb://`, `mongodb+srv://` · `postgres://`, `postgresql://` · `mysql://`, `mariadb://` |
+| `type` | `mongodb`/`postgres`/`mysql`/`huggingface` | — | URI phải khớp: `mongodb://`, `mongodb+srv://` · `postgres://`, `postgresql://` · `mysql://`, `mariadb://` · link dataset `https://huggingface.co/datasets/<owner>/<name>` hoặc `hf://datasets/<owner>/<name>` |
 | `uri` | string | — | Chỉ nhận vào, **không bao giờ trả ra**: API trả `uri_masked` (`user:****@host`) |
-| `database` | string | `""` | Rỗng = database trong URI |
+| `database` | string | `""` | Rỗng = database trong URI. Hugging Face: config (subset), rỗng = config đầu tiên |
 | `all_tables` | bool | `false` | Đọc **mọi** bảng / collection của database (tối đa 100). Bảng mới thêm sau chỉ được đọc khi refresh schema |
-| `tables` | `[{name, description?, hidden_fields?[]}]` ≤ 200 | `[]` | Bảng / collection được đọc (bắt buộc ít nhất một khi `all_tables=false`). Với `all_tables`, chỉ cần liệt kê bảng muốn ghi mô tả / field ẩn. Postgres ngoài schema `public` ghi `schema.table` |
-| `row_limit` | 1–500 | `50` | Số dòng tối đa mỗi truy vấn |
-| `timeout_s` | 1–60 | `5` | Thời gian chạy tối đa mỗi truy vấn |
+| `tables` | `[{name, description?, hidden_fields?[]}]` ≤ 200 | `[]` | Bảng / collection được đọc (bắt buộc ít nhất một khi `all_tables=false`). Với `all_tables`, chỉ cần liệt kê bảng muốn ghi mô tả / field ẩn. Postgres ngoài schema `public` ghi `schema.table`. Hugging Face: split (`train`, `test`…) |
+| `row_limit` | 1–500 | `50` | Số dòng tối đa mỗi truy vấn (Hugging Face: tối đa 100) |
+| `timeout_s` | 1–60 | `5` | Thời gian chạy tối đa mỗi truy vấn (Hugging Face: ít nhất 30 giây) |
 
-Trả thêm `table_schemas` (field + kiểu đọc từ database; SQL qua `information_schema`, MongoDB lấy mẫu 20 document), `inspected_at`, `n_agents`.
+Trả thêm `table_schemas` (field + kiểu đọc từ database; SQL qua `information_schema`, MongoDB lấy mẫu 20 document, Hugging Face qua `/info`), `inspected_at`, `n_agents`.
 
-**Khi trả lời**, agent có data source được thêm vào cuối system prompt phần `## Databases` (mô tả + schema) và 1–2 tool:
+**Khi trả lời**, agent có data source được thêm vào cuối system prompt phần `## Databases` (mô tả + schema) và 1–3 tool:
 
 | Tool | Input | Dùng cho |
 |------|-------|----------|
 | `query_sql` | `{source_id, sql}` | PostgreSQL / MySQL: một câu `SELECT` |
 | `query_mongo` | `{source_id, collection, pipeline}` | MongoDB: aggregation pipeline; ObjectId viết `{"$oid": "…"}`, ngày viết `{"$date": "…"}` |
+| `query_dataset` | `{source_id, split, where?, orderby?, offset?}` | Hugging Face: lọc / sắp xếp / phân trang (cú pháp DuckDB, không có GROUP BY). Kết quả kèm `total` = số dòng khớp, dùng cho câu hỏi "bao nhiêu" |
 
 Lỗi (truy vấn sai, bị chặn) trả lại cho LLM tự sửa; tối đa 6 lượt gọi tool mỗi câu trả lời. Mỗi lần gọi thành một `ToolCall` trong `meta.tool_calls`:
 `{id, tool, source_id, source_name, source_type, query, ok, error, columns[], rows[], truncated, elapsed_ms}`.
@@ -293,6 +294,7 @@ Lỗi (truy vấn sai, bị chặn) trả lại cho LLM tự sửa; tối đa 6 
 - SQL được phân tích bằng `sqlglot`: đúng một câu đọc; chặn INSERT / UPDATE / DELETE / DDL / `SELECT INTO` / `FOR UPDATE` / `SET` / `COPY` và hàm nguy hiểm (`pg_sleep`, `pg_read_file`, `dblink`, `LOAD_FILE`…); chỉ bảng được phép; server tự đặt `LIMIT`. Kết nối ở chế độ read-only (`default_transaction_read_only` / `SET SESSION TRANSACTION READ ONLY`) kèm statement timeout.
 - MongoDB: chặn `$out`, `$merge`, `$where`, `$function`, `$accumulator`; `$lookup` / `$graphLookup` / `$unionWith` chỉ tới collection được phép; server tự thêm `$limit` và `maxTimeMS`.
 - Field ẩn (`hidden_fields`, cộng mọi tên như `password`, `secret`, `token`, `api_key`, `salt`, `otp`): truy vấn nhắc tới (kể cả để lọc) bị từ chối, và bị xoá khỏi kết quả lẫn schema.
+- Hugging Face: `where` / `orderby` được phân tích bằng `sqlglot` (DuckDB): đúng một mệnh đề, không truy vấn con / `LIMIT`, chỉ cột có trong schema và không bị ẩn. API không nhận `IN (...)` nên server tự đổi thành chuỗi `OR`. Chỉ đọc được dataset công khai (không gửi token); điều kiện lọc được gửi tới Hugging Face. Lần lọc đầu trên một dataset có thể lỗi `503` khi bên họ đang lập chỉ mục — hỏi lại sau ít phút.
 - Chuỗi dài hơn 500 ký tự bị cắt; kết quả gửi LLM tối đa 15.000 ký tự.
 
 ## Drive
@@ -335,13 +337,3 @@ Tài khoản OneDrive hoặc Google Drive mà agent **đọc tài liệu trực 
 3. Đặt `AGENT_VECTOR_SEARCH=atlas`, restart. Atlas trả `vectorSearchScore = (1 + cos) / 2`; server đổi lại về cosine để cùng thang với chế độ `local`.
 
 > Chế độ `atlas` chưa được chạy thử trên Atlas thật trong phiên phát triển này (máy dev không có Atlas). Chế độ `local` đã test end-to-end.
-
-## Tool tìm CV (`search_cv`)
-
-Agent có `cv_search: true` (mặc định `false`, gửi trong `POST` / `PATCH /agents`) được tìm và lọc CV trực tiếp trên bộ
-[`lang-uk/recruitment-dataset-candidate-profiles-english`](https://huggingface.co/datasets/lang-uk/recruitment-dataset-candidate-profiles-english)
-(khoảng 210.000 hồ sơ ẩn danh, tiếng Anh) qua Dataset Viewer API của Hugging Face. Không cần key, không tải
-dữ liệu, không embedding. Tham số LLM truyền: `keywords[]` (phải khớp hết, khớp chuỗi con), `category`,
-`min_years`, `max_years`, `english_levels[]`, `offset`, `limit` (tối đa 10). Điều kiện lọc được gửi tới
-Hugging Face. Lời gọi hiện trong `tool_calls` với `source_id: "huggingface"`, `source_type: null`; dashboard
-xếp vào nhóm `huggingface`. Lần gọi đầu có thể lỗi `503` khi bên họ đang nạp chỉ mục — hỏi lại sau ít phút.

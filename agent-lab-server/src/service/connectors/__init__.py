@@ -1,7 +1,8 @@
 """Kết nối database ngoài (data source) để agent truy vấn chỉ đọc.
 
-mongo.py  MongoDB: truy vấn là aggregation pipeline
-sql.py    PostgreSQL và MySQL / MariaDB: truy vấn là một câu SELECT
+mongo.py        MongoDB: truy vấn là aggregation pipeline
+sql.py          PostgreSQL và MySQL / MariaDB: truy vấn là một câu SELECT
+huggingface.py  dataset công khai trên Hugging Face: lọc bằng WHERE / ORDER BY
 
 Package này chỉ chọn connector theo loại và gom các quy tắc dùng chung (che mật khẩu,
 field luôn bị ẩn, đổi giá trị sang JSON). Mỗi connector tự chặn câu lệnh ghi; tài khoản
@@ -26,6 +27,7 @@ URI_SCHEMES: dict[AgentDataSourceTypeEnum, tuple[str, ...]] = {
     AgentDataSourceTypeEnum.mongodb: ("mongodb", "mongodb+srv", "mongomock"),
     AgentDataSourceTypeEnum.postgres: ("postgres", "postgresql"),
     AgentDataSourceTypeEnum.mysql: ("mysql", "mariadb"),
+    AgentDataSourceTypeEnum.huggingface: ("https", "http", "hf"),
 }
 
 # Field có tên thế này luôn bị ẩn, kể cả khi người cấu hình quên khai báo.
@@ -109,6 +111,10 @@ def _connector(type_: AgentDataSourceTypeEnum) -> ModuleType:
         from service.connectors import mongo as connector_mongo
 
         return connector_mongo
+    if type_ == AgentDataSourceTypeEnum.huggingface:
+        from service.connectors import huggingface as connector_huggingface
+
+        return connector_huggingface
     from service.connectors import sql as connector_sql
 
     return connector_sql

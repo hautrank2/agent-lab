@@ -100,7 +100,7 @@ export const DataSourceList = () => {
               </p>
               <ul
                 className="studio-data-source-tables flex flex-wrap items-center gap-1"
-                aria-label={item.type === "mongodb" ? "Collections" : "Tables"}
+                aria-label={`${dataSourceTypesData.find((t) => t.value === item.type)?.tableWord ?? "table"}s`}
               >
                 <Table2 className="mr-0.5 size-3.5 text-muted-foreground" aria-hidden />
                 {item.all_tables && (

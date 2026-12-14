@@ -116,7 +116,6 @@ AGENT_FIELDS = (
     "base_url",
     "system_prompt",
     "temperature",
-    "cv_search",
     "top_k",
     "min_score",
     "history_turns",

@@ -49,3 +49,4 @@ class AgentDataSourceTypeEnum(str, Enum):
     mongodb = "mongodb"
     postgres = "postgres"
     mysql = "mysql"  # cả MariaDB
+    huggingface = "huggingface"  # dataset công khai trên Hugging Face

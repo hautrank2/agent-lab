@@ -11,31 +11,32 @@ chi tiết endpoint xem [`api.md`](api.md).
 ```mermaid
 flowchart LR
     subgraph Client["Client (Next.js)"]
-        QA["Trang /qa"]
-        EXT["App khác<br/>(tích hợp)"]
+        QA["Chat UI<br/>trang /qa"]
+        EXT["Integrations<br/>app khác gọi Ask API"]
     end
 
     subgraph Server["agent-lab-server (FastAPI)"]
-        API["api/agent.py<br/>POST /conversations/{id}/messages (SSE)<br/>POST /agents/{id}/ask (JSON)"]
-        CHAT["service/rag/chat.py<br/>prepare_turn → stream_turn"]
-        RET["service/rag/retrieval.py<br/>top-k chunk theo cosine"]
-        EMB["service/ingestion/embedding.py<br/>embedding câu hỏi"]
-        TOOLS["service/rag/tools.py<br/>query_sql / query_mongo"]
-        LLM["service/llm/<br/>chọn provider"]
+        API["<b>API layer</b><br/>api/agent.py<br/>POST /conversations/{id}/messages (SSE)<br/>POST /agents/{id}/ask (JSON)"]
+        CHAT["<b>Orchestrator</b><br/>service/rag/chat.py<br/>build context → generate → save"]
+        RET["<b>Retriever</b><br/>service/rag/retrieval.py<br/>top-k chunk theo cosine"]
+        EMB["<b>Embedder</b><br/>service/ingestion/embedding.py<br/>embedding câu hỏi"]
+        TOOLS["<b>Tool executor</b><br/>service/rag/tools.py + connectors/<br/>query_sql / query_mongo / query_dataset"]
+        LLM["<b>LLM router</b><br/>service/llm/<br/>chọn provider"]
     end
 
-    subgraph Mongo["MongoDB"]
-        AG[(agents)]
-        KB[(knowledge_bases<br/>chunks · documents)]
-        CV[(conversations<br/>messages)]
+    subgraph Mongo["App database (MongoDB)"]
+        AG[("Config store<br/>agents")]
+        KB[("Knowledge store<br/>knowledge_bases · chunks · documents")]
+        CV[("Chat history<br/>conversations · messages")]
     end
 
-    subgraph Providers["LLM"]
+    subgraph Providers["LLM providers"]
         LOCAL["Ollama (local)"]
         CLOUD["Groq · Gemini · OpenRouter<br/>Claude (cloud)"]
     end
 
     DS[("Data source ngoài<br/>PostgreSQL · MySQL · MongoDB<br/>(chỉ đọc)")]
+    HF[("Hugging Face<br/>dataset công khai<br/>(chỉ đọc, không tải về)")]
 
     QA -- "câu hỏi" --> API
     EXT -- "câu hỏi" --> API
@@ -49,6 +50,7 @@ flowchart LR
     LLM --> CLOUD
     LLM -. "gọi tool" .-> TOOLS
     TOOLS --> DS
+    TOOLS -- "/filter · /rows" --> HF
     CHAT -- "lưu hỏi / đáp + meta" --> CV
     API -- "SSE: context, delta, done" --> QA
 ```
@@ -58,7 +60,8 @@ Ba ý chính:
 - **Agent** là cấu hình: LLM + system prompt + danh sách kho + data source + tham số
   (`top_k`, `min_score`, `temperature`, `history_turns`). Nó không chứa dữ liệu.
 - **RAG** = Retrieval (embedding + cosine, chạy trên server) rồi Generation (LLM, local hoặc cloud).
-- **Data source** là tuỳ chọn: LLM được phép tự viết truy vấn chỉ đọc vào database ngoài qua tool.
+- **Data source** là tuỳ chọn: LLM được phép tự viết truy vấn chỉ đọc vào database ngoài, hoặc lọc
+  một dataset công khai trên Hugging Face, qua tool.
 
 ---
 
@@ -67,18 +70,18 @@ Ba ý chính:
 ```mermaid
 sequenceDiagram
     autonumber
-    participant C as Client /qa
-    participant A as API (SSE)
-    participant H as chat.py
-    participant R as retrieval.py
+    participant C as Chat UI (/qa)
+    participant A as API layer (SSE)
+    participant H as Orchestrator (chat.py)
+    participant R as Retriever (retrieval.py)
     participant DB as MongoDB
     participant L as LLM provider
-    participant T as tools.py → Data source
+    participant T as Tool executor → Data source / HF
 
     C->>A: POST /conversations/{id}/messages {content}
     A->>H: send_message()
     H->>DB: đọc conversation, agent, lịch sử
-    Note over H: prepare_turn
+    Note over H: ① Build context (prepare_turn)
     H->>R: search(câu hỏi, các kho, top_k, min_score)
     R->>R: embedding câu hỏi
     R->>DB: vector của kho (cache theo revision) hoặc $vectorSearch
@@ -87,18 +90,19 @@ sequenceDiagram
     H->>DB: lưu câu hỏi (role user)
     H-->>C: event: message
     H-->>C: event: context (chunk, prompt, model)
-    Note over H: stream_turn
+    Note over H: ② Generate (stream_turn)
     H->>L: stream chat (kèm tools nếu có data source)
     loop tối đa MAX_TOOL_ROUNDS = 6
-        L-->>H: gọi tool query_sql / query_mongo
+        L-->>H: gọi tool query_sql / query_mongo / query_dataset
         H-->>C: event: tool_start
-        H->>T: execute() — chỉ SELECT / aggregate
-        T-->>H: rows
+        H->>T: execute() — chỉ SELECT / aggregate / WHERE trên dataset
+        T-->>H: rows (dataset: kèm total)
         H-->>C: event: tool_result
         H->>L: trả kết quả tool
     end
     L-->>H: từng mảnh chữ
     H-->>C: event: delta (lặp lại)
+    Note over H: ③ Save history
     H->>DB: lưu câu trả lời + meta (nguồn, prompt, tool, llm_ms)
     H-->>C: event: done
 ```
@@ -147,7 +151,7 @@ còn kho, prompt và tham số Retrieval vẫn của agent.
 | `agents` | Cấu hình: provider, model, system_prompt, knowledge_base_ids, data_source_ids, top_k, min_score… |
 | `knowledge_bases` | Model embedding + `revision` (đổi khi chunk thay đổi → làm mới cache vector) |
 | `chunks` / `documents` | Text + vector để tìm; tên file, trang để trích nguồn |
-| `data_sources` | Kết nối + schema bảng của database ngoài |
+| `data_sources` | Kết nối + schema bảng của database ngoài, hoặc link + config + split + cột của dataset Hugging Face |
 | `conversations` | Tiêu đề, agent, số tin |
 | `messages` | Hỏi / đáp, `status` (done · error · stopped), `meta` (chunk đã dùng, prompt, tool calls, thời gian) |
 
@@ -155,12 +159,12 @@ còn kho, prompt và tham số Retrieval vẫn của agent.
 
 ## 6. Bản đồ code
 
-| Bước | File |
-|---|---|
-| Endpoint SSE / ask | `src/api/agent.py` |
-| Điều phối lượt hỏi, lưu hội thoại | `src/service/rag/chat.py` |
-| Tìm chunk (local / atlas) | `src/service/rag/retrieval.py` |
-| Ngày hôm nay, "hôm qua / tuần trước" | `src/service/rag/clock.py` |
-| Tool truy vấn data source | `src/service/rag/tools.py`, `src/service/connectors/` |
-| Gọi LLM | `src/service/llm/` |
-| Giao diện | `../agent-lab-client/src/app/qa/` |
+| Khối (tên trong sơ đồ) | Việc | File |
+|---|---|---|
+| API layer | Endpoint SSE / ask | `src/api/agent.py` |
+| Orchestrator | Điều phối lượt hỏi: build context → generate → save history | `src/service/rag/chat.py` |
+| Retriever | Tìm chunk (local / atlas) | `src/service/rag/retrieval.py` |
+| (trong Build context) | Ngày hôm nay, "hôm qua / tuần trước" | `src/service/rag/clock.py` |
+| Tool executor | Tool truy vấn data source | `src/service/rag/tools.py`, `src/service/connectors/` (`huggingface.py` cho dataset) |
+| LLM router | Gọi LLM, vòng gọi tool | `src/service/llm/` |
+| Chat UI | Giao diện | `../agent-lab-client/src/app/qa/` |
