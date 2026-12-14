@@ -40,12 +40,9 @@ PROVIDER_SPECS: dict[AgentLlmProviderEnum, AgentLlmProviderSpecDto] = {
         base_url="https://api.groq.com/openai/v1",
         env_key="GROQ_API_KEY",
         default_model="openai/gpt-oss-120b",
-        suggested_models=(
-            "openai/gpt-oss-120b",
-            "openai/gpt-oss-20b",
-            "llama-3.3-70b-versatile",
-            "qwen/qwen3-32b",
-        ),
+        # Chỉ model gọi tool ổn định (scripts/test_groq.py). qwen/qwen3.8-27b chat được nhưng
+        # hay gọi sai tên tool / thiếu tham số; llama-3.3-70b, qwen3-32b đã bị Groq gỡ.
+        suggested_models=("openai/gpt-oss-120b", "openai/gpt-oss-20b"),
         note="Free tier, very fast. Low tokens-per-minute limit, so keep top_k small.",
     ),
     AgentLlmProviderEnum.gemini: AgentLlmProviderSpecDto(
