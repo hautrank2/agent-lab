@@ -10,7 +10,7 @@ src/
 ├── service/
 │   ├── db.py  kb.py  reader.py  profiles.py  data_sources.py  drives.py  onedrive.py  gdrive.py  lab.py  config.py
 │   ├── ingestion/    # file → chunk + vector: extract.py  chunking.py  embedding.py  pipeline.py  preview.py
-│   ├── rag/          # trả lời: retrieval.py  clock.py  tools.py  drive_tools.py  chat.py
+│   ├── rag/          # trả lời: retrieval.py  clock.py  tools.py  drive_tools.py  cv_tools.py  chat.py
 │   ├── storage/      # file gốc: __init__.py (chọn backend)  local.py  r2.py
 │   ├── llm/          # gọi LLM: __init__.py (chọn provider)  openai_compat.py  ollama.py  claude.py
 │   └── connectors/   # database ngoài (data source): __init__.py (chọn loại)  mongo.py  sql.py

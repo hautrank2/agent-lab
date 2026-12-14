@@ -13,5 +13,6 @@ export const categoryLabel = (value: string) => ({
   mongodb: "MongoDB",
   postgres: "PostgreSQL",
   mysql: "MySQL",
+  huggingface: "Hugging Face (CV)",
   unknown: "Chưa xác định",
 }[value] ?? value);
