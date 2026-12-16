@@ -1,4 +1,5 @@
 import { apiUrlData as API_URL } from "~/data/api";
+import { streamAgUi } from "~/lib/ag-ui";
 import type {
   AgentChatEventType,
   AgentChunkPreviewModel,
@@ -277,53 +278,25 @@ export const conversationRenameApi = (id: string, title: string) =>
 
 export const conversationDeleteApi = (id: string) => remove(`/conversations/${id}`);
 
-/** Một khối SSE: các dòng `event: x` và `data: {...}`, kết thúc bằng dòng trống. */
-const parseSseBlock = (block: string): AgentChatEventType | null => {
-  let event = "message";
-  const data: string[] = [];
-  block.split("\n").forEach((line) => {
-    if (line.startsWith("event:")) event = line.slice(6).trim();
-    else if (line.startsWith("data:")) data.push(line.slice(5).trimStart());
-  });
-  if (data.length === 0) return null;
-  // Server chỉ phát các event đã khai báo trong AgentChatEventType.
-  return { event, data: JSON.parse(data.join("\n")) } as AgentChatEventType;
-};
-
-/**
- * Gửi câu hỏi và đọc Server-Sent Events từ body của POST
- * (EventSource của trình duyệt chỉ hỗ trợ GET nên tự parse stream).
- */
+/** Gửi câu hỏi qua AG-UI, giữ các update và giao diện QA hiện có. */
 export const conversationSendApi = async (
   id: string,
   content: string,
   onEvent: (event: AgentChatEventType) => void,
   signal?: AbortSignal,
   /** Đổi LLM cho riêng câu hỏi này; bỏ trống = LLM của agent. */
-  llm?: AgentLlmOverrideModel | null
+  llm?: AgentLlmOverrideModel | null,
 ): Promise<void> => {
-  const res = await request(`/conversations/${id}/messages`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ content, ...(llm ?? {}) }),
+  const path = `/conversations/${id}/ag-ui`;
+  await streamAgUi(
+    `${BASE}${path}`,
+    id,
+    content,
+    onEvent,
+    (_url, init) => request(path, init),
     signal,
-  });
-  if (!res.body) throw new Error("This browser cannot read streams");
-
-  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
-  let buffer = "";
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buffer += value;
-    let boundary = buffer.indexOf("\n\n");
-    while (boundary !== -1) {
-      const event = parseSseBlock(buffer.slice(0, boundary));
-      if (event) onEvent(event);
-      buffer = buffer.slice(boundary + 2);
-      boundary = buffer.indexOf("\n\n");
-    }
-  }
+    llm,
+  );
 };
 
 // ======================= Lab =======================

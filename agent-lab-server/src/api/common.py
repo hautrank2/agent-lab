@@ -1,10 +1,12 @@
 """Tiện ích router: chuẩn hoá lỗi service và đọc file upload có giới hạn."""
 
 import logging
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable, Generator
 
+import anyio
 from fastapi import HTTPException, UploadFile
 from pymongo.errors import PyMongoError
+from starlette.concurrency import iterate_in_threadpool, run_in_threadpool
 
 from schemas.common import ErrorResponseModel
 from service import db as agent_db
@@ -42,6 +44,16 @@ def run[T](fn: Callable[..., T], *args: object) -> T:
     except Exception as exc:
         logger.exception("Service call failed")
         raise HTTPException(status_code=500, detail="Internal server error") from exc
+
+
+async def managed_stream(source: Generator[str, None, None]) -> AsyncIterator[str]:
+    """Đóng generator RAG khi HTTP disconnect để lưu câu trả lời đang viết."""
+    try:
+        async for chunk in iterate_in_threadpool(source):
+            yield chunk
+    finally:
+        with anyio.CancelScope(shield=True):
+            await run_in_threadpool(source.close)
 
 
 def read_uploads(files: list[UploadFile]) -> list[tuple[str, bytes]]:

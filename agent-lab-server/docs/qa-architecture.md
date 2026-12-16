@@ -4,6 +4,13 @@ Tổng quan cách một câu hỏi đi từ trang `/qa` tới LLM và quay lại
 tài liệu (ingestion) không nằm ở đây — xem [`chunking-va-embedding.md`](chunking-va-embedding.md);
 chi tiết endpoint xem [`api.md`](api.md).
 
+Client QA hiện dùng `@ag-ui/client` (`HttpAgent`) gọi
+`POST /api/conversations/{id}/ag-ui`. Adapter `service/rag/ag_ui.py` đổi event nội bộ
+thành AG-UI; adapter client `src/lib/ag-ui.ts` đổi các event chuẩn thành update của UI.
+Giao diện và lõi retrieval/tool/LLM giữ nguyên. `chat.message_events` dùng chung persistence
+cho AG-UI và SSE cũ (`chat.send_message`); `/ask` tiếp tục dùng `stream_turn`.
+Xem [hợp đồng AG-UI](api.md#ag-ui) để biết custom event nguồn và metadata.
+
 ---
 
 ## 1. Toàn cảnh
@@ -16,7 +23,7 @@ flowchart LR
     end
 
     subgraph Server["agent-lab-server (FastAPI)"]
-        API["<b>API layer</b><br/>api/agent.py<br/>POST /conversations/{id}/messages (SSE)<br/>POST /agents/{id}/ask (JSON)"]
+        API["<b>API layer</b><br/>api/agent.py<br/>POST /conversations/{id}/ag-ui (AG-UI/SSE)<br/>POST /conversations/{id}/messages (legacy)<br/>POST /agents/{id}/ask (JSON)"]
         CHAT["<b>Orchestrator</b><br/>service/rag/chat.py<br/>build context → generate → save"]
         RET["<b>Retriever</b><br/>service/rag/retrieval.py<br/>top-k chunk theo cosine"]
         EMB["<b>Embedder</b><br/>service/ingestion/embedding.py<br/>embedding câu hỏi"]

@@ -42,8 +42,8 @@
   --surface-container: light-dark(#eaf0f6, #21303f);
   --surface-container-high: light-dark(#e4ecf4, #273747);
   --surface-container-highest: light-dark(#dce6ef, #304253);
-  --outline: light-dark(#74838f, #8295a6);
-  --border: light-dark(#c4d1dc, #3b4d5e);
+  --outline: light-dark(#c0c0c0, #8295a6);
+  --border: light-dark(#dadada, #3b4d5e);
   --input: var(--outline);
   --ring: var(--primary);
 

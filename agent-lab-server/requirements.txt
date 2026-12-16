@@ -3,6 +3,7 @@
 
 fastapi==0.141.1
 uvicorn==0.52.1
+ag-ui-protocol==1.0.0        # AG-UI input, typed events và SSE encoder
 python-multipart==0.0.32      # upload tài liệu (multipart/form-data)
 python-dotenv==1.2.4          # đọc API key / MONGODB_URI từ .env
 

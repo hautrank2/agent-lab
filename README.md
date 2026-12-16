@@ -26,3 +26,19 @@ pnpm dev
 ```
 
 API ở `agent-lab-server/docs/api.md`, kiến trúc RAG ở `agent-lab-server/docs/rag-guide.md`.
+
+Trang hỏi đáp dùng **AG-UI 1.0** qua SSE, SDK Python `ag-ui-protocol` và client
+`@ag-ui/client`. Giao diện, RAG và lịch sử hội thoại dùng cùng lõi với API SSE cũ.
+Hợp đồng endpoint và custom event: [API AG-UI](agent-lab-server/docs/api.md#ag-ui).
+
+Kiểm tra tích hợp không cần LLM hoặc MongoDB thật (Node.js 22.18+ để chạy TypeScript):
+
+```powershell
+cd agent-lab-server
+.venv\Scripts\python scripts/test_ag_ui.py
+cd ../agent-lab-client
+pnpm test:ag-ui
+```
+
+Test client chạy test backend để lấy SSE thật, rồi đọc bằng `HttpAgent` và adapter UI;
+bao gồm Unicode, tool/Drive, lỗi, ngắt kết nối và tương thích API cũ.

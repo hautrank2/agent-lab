@@ -14,7 +14,7 @@ const buttonVariants = cva(
         destructive:
           "bg-destructive text-destructive-foreground hover:bg-destructive-hover focus-visible:ring-destructive",
         outline:
-          "border border-outline bg-transparent text-primary hover:bg-primary/8 hover:text-on-primary-container",
+          "border border-current bg-transparent text-[color:var(--button-outline-color)] hover:bg-current/8",
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-secondary/80 hover:shadow-elevation-1",
         ghost:
@@ -22,6 +22,14 @@ const buttonVariants = cva(
         text:
           "bg-transparent text-primary hover:bg-primary/8 hover:text-on-primary-container",
         link: "text-primary underline-offset-4 hover:underline",
+      },
+      // Outline buttons share one color for text and border.
+      color: {
+        outline: "[--button-outline-color:var(--outline)]",
+        border: "[--button-outline-color:var(--border)]",
+        primary: "[--button-outline-color:var(--primary)]",
+        secondary: "[--button-outline-color:var(--secondary-foreground)]",
+        destructive: "[--button-outline-color:var(--destructive)]",
       },
       size: {
         default: "h-9 px-4 py-2 has-[>svg]:px-3",
@@ -32,6 +40,7 @@ const buttonVariants = cva(
     },
     defaultVariants: {
       variant: "default",
+      color: "outline",
       size: "default",
     },
   }
@@ -40,10 +49,11 @@ const buttonVariants = cva(
 function Button({
   className,
   variant,
+  color,
   size,
   asChild = false,
   ...props
-}: React.ComponentProps<"button"> &
+}: Omit<React.ComponentProps<"button">, "color"> &
   VariantProps<typeof buttonVariants> & {
     asChild?: boolean;
   }) {
@@ -52,7 +62,7 @@ function Button({
   return (
     <Comp
       data-slot="button"
-      className={cn(buttonVariants({ variant, size, className }))}
+      className={cn(buttonVariants({ variant, color, size, className }))}
       {...props}
     />
   );

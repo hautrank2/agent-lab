@@ -328,12 +328,12 @@ def _insert_message(
     return _message_model(record)
 
 
-def send_message(
+def message_events(
     conversation_id: str,
     content: str,
     provider: AgentLlmProviderEnum | None = None,
     model: str = "",
-) -> Iterator[str]:
+) -> Iterator[tuple[str, dict]]:
     """
     Lưu câu hỏi, chạy RAG, stream câu trả lời và lưu lại.
 
@@ -342,7 +342,7 @@ def send_message(
         ValueError: agent chưa cấu hình được LLM (thiếu API key)
 
     Returns:
-        Iterator[str]: SSE `message` (câu hỏi đã lưu) → `context` → `delta`…
+        Iterator: `message` (câu hỏi đã lưu) → `context` → `delta`…
         → `done` (câu trả lời đã lưu) — hoặc `error` rồi `done` với status error
     """
     db = agent_db.get_db()
@@ -376,11 +376,11 @@ def send_message(
             {"_id": conv["_id"]}, {"$set": {"title": question[:TITLE_CHARS]}}
         )
 
-    def events() -> Iterator[str]:
-        yield _sse("message", user_message.model_dump(mode="json"))
+    def events() -> Iterator[tuple[str, dict]]:
         answer, status, error, llm_ms, tool_calls = "", "done", None, None, []
         drive_reads: list[dict] = []
         try:
+            yield "message", user_message.model_dump(mode="json")
             for event, data in stream_turn(prepared):
                 if event == "delta":
                     answer += data["text"]
@@ -393,7 +393,7 @@ def send_message(
                 elif event == "done":
                     llm_ms = data["llm_ms"]
                     continue  # `done` gửi sau khi đã lưu, kèm id câu trả lời
-                yield _sse(event, data)
+                yield event, data
         except GeneratorExit:
             # Client ngắt kết nối giữa chừng: vẫn lưu phần đã viết được.
             _insert_message(
@@ -413,7 +413,26 @@ def send_message(
             error=error,
             meta=_meta(prepared, llm_ms, tool_calls, drive_reads).model_dump(mode="json"),
         )
-        yield _sse("done", {"message": saved.model_dump(mode="json")})
+        yield "done", {"message": saved.model_dump(mode="json")}
+
+    return events()
+
+
+def send_message(
+    conversation_id: str,
+    content: str,
+    provider: AgentLlmProviderEnum | None = None,
+    model: str = "",
+) -> Iterator[str]:
+    """Giữ API SSE cũ trên cùng luồng RAG và lưu hội thoại."""
+    source = message_events(conversation_id, content, provider, model)
+
+    def events() -> Iterator[str]:
+        try:
+            for event, data in source:
+                yield _sse(event, data)
+        finally:
+            source.close()
 
     return events()
 

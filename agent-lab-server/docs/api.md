@@ -235,6 +235,66 @@ curl -X POST http://localhost:8100/api/agents/<agent_id>/ask \
 | PATCH | `/conversations/{id}` | `{title}` | `Conversation` |
 | DELETE | `/conversations/{id}` | | `204` |
 | POST | `/conversations/{id}/messages` | `{content, provider?, model?}` | **Server-Sent Events** |
+| POST | `/conversations/{id}/ag-ui` | AG-UI `RunAgentInput` | **AG-UI 1.0 over SSE** — client QA sử dụng |
+
+### AG-UI
+
+Tạo hội thoại bằng `POST /api/conversations` trước, sau đó gửi run tới
+`POST /api/conversations/{id}/ag-ui` với `Content-Type: application/json`:
+
+```json
+{
+  "threadId": "<conversation id trong URL>",
+  "runId": "<UUID mới cho mỗi lượt>",
+  "protocolVersion": "1.0",
+  "messages": [
+    {"id": "<message UUID>", "role": "user", "content": "Quy trình triển khai là gì?"}
+  ],
+  "state": {},
+  "tools": [],
+  "context": [],
+  "forwardedProps": {"provider": "ollama", "model": "gemma3"}
+}
+```
+
+`forwardedProps` không bắt buộc; chỉ chấp nhận `provider` và `model`, với cùng
+quy tắc override LLM như API `/messages`. `protocolVersion` có thể bỏ trống;
+nếu gửi phải là `1.0`. `threadId` phải khớp URL, `runId` không được rỗng,
+message cuối phải là user text không rỗng, tối đa 4.000 ký tự.
+
+Server dùng lịch sử đã lưu trong MongoDB; các message trước message cuối từ client
+không được ghép vào prompt. Kho tài liệu, quyền tool và Drive lấy từ agent đã cấu hình.
+Endpoint này chưa hỗ trợ frontend tools, resume, context bổ sung hoặc shared state
+khác `{}`/`null`; đầu vào yêu cầu những tính năng này trả `400` thay vì bị bỏ qua.
+
+Response `text/event-stream`, mỗi khối chứa `data: {"type": "...", ...}` do SDK
+AG-UI chính thức mã hóa. Các event:
+
+| Event | Ý nghĩa |
+|---|---|
+| `RUN_STARTED` | Mở run với `threadId`, `runId`, `protocolVersion` |
+| `TEXT_MESSAGE_START/CONTENT/END` | Stream text; mỗi đoạn trước/sau tool có message ID riêng |
+| `TOOL_CALL_START/ARGS/END` | Tên tool, ID và arguments JSON; END nghĩa là đã truyền xong arguments |
+| `TOOL_CALL_RESULT` | Cùng `toolCallId`; `content` là JSON của kết quả truy vấn hoặc đọc Drive |
+| `CUSTOM`, name `nimbus.message` | `value` là câu hỏi đã lưu (`Message`) |
+| `CUSTOM`, name `nimbus.context` | `value` là `{provider, model, retrieval, prompt}` |
+| `CUSTOM`, name `nimbus.saved` | `value` là `{message: Message}`: bản câu trả lời đã lưu, đầy đủ metadata |
+| `RUN_FINISHED` | Kết thúc thành công, sau khi đã lưu câu trả lời |
+| `RUN_ERROR` | Kết thúc lỗi; lỗi LLM phát sau `nimbus.saved` với `status=error` |
+
+Mỗi run có đúng một event kết thúc `RUN_FINISHED` hoặc `RUN_ERROR`; client chủ động
+disconnect sẽ không nhận event kết thúc. Đóng HTTP stream sẽ đóng generator RAG và lưu
+phần trả lời đã nhận với `status=stopped`. Stream thiếu event kết thúc được client coi là lỗi.
+`TOOL_CALL_RESULT.content` chứa `drive_id` đối với Drive; các kết quả còn lại là
+`AgentToolCallModel`. Các custom event giữ nguyên schema dữ liệu của UI hiện có.
+
+Lỗi trước khi mở stream dùng JSON HTTP (`400` semantic/config, `404` hội thoại,
+`422` schema, `503` database). Validation và chuẩn bị RAG diễn ra trước khi lưu câu hỏi.
+API `/messages` cũ và `/agents/{id}/ask` tiếp tục hoạt động.
+
+Tham chiếu: [AG-UI protocol](https://docs.ag-ui.com/concepts/events).
+
+### SSE cũ (`/messages`)
 
 Gửi tin nhắn: lỗi cấu hình (thiếu API key, agent đã xoá) trả `400` JSON **trước khi lưu gì**. Còn lại là `text/event-stream`:
 

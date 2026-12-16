@@ -14,6 +14,7 @@ Lỗi được chuẩn hoá thành JSON `{ "detail": ... }`:
 import html
 from urllib.parse import quote
 
+from ag_ui import core as ag_ui_core
 from fastapi import APIRouter, File, Query, Response, UploadFile
 from fastapi.responses import HTMLResponse, StreamingResponse
 
@@ -65,6 +66,7 @@ from schemas import (
     AgentUploadResultModel,
 )
 from service.rag import chat as agent_chat
+from service.rag import ag_ui as agent_ag_ui
 from service import config as agent_config
 from service import dashboard as agent_dashboard
 from service import data_sources as agent_data_sources
@@ -524,6 +526,27 @@ def send_message_endpoint(
             body.provider,
             body.model,
         ),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+@router.post(
+    "/conversations/{conversation_id}/ag-ui",
+    response_class=StreamingResponse,
+    responses={
+        200: {
+            "content": {"text/event-stream": {}},
+            "description": "AG-UI typed event stream",
+        }
+    },
+)
+def run_ag_ui_endpoint(
+    conversation_id: str, body: ag_ui_core.RunAgentInput
+) -> StreamingResponse:
+    """AG-UI run trên hội thoại đã tạo; dùng cùng RAG, tool và lịch sử hiện có."""
+    return StreamingResponse(
+        common.managed_stream(common.run(agent_ag_ui.run, conversation_id, body)),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
