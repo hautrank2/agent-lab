@@ -4,6 +4,9 @@ Run: .venv/Scripts/python.exe scripts/test_ingestion_progress.py
 """
 
 import sys
+import io
+import json
+import os
 import unittest
 from collections.abc import Callable
 from pathlib import Path
@@ -27,7 +30,7 @@ class IngestionProgressTest(unittest.TestCase):
     def setUp(self) -> None:
         self.db = mongomock.MongoClient(tz_aware=True).ingestion_test
         self.kb_id = self.db.knowledge_bases.insert_one({
-            "embedding_model": "minilm", "chunk_size": 100, "chunk_overlap": 20,
+            "embedding_model": "gemini-embedding-001", "chunk_size": 100, "chunk_overlap": 20,
         }).inserted_id
         self.doc_id = self.db.documents.insert_one({
             "kb_id": self.kb_id, "filename": "policy.txt", "ext": ".txt",
@@ -65,12 +68,12 @@ class IngestionProgressTest(unittest.TestCase):
             chunks = self.client.get(f"/api/documents/{self.doc_id}/processing-data?kind=chunks&limit=2").json()
             self.assertEqual(len(chunks["items"]), 2)
             self.assertIsNone(chunks["items"][0]["vector"])
-            vectors = np.zeros((len(texts), 384), dtype=np.float32)
+            vectors = np.zeros((len(texts), 768), dtype=np.float32)
             vectors[:, 0] = 1
             on_batch(0, vectors[:2])
             partial = self.client.get(f"/api/documents/{self.doc_id}/processing-data?kind=vectors").json()
             self.assertEqual(partial["total"], 2)
-            self.assertEqual(len(partial["items"][0]["vector"]), 384)
+            self.assertEqual(len(partial["items"][0]["vector"]), 768)
             self.assertEqual(partial["items"][0]["text"], texts[0])
             on_batch(2, vectors[2:])
             on_progress(len(texts), len(texts))
@@ -86,7 +89,7 @@ class IngestionProgressTest(unittest.TestCase):
         self.assertTrue(all(s.status == "complete" for s in doc.processing_steps))
         self.assertTrue(all(s.output and s.elapsed_ms is not None for s in doc.processing_steps))
         self.assertTrue(all(len(s.preview or "") <= 500 for s in doc.processing_steps))
-        self.assertIn("384 dimensions", doc.processing_steps[3].output)
+        self.assertIn("768 dimensions", doc.processing_steps[3].output)
         self.assertEqual(self.db.chunks.count_documents({"document_id": self.doc_id}), doc.n_chunks)
         result = self.client.get(f"/api/documents/{self.doc_id}/processing-data?kind=vectors&offset=2&limit=2").json()
         self.assertEqual(result["total"], doc.n_chunks)
@@ -139,20 +142,26 @@ class IngestionProgressTest(unittest.TestCase):
 
     def test_embedding_batch_progress_and_vector_order(self) -> None:
         texts = [str(i) for i in range(35)]
-        model = Mock()
-        model.encode.side_effect = lambda batch, **kwargs: np.array(
-            [[int(text), 0] for text in batch], dtype=np.float32,
-        )
+        def respond(req, **kwargs):
+            batch = json.loads(req.data)["requests"]
+            values = []
+            for item in batch:
+                vector = [0.0] * 768
+                vector[int(item["content"]["parts"][0]["text"])] = 1.0
+                values.append({"values": vector})
+            return io.BytesIO(json.dumps({"embeddings": values}).encode())
         progress = Mock()
         batch_output = Mock()
-        with patch.object(agent_embedding, "_get_model", return_value=model):
-            vectors = agent_embedding.embed_passages(texts, AgentEmbeddingModelEnum.minilm, progress, batch_output)
-        self.assertEqual(vectors.shape, (35, 2))
-        np.testing.assert_array_equal(vectors[:, 0], np.arange(35))
-        self.assertEqual([c.args for c in progress.call_args_list], [(0, 35), (16, 35), (32, 35), (35, 35)])
-        self.assertTrue(all(c.kwargs["normalize_embeddings"] for c in model.encode.call_args_list))
-        self.assertEqual([c.args[0] for c in batch_output.call_args_list], [0, 16, 32])
-        np.testing.assert_array_equal(batch_output.call_args_list[-1].args[1][:, 0], [32, 33, 34])
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "test-key"}), patch.object(
+            agent_embedding.urllib_request, "urlopen", side_effect=respond
+        ):
+            vectors = agent_embedding.embed_passages(texts, AgentEmbeddingModelEnum.gemini, progress, batch_output)
+        self.assertEqual(vectors.shape, (35, 768))
+        np.testing.assert_array_equal(vectors.argmax(axis=1), np.arange(35))
+        self.assertEqual([c.args for c in progress.call_args_list],
+                         [(0, 35), (8, 35), (16, 35), (24, 35), (32, 35), (35, 35)])
+        self.assertEqual([c.args[0] for c in batch_output.call_args_list], [0, 8, 16, 24, 32])
+        np.testing.assert_array_equal(batch_output.call_args_list[-1].args[1].argmax(axis=1), [32, 33, 34])
 
     def test_processing_output_isolated_by_run_and_validates_pagination(self) -> None:
         self.db.documents.update_one({"_id": self.doc_id}, {"$set": {"processing_run_id": "new"}})

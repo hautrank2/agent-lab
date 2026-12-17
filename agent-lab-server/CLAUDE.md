@@ -12,7 +12,7 @@ Trả lời bằng tiếng Việt. Giữ nguyên các thay đổi chưa commit k
 
 ## Stack
 
-Python 3.13 (venv `.venv`), FastAPI, Pydantic v2, pymongo, sentence-transformers,
+Python 3.13 (venv `.venv`), FastAPI, Pydantic v2, pymongo, Gemini Embedding REST,
 openai + anthropic (gọi LLM), psycopg / PyMySQL / sqlglot (data source). Không có test runner.
 
 ## Docs

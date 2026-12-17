@@ -106,7 +106,9 @@ def provider_infos() -> list[AgentLlmProviderInfoModel]:
             configured=spec.env_key is None or bool(os.getenv(spec.env_key, "").strip()),
             note=spec.note,
         )
-        for provider, spec in PROVIDER_SPECS.items()
+        for provider, spec in sorted(
+            PROVIDER_SPECS.items(), key=lambda item: item[0] != AgentLlmProviderEnum.groq
+        )
     ]
 
 

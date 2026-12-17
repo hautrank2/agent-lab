@@ -19,15 +19,15 @@ class AgentChunkPreviewModel(BaseModel):
 
 class AgentEmbedRequestModel(BaseModel):
     texts: list[str] = Field(..., min_length=1, max_length=8)
-    model: AgentEmbeddingModelEnum = AgentEmbeddingModelEnum.bge_base_en
+    model: AgentEmbeddingModelEnum = AgentEmbeddingModelEnum.gemini
     kind: Literal["query", "passage"] = "query"
 
 
 class AgentEmbedVectorModel(BaseModel):
     text: str
     input: str           # chuỗi thật sự đưa vào model (đã thêm prefix nếu có)
-    tokens: list[str]    # tối đa 128 token đầu
-    n_tokens: int
+    tokens: list[str]    # Gemini không cung cấp tokenizer local: trả []
+    n_tokens: int | None  # None khi provider không trả token count
     norm: float
     vector: list[float]
 

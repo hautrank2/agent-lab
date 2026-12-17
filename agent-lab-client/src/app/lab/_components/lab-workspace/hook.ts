@@ -4,7 +4,7 @@ import type { AgentEmbeddingModelType } from "~/types";
 
 export const useLabWorkspace = () => {
   const { config } = useStudioConfig();
-  const [model, setModelState] = useState<AgentEmbeddingModelType>("bge-base-en");
+  const [model, setModelState] = useState<AgentEmbeddingModelType>("gemini-embedding-001");
   const [tab, setTab] = useState("embedding");
 
   /** Select trả chuỗi — chỉ nhận tên model có trong cấu hình server. */

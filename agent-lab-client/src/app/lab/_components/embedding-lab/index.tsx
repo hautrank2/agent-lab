@@ -133,9 +133,8 @@ export const EmbeddingLab = (props: EmbeddingLabProps) => {
                 <span className="font-mono">{spec.repo}</span> · {spec.dim} dims.{" "}
               </>
             )}
-            {embeddingModel === "bge-base-en"
-              ? `bge-base-en is asymmetric: queries get the instruction "Represent this sentence for searching relevant passages: " in front, passages do not. Switch query / passage to see the vector change.`
-              : "minilm is symmetric: no prefix, so query and passage give the same vector."}
+            Gemini uses separate retrieval tasks for queries and documents.
+            Text is sent to Google; no embedding model is loaded on this server.
           </p>
         </div>
 
@@ -212,8 +211,7 @@ export const EmbeddingLab = (props: EmbeddingLabProps) => {
                     <span className="font-mono">({pairs.farthest.score.toFixed(4)})</span>
                   </li>
                   <li className="text-xs text-muted-foreground">
-                    Note: absolute scores differ per model (bge-base-en tends to sit higher
-                    than minilm). What Retrieval uses is the ranking.
+                    Absolute scores vary by model and content. Retrieval uses the ranking.
                   </li>
                 </ul>
               )}
@@ -232,7 +230,8 @@ export const EmbeddingLab = (props: EmbeddingLabProps) => {
                     <b className="font-mono text-primary">#{i + 1}</b> {item.text}
                   </p>
                   <p className="font-mono text-xs text-muted-foreground">
-                    actual input: “{item.input}” · ‖v‖ = {item.norm} · {item.n_tokens} token
+                    actual input: “{item.input}” · ‖v‖ = {item.norm}
+                    {item.n_tokens !== null && ` · ${item.n_tokens} tokens`}
                   </p>
                   <div className="studio-vector-tokens flex flex-wrap gap-1">
                     {item.tokens.map((token, t) => (
@@ -243,7 +242,7 @@ export const EmbeddingLab = (props: EmbeddingLabProps) => {
                         {token}
                       </span>
                     ))}
-                    {item.n_tokens > item.tokens.length && (
+                    {item.n_tokens !== null && item.n_tokens > item.tokens.length && (
                       <span className="text-xs text-muted-foreground">
                         … +{item.n_tokens - item.tokens.length}
                       </span>
@@ -256,9 +255,8 @@ export const EmbeddingLab = (props: EmbeddingLabProps) => {
                 </article>
               ))}
               <p className="text-xs text-muted-foreground">
-                Both models use WordPiece: tokens starting with “##” continue the previous word.
-                Rare words split into more pieces. Each model has a token limit (bge-base-en 512,
-                minilm 256), so the tail of a chunk that is too long is dropped when embedding.
+                Gemini token pieces and token counts are not returned by this endpoint.
+                No local tokenizer is loaded. Keep each input within the model token limit.
               </p>
             </section>
           </div>

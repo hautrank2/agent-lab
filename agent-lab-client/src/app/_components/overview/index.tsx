@@ -98,7 +98,7 @@ export const Overview = () => {
           <div className={cn(cardVariants(), "grid content-start gap-3 p-5")}>
             <h2 className="flex items-center gap-2 font-semibold">
               <Cpu className="size-4 text-primary" />
-              Embedding models (run locally)
+              Embedding models (Gemini API)
             </h2>
             <ul className="grid gap-3 text-sm">
               {config.embeddings.map((model) => (
@@ -112,7 +112,7 @@ export const Overview = () => {
                         model.loaded ? "bg-primary/12 text-primary" : "bg-muted text-muted-foreground"
                       )}
                     >
-                      {model.loaded ? "loaded" : "not loaded"}
+                      {model.name === "gemini-embedding-001" ? "cloud" : model.loaded ? "loaded" : "not loaded"}
                     </span>
                   </span>
                   <span className="text-xs text-muted-foreground">

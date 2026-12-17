@@ -4,7 +4,7 @@ export const kbFormSchema = z
   .object({
     name: z.string().trim().min(1, "Required").max(120),
     description: z.string().max(2000),
-    embedding_model: z.enum(["bge-base-en", "minilm"]),
+    embedding_model: z.enum(["gemini-embedding-001", "bge-base-en", "minilm"]),
     chunk_size: z.number().int().min(200).max(4000),
     chunk_overlap: z.number().int().min(0).max(2000),
   })

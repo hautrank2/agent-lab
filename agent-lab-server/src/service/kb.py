@@ -155,6 +155,7 @@ def get_kb(kb_id: str) -> AgentKnowledgeBaseModel:
 def create_kb(body: AgentKnowledgeBaseCreateModel) -> AgentKnowledgeBaseModel:
     """Tạo kho với model embedding và cấu hình chunking."""
     _check_chunking(body.chunk_size, body.chunk_overlap)
+    agent_embedding.get_spec(body.embedding_model)
     now = agent_db.now()
     record = {
         **body.model_dump(mode="json"),
@@ -174,6 +175,8 @@ def update_kb(
     db = agent_db.get_db()
     kb = _get_kb(kb_id)
     changes = body.model_dump(mode="json", exclude_none=True)
+    if "embedding_model" in changes:
+        agent_embedding.get_spec(AgentEmbeddingModelEnum(changes["embedding_model"]))
     merged = {**kb, **changes}
     _check_chunking(merged["chunk_size"], merged["chunk_overlap"])
 

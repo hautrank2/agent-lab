@@ -4,11 +4,29 @@ import type {
   AgentEmbeddingModelType,
 } from "~/types";
 
-/** Giới thiệu 2 model embedding mà server đang chạy local (CPU). */
+/** Gemini đang được hỗ trợ; model local cũ chỉ dùng để giải thích dữ liệu đã lưu. */
 export const embeddingGuideData: Record<
   AgentEmbeddingModelType,
   AgentEmbeddingGuideModel
 > = {
+  "gemini-embedding-001": {
+    name: "gemini-embedding-001",
+    repo: "Google Gemini API",
+    tagline: "Multilingual embeddings via API, with separate query and document tasks.",
+    dim: "768",
+    maxTokens: "2048",
+    size: "Hosted API",
+    strengths: [
+      "No model weights or PyTorch in server memory",
+      "Multilingual retrieval, including Vietnamese",
+      "Small batches with normalized 768-dimensional vectors",
+    ],
+    weaknesses: [
+      "Requires network access and a Gemini API key",
+      "API quotas apply; text is sent to Google",
+    ],
+    useWhen: "Hosting a small RAG app with limited server memory.",
+  },
   "bge-base-en": {
     name: "bge-base-en",
     repo: "BAAI/bge-base-en-v1.5",

@@ -134,7 +134,7 @@ def _process_safe(doc_id: ObjectId) -> None:
 
         started = time.perf_counter()
         model = AgentEmbeddingModelEnum(kb["embedding_model"])
-        spec = agent_embedding.EMBEDDING_SPECS[model]
+        spec = agent_embedding.get_spec(model)
         steps = [
             AgentIngestionStepModel(
                 id="read", title="Read original file",
@@ -213,8 +213,8 @@ def _process_safe(doc_id: ObjectId) -> None:
 
         _update_step(
             doc_id, steps, "embed", "running",
-            detail=(f"Loading {spec.repo} (first use may download model weights). "
-                    f"Then encoding {len(chunks):,} chunks into {spec.dim}-dimensional vectors."),
+            detail=(f"Sending {len(chunks):,} chunks to Gemini API ({spec.repo}) "
+                    f"for {spec.dim}-dimensional vectors. No local model is loaded."),
             completed_units=0, total_units=len(chunks),
         )
 

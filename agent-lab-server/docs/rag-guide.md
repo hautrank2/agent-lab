@@ -1,5 +1,9 @@
 # Học RAG với Document Agent
 
+> Embedding hiện dùng Gemini API, 768 chiều, và LLM mặc định là Groq.
+> Các mô tả model local bên dưới là kiến trúc cũ; xem
+> [hướng dẫn cloud và chuyển kho cũ](cloud-embedding.md).
+
 Hướng dẫn đi kèm **Nimbus RAG Studio**: server `/api` + MongoDB, `agent-lab-client` với console `/` (knowledge base, agent, lab, hỏi đáp `/qa`). Mục tiêu: hiểu **embedding** và **model** qua một hệ thống hỏi đáp tài liệu có cấu trúc như dự án thật, nhìn được từng bước thay vì một hộp đen.
 
 - Tài liệu API chi tiết: [`docs/api.md`](api.md)

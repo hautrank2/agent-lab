@@ -11,7 +11,7 @@ from schemas.retrieval import AgentRetrievalModel
 class AgentEmbeddingSpecDto(NamedTuple):
     """Cấu hình một model embedding."""
 
-    repo: str  # repo Hugging Face
+    repo: str  # model ID của provider hoặc repo legacy
     dim: int  # số chiều vector
     max_seq_length: int  # số token tối đa model đọc; phần dài hơn bị cắt
     query_prefix: str  # bge-en thêm instruction trước câu hỏi; MiniLM không cần

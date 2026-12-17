@@ -144,9 +144,9 @@ export const useAgentEditor = ({ agentId }: UseAgentEditorProps) => {
           description: "",
           color: "sky",
           icon: "bot",
-          // Ưu tiên nhà cung cấp cloud đã có key; không có key nào thì dùng LLM local.
+          // Groq là mặc định cho deployment cloud, kể cả khi chưa điền key.
           provider:
-            config.providers.find((p) => p.env_key && p.configured)?.name ?? "ollama",
+            config.providers.find((p) => p.env_key && p.configured)?.name ?? "groq",
           model: "",
           base_url: "",
           system_prompt: config.default_system_prompt,

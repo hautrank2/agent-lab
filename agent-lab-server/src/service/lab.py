@@ -56,11 +56,11 @@ def embed_texts(req: AgentEmbedRequestModel) -> AgentEmbedResultModel:
     if not all(texts):
         raise ValueError("Texts must not be empty")
 
-    spec = agent_embedding.EMBEDDING_SPECS[req.model]
+    spec = agent_embedding.get_spec(req.model)
     prefix = spec.query_prefix if req.kind == "query" else spec.passage_prefix
     started = time.perf_counter()
     if req.kind == "query":
-        matrix = np.vstack([agent_embedding.embed_query(t, req.model) for t in texts])
+        matrix = agent_embedding.embed_texts(texts, req.model, "RETRIEVAL_QUERY")
     else:
         matrix = agent_embedding.embed_passages(texts, req.model)
     elapsed = round((time.perf_counter() - started) * 1000, 1)
@@ -68,13 +68,12 @@ def embed_texts(req: AgentEmbedRequestModel) -> AgentEmbedResultModel:
 
     vectors = []
     for text, vector in zip(texts, matrix):
-        tokens = agent_embedding.tokenize(prefix + text, req.model)
         vectors.append(
             AgentEmbedVectorModel(
                 text=text,
                 input=prefix + text,
-                tokens=tokens[:128],
-                n_tokens=len(tokens),
+                tokens=[],
+                n_tokens=None,
                 norm=round(float(np.linalg.norm(vector)), 4),
                 vector=[round(float(x), 4) for x in vector],
             )

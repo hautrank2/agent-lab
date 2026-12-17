@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import {
   BookOpen,
   CheckCircle2,
@@ -39,6 +40,10 @@ const DocumentRow = ({ doc, kb, busy, onView, onReindex, onDelete }: DocumentRow
   const status = statusData[doc.status];
   const StatusIcon = status.icon;
   const working = doc.status === "queued" || doc.status === "processing";
+  // Đóng mặc định; tự mở khi tài liệu đang xử lý (vừa upload / reprocess)
+  // và giữ mở sau khi xong để thấy kết quả các bước.
+  const [stepsOpen, setStepsOpen] = useState(working);
+  if (working && !stepsOpen) setStepsOpen(true);
   // Tài liệu xử lý bằng cấu hình cũ của kho (trước khi đổi) — chưa khớp.
   const stale =
     doc.status === "ready" &&
@@ -124,7 +129,8 @@ const DocumentRow = ({ doc, kb, busy, onView, onReindex, onDelete }: DocumentRow
       </div>
       {(working || doc.processing_steps?.length > 0) && (
         <details
-          open
+          open={stepsOpen}
+          onToggle={(event) => setStepsOpen(event.currentTarget.open)}
           className="studio-document-processing-details min-w-0 rounded-lg bg-muted/30 p-3 sm:col-span-3"
         >
           <summary className="mb-2 w-fit cursor-pointer text-xs font-medium">

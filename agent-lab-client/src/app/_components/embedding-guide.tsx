@@ -9,9 +9,11 @@ import { cn } from "~/lib/utils";
 
 type EmbeddingGuideProps = React.ComponentProps<"section">;
 
-/** Giới thiệu model embedding: 2 model của demo, các model khác và cách chọn. */
+/** Giới thiệu model embedding cloud đang được hỗ trợ và các lựa chọn khác. */
 export const EmbeddingGuide = ({ className, ...props }: EmbeddingGuideProps) => {
-  const models = Object.values(embeddingGuideData);
+  const models = Object.values(embeddingGuideData).filter(
+    (model) => model.name === "gemini-embedding-001"
+  );
 
   return (
     <section

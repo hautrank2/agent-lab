@@ -1,5 +1,8 @@
 # Agent API — Nimbus RAG Studio
 
+> Mặc định mới: Gemini Embedding + Groq LLM, không dùng model embedding local.
+> Xem [cấu hình cloud và chuyển dữ liệu cũ](cloud-embedding.md).
+
 Backend cho RAG Studio: **knowledge base** (kho tài liệu) → **chunk + vector** trong MongoDB → **agent** (LLM + system prompt + các kho được đọc + **data source** là database ngoài được truy vấn chỉ đọc) → **hội thoại** lưu lịch sử. Kèm endpoint **Lab** để học từng bước, và endpoint **ask** để tích hợp agent vào ứng dụng khác.
 
 | Mục | Giá trị |
@@ -18,11 +21,12 @@ Backend cho RAG Studio: **knowledge base** (kho tài liệu) → **chunk + vecto
 | `MONGODB_URI` | *(trống → API trả 503)* | Atlas `mongodb+srv://…`, local `mongodb://localhost:27017`, hoặc `mongomock://` (RAM, mất khi restart) |
 | `MONGODB_DB` | `ai4us_agent` | Tên database |
 | `AGENT_VECTOR_SEARCH` | `local` | `local` (numpy, mọi MongoDB) hoặc `atlas` (`$vectorSearch`) |
-| `AGENT_ATLAS_INDEX_PREFIX` | `chunks_` | Tên index Atlas: `chunks_bge_m3`, `chunks_e5_small` |
+| `AGENT_ATLAS_INDEX_PREFIX` | `chunks_` | Tên index Atlas cho Gemini: `chunks_gemini_embedding_001` |
 | `AGENT_STORAGE_BACKEND` | `local` | Nơi lưu file gốc (để xử lý lại): `local` (ổ đĩa server) hoặc `r2` (Cloudflare R2, bucket private) |
 | `AGENT_STORAGE_DIR` | `storage/agent` | Thư mục file gốc khi backend `local` |
 | `R2_ENDPOINT` *(hoặc `R2_ACCOUNT_ID`)*, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME` | | Cấu hình khi backend `r2`. Thiếu biến nào thì upload / xử lý trả `503`. Không cần Public Development URL |
-| `ANTHROPIC_API_KEY`, `GROQ_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY` | | Key LLM, chỉ cần một. Ollama không cần key. Claude (`anthropic`) gọi qua SDK `anthropic`, các provider khác qua SDK `openai` |
+| `GEMINI_API_KEY`, `GROQ_API_KEY` | | Gemini tạo embedding; Groq là LLM mặc định. Cần cả hai cho luồng RAG mặc định |
+| `ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY` | | Key cho các LLM khác, tuỳ chọn |
 | `<PROVIDER>_MODEL`, `<PROVIDER>_BASE_URL` | | Ghi đè model / địa chỉ mặc định của từng provider |
 | `AGENT_URL`, `AGENT_MODEL` | | LLM local (Ollama): địa chỉ gốc của server (vd `http://localhost:11434`, tự thêm `/v1`) và model mặc định |
 | `CUSTOM_API_KEY` | | Key cho LLM bên ngoài (provider `custom`) nếu server đó cần — key không bao giờ nhận từ client |
@@ -393,7 +397,23 @@ Tài khoản OneDrive hoặc Google Drive mà agent **đọc tài liệu trực 
 ## MongoDB Atlas Vector Search (tuỳ chọn)
 
 1. `MONGODB_URI` trỏ tới Atlas (gói free M0 có Vector Search).
-2. Chạy `.venv\Scripts\python scripts/create_atlas_vector_indexes.py` — tạo `chunks_bge_m3` (1024 chiều) và `chunks_e5_small` (384 chiều), similarity cosine, filter `kb_id`.
+2. Chạy `.venv\Scripts\python scripts/create_atlas_vector_indexes.py` — tạo `chunks_gemini_embedding_001` (768 chiều), similarity cosine, filter `kb_id`.
 3. Đặt `AGENT_VECTOR_SEARCH=atlas`, restart. Atlas trả `vectorSearchScore = (1 + cos) / 2`; server đổi lại về cosine để cùng thang với chế độ `local`.
 
 > Chế độ `atlas` chưa được chạy thử trên Atlas thật trong phiên phát triển này (máy dev không có Atlas). Chế độ `local` đã test end-to-end.
+
+## Cập nhật embedding cloud
+
+Server hiện mặc định **Gemini Embedding + Groq LLM**. Xem
+[cấu hình và chuyển đổi dữ liệu](cloud-embedding.md).
+`GEMINI_API_KEY` dùng cho embedding, `GROQ_API_KEY` dùng cho câu trả lời; không còn
+dependency PyTorch hoặc sentence-transformers trong image triển khai.
+
+- `embedding_model` mặc định của kho và `model` mặc định của `POST /api/embed`:
+  `gemini-embedding-001`, 768 chiều. `GET /api/config` chỉ quảng bá model này.
+- BGE/MiniLM chỉ còn được đọc để tương thích dữ liệu cũ. Không tạo/search bằng model
+  cũ; PATCH kho sang Gemini để xếp hàng xử lý lại từ file gốc.
+- `POST /api/embed`: `tokens=[]`, `n_tokens=null`; không chạy tokenizer local.
+- Thiếu Gemini key: 503. Gemini lỗi/quota/network hoặc trả vector sai: 502.
+  Với upload nền, lỗi nằm trong trạng thái/error của tài liệu.
+- `embeddings[].loaded=false` có nghĩa không có model trong RAM với Gemini API.

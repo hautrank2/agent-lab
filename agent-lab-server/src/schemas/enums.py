@@ -3,7 +3,8 @@ from enum import Enum
 
 
 class AgentEmbeddingModelEnum(str, Enum):
-    """Model embedding văn bản, chạy local bằng sentence-transformers."""
+    """Gemini API; giữ tên local cũ để đọc và chuyển đổi các kho đã lưu."""
+    gemini = "gemini-embedding-001"
     bge_base_en = "bge-base-en"  # BAAI/bge-base-en-v1.5: tiếng Anh, 768 chiều, ~440MB
     minilm = "minilm"            # all-MiniLM-L6-v2: tiếng Anh, 384 chiều, ~90MB
 

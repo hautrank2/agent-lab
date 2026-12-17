@@ -3,7 +3,7 @@
  * Tên field giữ snake_case như JSON server trả về; ngày giờ là chuỗi ISO.
  */
 
-export type AgentEmbeddingModelType = "bge-base-en" | "minilm";
+export type AgentEmbeddingModelType = "gemini-embedding-001" | "bge-base-en" | "minilm";
 
 /**
  * `anthropic` = Claude (SDK riêng phía server); `custom` = server LLM bên ngoài
@@ -666,7 +666,7 @@ export type AgentEmbedVectorModel = {
   text: string;
   input: string;
   tokens: string[];
-  n_tokens: number;
+  n_tokens: number | null;
   norm: number;
   vector: number[];
 };

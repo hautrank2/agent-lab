@@ -366,7 +366,7 @@ export const AgentForm = (props: AgentFormProps) => {
             step={0.05}
             format={(v) => v.toFixed(2)}
             onChange={setNumber("min_score")}
-            hint="Typical relevant scores: bge-base-en ~0.6–0.9, minilm ~0.3–0.7."
+            hint="Typical relevant scores with gemini-embedding-001: ~0.65–0.8."
           />
           <RangeField
             label="History (Q&A pairs)"

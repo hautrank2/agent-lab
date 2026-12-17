@@ -7,7 +7,7 @@ import type { KbFormValues } from "../kb-form/type";
 export const defaultKbValues: KbFormValues = {
   name: "",
   description: "",
-  embedding_model: "bge-base-en",
+  embedding_model: "gemini-embedding-001",
   chunk_size: 800,
   chunk_overlap: 150,
 };

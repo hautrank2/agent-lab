@@ -9,7 +9,7 @@ from schemas.enums import AgentEmbeddingModelEnum
 class AgentKnowledgeBaseCreateModel(BaseModel):
     name: str = Field(..., min_length=1, max_length=120)
     description: str = Field("", max_length=2000)
-    embedding_model: AgentEmbeddingModelEnum = AgentEmbeddingModelEnum.bge_base_en
+    embedding_model: AgentEmbeddingModelEnum = AgentEmbeddingModelEnum.gemini
     chunk_size: int = Field(800, ge=200, le=4000)
     chunk_overlap: int = Field(150, ge=0, le=2000)
 

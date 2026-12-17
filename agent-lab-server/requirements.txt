@@ -1,5 +1,5 @@
 # Chỉ các dependency mà project thực sự dùng — pin đúng bản đã chạy ổn với Python 3.13.
-# torch cài trước từ index CPU trên Linux/Docker (xem Dockerfile) để khỏi kéo bản CUDA.
+# Embedding gọi Gemini REST; không cài torch / sentence-transformers.
 
 fastapi==0.141.1
 uvicorn==0.52.1
@@ -9,8 +9,6 @@ python-dotenv==1.2.4          # đọc API key / MONGODB_URI từ .env
 
 # --- Embedding ---
 numpy==2.4.6
-torch==2.15.0
-sentence-transformers==6.3.0  # bge-base-en, all-MiniLM-L6-v2
 
 # --- Tách chữ từ tài liệu ---
 pypdf==7.2.0

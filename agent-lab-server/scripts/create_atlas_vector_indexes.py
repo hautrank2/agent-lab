@@ -4,10 +4,9 @@ Chạy một lần sau khi đã có MONGODB_URI trỏ tới Atlas (gói free M0 
 
     .venv\\Scripts\\python scripts/create_atlas_vector_indexes.py
 
-Mỗi model embedding một index vì số chiều khác nhau (bge-base-en: 768, minilm: 384):
+Index cho model cloud hiện được hỗ trợ:
 
-    chunks_bge_base_en → path vectors.bge_base_en, 768 chiều, cosine, lọc theo kb_id
-    chunks_minilm      → path vectors.minilm,      384 chiều, cosine, lọc theo kb_id
+    chunks_gemini_embedding_001 → vectors.gemini_embedding_001, 768 chiều, cosine, lọc kb_id
 
 Index build bất đồng bộ trên Atlas (vài chục giây tới vài phút) — xem trạng thái ở
 Atlas UI → Search & Vector Search. Trong lúc đó $vectorSearch trả về rỗng.
@@ -32,7 +31,7 @@ from service.ingestion import embedding as agent_embedding  # noqa: E402
 def main() -> None:
     db = agent_db.get_db()
     existing = {index["name"] for index in db.chunks.list_search_indexes()}
-    for model in AgentEmbeddingModelEnum:
+    for model in (AgentEmbeddingModelEnum.gemini,):
         name = agent_db.atlas_index_name(model)
         if name in existing:
             print(f"= {name} đã có")

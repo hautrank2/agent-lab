@@ -15,7 +15,7 @@ class AgentEmbeddingInfoModel(BaseModel):
     repo: str
     dim: int
     note: str
-    loaded: bool  # đã nằm trong RAM chưa (chưa thì lần dùng đầu sẽ load / tải)
+    loaded: bool  # Gemini luôn False: không giữ model trong RAM
 
 
 class AgentLlmProviderInfoModel(BaseModel):

@@ -4,6 +4,7 @@ from schemas import (
     AgentConfigModel,
     AgentDocumentStatusEnum,
     AgentEmbeddingInfoModel,
+    AgentEmbeddingModelEnum,
     AgentOverviewCountsModel,
     AgentOverviewModel,
 )
@@ -29,6 +30,7 @@ def config() -> AgentConfigModel:
                 loaded=agent_embedding.is_loaded(model),
             )
             for model, spec in agent_embedding.EMBEDDING_SPECS.items()
+            if model == AgentEmbeddingModelEnum.gemini
         ],
         providers=agent_llm.provider_infos(),
         database=agent_db.status(),

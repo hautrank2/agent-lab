@@ -11,7 +11,6 @@ services:
       # File gốc của tài liệu đã upload (để xử lý lại khi đổi model / cách chia chunk)
       - AGENT_STORAGE_DIR=/data/storage/agent
     volumes:
-      - models:/models
       - data:/data
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0) if urllib.request.urlopen('http://localhost:8100/health').status==200 else sys.exit(1)"]
@@ -21,5 +20,4 @@ services:
       start_period: 20s
 
 volumes:
-  models:
   data:

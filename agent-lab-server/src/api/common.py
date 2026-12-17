@@ -12,6 +12,7 @@ from schemas.common import ErrorResponseModel
 from service import db as agent_db
 from service import kb as agent_kb
 from service import storage as agent_storage
+from service.ingestion import embedding as agent_embedding
 from service.rag import chat as agent_chat
 
 logger = logging.getLogger(__name__)
@@ -31,6 +32,10 @@ def run[T](fn: Callable[..., T], *args: object) -> T:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except agent_storage.StorageNotConfiguredError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except agent_embedding.EmbeddingNotConfiguredError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except agent_embedding.EmbeddingCallError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
     except PyMongoError as exc:
         raise HTTPException(status_code=503, detail=f"MongoDB error: {exc}") from exc
     except agent_chat.LlmCallError as exc:
