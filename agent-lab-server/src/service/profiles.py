@@ -8,12 +8,14 @@ sánh model và cách ra lệnh trên cùng tài liệu.
 from bson import ObjectId
 
 from schemas import (
+    AgentOwnerScopeEnum,
     AgentLlmPromptPresetModel,
     AgentLlmProviderEnum,
     AgentProfileCreateModel,
     AgentProfileModel,
     AgentProfileUpdateModel,
 )
+from service import auth as agent_auth
 from service import db as agent_db
 from service import llm as agent_llm
 
@@ -152,6 +154,7 @@ def _model(agent: dict, n_conversations: int) -> AgentProfileModel:
         n_conversations=n_conversations,
         created_at=agent["created_at"],
         updated_at=agent["updated_at"],
+        **agent_auth.owner_fields(agent),
         **{field: agent[field] for field in AGENT_FIELDS if field in agent},
     )
 
@@ -162,10 +165,10 @@ def get_agent_record(agent_id: str) -> dict:
     return agent_db.find_or_404(db.agents, agent_db.oid(agent_id, "Agent"), "Agent")
 
 
-def list_agents() -> list[AgentProfileModel]:
-    """Liệt kê cấu hình agent cùng số hội thoại."""
+def list_agents(scope: AgentOwnerScopeEnum) -> list[AgentProfileModel]:
+    """Liệt kê agent (của tôi / tất cả) cùng số hội thoại."""
     db = agent_db.get_db()
-    agents = list(db.agents.find().sort("updated_at", -1))
+    agents = list(db.agents.find(agent_auth.owner_query(scope)).sort("updated_at", -1))
     counts: dict = {}
     for conv in db.conversations.find({}, {"agent_id": 1}):
         counts[conv["agent_id"]] = counts.get(conv["agent_id"], 0) + 1
@@ -211,6 +214,7 @@ def create_agent(body: AgentProfileCreateModel) -> AgentProfileModel:
             "data_sources", body.data_source_ids, "Data source"
         ),
         "drive_ids": _ref_ids("drives", body.drive_ids, "Drive"),
+        "owner_id": agent_auth.current_user_id(),
         "created_at": now,
         "updated_at": now,
     }
@@ -221,6 +225,7 @@ def create_agent(body: AgentProfileCreateModel) -> AgentProfileModel:
 def update_agent(agent_id: str, body: AgentProfileUpdateModel) -> AgentProfileModel:
     """Kiểm tra các field thay đổi và cập nhật agent."""
     agent = get_agent_record(agent_id)
+    agent_auth.require_owner(agent, "agent")
     changes = body.model_dump(mode="json", exclude_none=True)
     if "knowledge_base_ids" in changes:
         changes["knowledge_base_ids"] = _ref_ids(
@@ -254,6 +259,7 @@ def delete_agent(agent_id: str) -> None:
     """Xoá agent cùng mọi hội thoại và tin nhắn của nó."""
     db = agent_db.get_db()
     agent = get_agent_record(agent_id)
+    agent_auth.require_owner(agent, "agent")
     conv_ids = [
         c["_id"] for c in db.conversations.find({"agent_id": agent["_id"]}, {"_id": 1})
     ]

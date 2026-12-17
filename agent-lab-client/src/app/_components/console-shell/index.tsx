@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
+import { AccountMenu } from "~/app/_components/account-menu";
 import { apiDocsUrlData } from "~/data/api";
 import { cn } from "~/lib/utils";
 import { useStudioConfig } from "~/app/_components/config-provider/hook";
@@ -208,6 +209,7 @@ export const ConsoleShell = ({ children }: ConsoleShellProps) => {
             collapsed && "lg:justify-items-center lg:px-2",
           )}
         >
+          <AccountMenu collapsed={collapsed} />
           <DatabaseChip collapsed={collapsed} />
           <div
             className={cn(

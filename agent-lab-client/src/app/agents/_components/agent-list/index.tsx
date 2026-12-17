@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AgentAvatar } from "~/app/_components/agent-avatar";
 import { DatabaseBanner } from "~/app/_components/database-banner";
 import { PageHeading } from "~/app/_components/page-heading";
+import { OwnerScopeFilter, SharedBadge } from "~/components/shared/owner-scope";
 import { Button } from "~/components/ui/button";
 import { cardVariants } from "~/components/ui/card";
 import { Spinner } from "~/components/ui/spinner";
@@ -12,7 +13,16 @@ import { cn } from "~/lib/utils";
 import { useAgentList } from "./hook";
 
 export const AgentList = () => {
-  const { agents, error, kbNames, duplicate, duplicatingId, duplicatedAgent } = useAgentList();
+  const {
+    agents,
+    error,
+    kbNames,
+    duplicate,
+    duplicatingId,
+    duplicatedAgent,
+    scope,
+    changeScope,
+  } = useAgentList();
 
   return (
     <>
@@ -28,6 +38,7 @@ export const AgentList = () => {
         </Button>
       </PageHeading>
       <DatabaseBanner />
+      <OwnerScopeFilter value={scope} onChange={changeScope} />
       {duplicatedAgent && (
         <p role="status" className="text-sm text-muted-foreground">
           Created <Link href={`/agents/${duplicatedAgent.id}`} className="font-medium text-primary underline underline-offset-4">{duplicatedAgent.name}</Link>. Configure the copy to make it your own.
@@ -77,8 +88,11 @@ export const AgentList = () => {
                 <Link href={`/agents/${agent.id}`} className="flex items-start gap-3">
                   <AgentAvatar name={agent.name} icon={agent.icon} color={agent.color} />
                   <span className="grid min-w-0 gap-0.5">
-                    <span className="studio-display truncate text-lg font-semibold hover:text-primary">
-                      {agent.name}
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className="studio-display truncate text-lg font-semibold hover:text-primary">
+                        {agent.name}
+                      </span>
+                      {!agent.is_mine && <SharedBadge />}
                     </span>
                     <span className="line-clamp-2 text-sm text-muted-foreground">
                       {agent.description || "No description"}
@@ -99,7 +113,9 @@ export const AgentList = () => {
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Button asChild variant="outline" size="sm">
-                    <Link href={`/agents/${agent.id}`}>Configure</Link>
+                    <Link href={`/agents/${agent.id}`}>
+                      {agent.is_mine ? "Configure" : "View"}
+                    </Link>
                   </Button>
                   <Button
                     type="button"
@@ -113,12 +129,15 @@ export const AgentList = () => {
                     {duplicatingId === agent.id ? <Spinner /> : <Copy />}
                     {duplicatingId === agent.id ? "Duplicating…" : "Duplicate"}
                   </Button>
-                  <Button asChild size="sm">
-                    <Link href={`/qa?agent=${agent.id}`}>
-                      <MessagesSquare />
-                      Chat ({agent.n_conversations})
-                    </Link>
-                  </Button>
+                  {/* Q&A chỉ dùng agent của chính mình; agent người khác thì Duplicate. */}
+                  {agent.is_mine && (
+                    <Button asChild size="sm">
+                      <Link href={`/qa?agent=${agent.id}`}>
+                        <MessagesSquare />
+                        Chat ({agent.n_conversations})
+                      </Link>
+                    </Button>
+                  )}
                 </div>
               </li>
             );

@@ -2,7 +2,6 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
 import { Spinner } from "~/components/ui/spinner";
-import { documentFileUrl } from "~/lib/agent-api";
 import { formatBytes } from "~/lib/format";
 import { cn } from "~/lib/utils";
 
@@ -11,7 +10,16 @@ import type { ProcessingArtifactsProps } from "./type";
 
 export const ProcessingArtifacts = (props: ProcessingArtifactsProps) => {
   const { doc, step } = props;
-  const { data, error, offset, kind, previous, next } = useProcessingArtifacts(props);
+  const {
+    data,
+    error,
+    offset,
+    kind,
+    previous,
+    next,
+    downloadError,
+    downloadOriginal,
+  } = useProcessingArtifacts(props);
 
   if (step.id === "read") {
     return (
@@ -24,9 +32,19 @@ export const ProcessingArtifacts = (props: ProcessingArtifactsProps) => {
           <dt className="text-muted-foreground">Size</dt>
           <dd>{formatBytes(doc.size)}</dd>
         </dl>
-        <Button asChild variant="outline" size="sm" className="w-fit">
-          <a href={documentFileUrl(doc.id, true)}>Download original file</a>
+        <Button
+          variant="outline"
+          size="sm"
+          className="w-fit"
+          onClick={downloadOriginal}
+        >
+          Download original file
         </Button>
+        {downloadError && (
+          <p role="alert" className="text-sm text-destructive">
+            {downloadError}
+          </p>
+        )}
       </div>
     );
   }

@@ -1,7 +1,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { kbCreateApi, kbListApi } from "~/lib/agent-api";
-import type { AgentKnowledgeBaseModel } from "~/types";
+import type { AgentKnowledgeBaseModel, AgentOwnerScopeType } from "~/types";
 import type { KbFormValues } from "../kb-form/type";
 
 export const defaultKbValues: KbFormValues = {
@@ -17,10 +17,11 @@ export const useKbList = () => {
   const [items, setItems] = useState<AgentKnowledgeBaseModel[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [scope, setScope] = useState<AgentOwnerScopeType>("mine");
 
   useEffect(() => {
     const controller = new AbortController();
-    kbListApi(controller.signal)
+    kbListApi(controller.signal, scope)
       .then(setItems)
       .catch((err: unknown) => {
         if (!controller.signal.aborted) {
@@ -28,7 +29,7 @@ export const useKbList = () => {
         }
       });
     return () => controller.abort();
-  }, []);
+  }, [scope]);
 
   const create = async (values: KbFormValues) => {
     const kb = await kbCreateApi(values);
@@ -36,5 +37,18 @@ export const useKbList = () => {
     router.push(`/knowledge/${kb.id}`);
   };
 
-  return { items, error, creating, setCreating, create };
+  return {
+    items,
+    error,
+    creating,
+    setCreating,
+    create,
+    scope,
+    changeScope: (next: AgentOwnerScopeType) => {
+      if (next === scope) return;
+      setScope(next);
+      setItems(null);
+      setError(null);
+    },
+  };
 };

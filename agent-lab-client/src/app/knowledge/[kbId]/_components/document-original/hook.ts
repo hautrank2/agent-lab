@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react";
-import { documentFileUrl, documentPreviewApi } from "~/lib/agent-api";
+import {
+  documentFileBlobUrlApi,
+  documentFileOpenApi,
+  documentPreviewApi,
+} from "~/lib/agent-api";
 import type { AgentDocumentPreviewModel } from "~/types";
 import type { UseDocumentOriginalProps } from "./type";
 
@@ -10,6 +14,29 @@ export const useDocumentOriginal = ({ doc }: UseDocumentOriginalProps) => {
     null
   );
   const [error, setError] = useState<string | null>(null);
+
+  const [pdfUrl, setPdfUrl] = useState<string | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
+
+  // PDF nhúng bằng blob: iframe không gửi được header Authorization.
+  useEffect(() => {
+    if (!isPdf) return;
+    const controller = new AbortController();
+    let url: string | null = null;
+    documentFileBlobUrlApi(doc.id, controller.signal)
+      .then((next) => {
+        url = next;
+        setPdfUrl(next);
+      })
+      .catch((err: unknown) => {
+        if (controller.signal.aborted) return;
+        setError(err instanceof Error ? err.message : "Unknown error");
+      });
+    return () => {
+      controller.abort();
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [doc.id, isPdf]);
 
   useEffect(() => {
     if (isPdf) return;
@@ -27,7 +54,15 @@ export const useDocumentOriginal = ({ doc }: UseDocumentOriginalProps) => {
     isPdf,
     preview,
     error,
-    fileUrl: documentFileUrl(doc.id),
-    downloadUrl: documentFileUrl(doc.id, true),
+    pdfUrl,
+    fileError,
+    openFile: (download: boolean) => {
+      setFileError(null);
+      documentFileOpenApi(doc.id, doc.filename, download).catch(
+        (err: unknown) => {
+          setFileError(err instanceof Error ? err.message : "Unknown error");
+        },
+      );
+    },
   };
 };

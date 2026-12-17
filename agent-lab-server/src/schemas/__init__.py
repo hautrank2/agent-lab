@@ -26,6 +26,7 @@ from schemas.enums import (
     AgentDataSourceTypeEnum,
     AgentDriveAccountEnum,
     AgentDriveProviderEnum,
+    AgentOwnerScopeEnum,
 )
 from schemas.dto import (
     AgentSqlRowsDto,
@@ -133,4 +134,11 @@ from schemas.lab import (
     AgentEmbedRequestModel,
     AgentEmbedVectorModel,
     AgentEmbedResultModel,
+)
+from schemas.auth import (
+    AgentUserModel,
+    AgentLoginRequestModel,
+    AgentLoginResultModel,
+    AgentPasswordChangeModel,
+    AgentSessionDto,
 )

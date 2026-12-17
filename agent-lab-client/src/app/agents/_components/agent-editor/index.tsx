@@ -4,6 +4,7 @@ import { Check, CircleAlert, Copy, MessagesSquare, Plug, Trash2 } from "lucide-r
 import Link from "next/link";
 import { PageHeading } from "~/app/_components/page-heading";
 import { AgentForm } from "~/app/agents/_components/agent-form";
+import { ReadOnlyNotice } from "~/components/shared/owner-scope";
 import { Button } from "~/components/ui/button";
 import { cardVariants } from "~/components/ui/card";
 import { Spinner } from "~/components/ui/spinner";
@@ -36,6 +37,12 @@ const IntegrationCard = ({
       Call the agent from another backend: returns JSON <code className="font-mono">answer</code> +{" "}
       <code className="font-mono">sources</code>, without saving the conversation. Agent id:{" "}
       <code className="font-mono text-xs">{agentId}</code>
+    </p>
+    <p className="text-sm text-muted-foreground">
+      Every request needs a token: sign in with{" "}
+      <code className="font-mono">POST /api/auth/login</code> and send{" "}
+      <code className="font-mono">Authorization: Bearer &lt;token&gt;</code>{" "}
+      (set as <code className="font-mono">AGENT_LAB_TOKEN</code> below).
     </p>
     <div className="flex items-center justify-between gap-2">
       <div className="inline-flex rounded-full bg-surface-container-high p-0.5 text-xs" role="tablist">
@@ -102,7 +109,7 @@ export const AgentEditor = (props: AgentEditorProps) => {
         }
         back={{ href: "/agents", label: "Agents" }}
       >
-        {agent && (
+        {agent?.is_mine && (
           <>
             <Button asChild variant="outline">
               <Link href={`/qa?agent=${agent.id}`}>
@@ -117,6 +124,7 @@ export const AgentEditor = (props: AgentEditorProps) => {
           </>
         )}
       </PageHeading>
+      {agent && !agent.is_mine && <ReadOnlyNotice what="agent" />}
 
       {error && (
         <p className="flex gap-2 text-sm text-destructive">

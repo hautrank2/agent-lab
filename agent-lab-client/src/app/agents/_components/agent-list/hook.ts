@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { agentCreateApi, agentListApi, kbListApi } from "~/lib/agent-api";
-import type { AgentKnowledgeBaseModel, AgentProfileModel } from "~/types";
+import type {
+  AgentKnowledgeBaseModel,
+  AgentOwnerScopeType,
+  AgentProfileModel,
+} from "~/types";
 
 export const useAgentList = () => {
   const [agents, setAgents] = useState<AgentProfileModel[] | null>(null);
@@ -9,10 +13,15 @@ export const useAgentList = () => {
   const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
   const [duplicatedAgent, setDuplicatedAgent] = useState<AgentProfileModel | null>(null);
   const duplicatePending = useRef(false);
+  const [scope, setScope] = useState<AgentOwnerScopeType>("mine");
 
   useEffect(() => {
     const controller = new AbortController();
-    Promise.all([agentListApi(controller.signal), kbListApi(controller.signal)])
+    // Tên kho lấy từ mọi người: agent có thể gắn kho của người khác.
+    Promise.all([
+      agentListApi(controller.signal, scope),
+      kbListApi(controller.signal, "all"),
+    ])
       .then(([nextAgents, nextKbs]) => {
         setAgents(nextAgents);
         setKbs(nextKbs);
@@ -23,7 +32,7 @@ export const useAgentList = () => {
         }
       });
     return () => controller.abort();
-  }, []);
+  }, [scope]);
 
   const kbNames = (ids: string[]) =>
     ids.map((id) => kbs.find((kb) => kb.id === id)?.name).filter((name): name is string => !!name);
@@ -73,5 +82,19 @@ export const useAgentList = () => {
     }
   };
 
-  return { agents, error, kbNames, duplicate, duplicatingId, duplicatedAgent };
+  return {
+    agents,
+    error,
+    kbNames,
+    duplicate,
+    duplicatingId,
+    duplicatedAgent,
+    scope,
+    changeScope: (next: AgentOwnerScopeType) => {
+      if (next === scope) return;
+      setScope(next);
+      setAgents(null);
+      setError(null);
+    },
+  };
 };

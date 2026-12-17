@@ -18,6 +18,7 @@ import { PageHeading } from "~/app/_components/page-heading";
 import { KbFormDialog } from "~/app/knowledge/_components/kb-form";
 import { DocumentProcessing } from "~/components/shared/document-processing";
 import { FileDropzone } from "~/components/shared/file-dropzone";
+import { ReadOnlyNotice } from "~/components/shared/owner-scope";
 import { Button } from "~/components/ui/button";
 import { cardVariants } from "~/components/ui/card";
 import { Spinner } from "~/components/ui/spinner";
@@ -198,15 +199,20 @@ export const KbDetail = (props: KbDetailProps) => {
         description={kb.description || undefined}
         back={{ href: "/knowledge", label: "Knowledge base" }}
       >
-        <Button variant="outline" onClick={() => setEditing(true)}>
-          <Pencil />
-          Settings
-        </Button>
-        <Button variant="outline" className="hover:text-destructive" onClick={deleteKb}>
-          <Trash2 />
-          Delete
-        </Button>
+        {kb.is_mine && (
+          <>
+            <Button variant="outline" onClick={() => setEditing(true)}>
+              <Pencil />
+              Settings
+            </Button>
+            <Button variant="outline" className="hover:text-destructive" onClick={deleteKb}>
+              <Trash2 />
+              Delete
+            </Button>
+          </>
+        )}
       </PageHeading>
+      {!kb.is_mine && <ReadOnlyNotice what="knowledge base" />}
 
       <section className="studio-kb-stats flex flex-wrap gap-2 text-xs">
         {[

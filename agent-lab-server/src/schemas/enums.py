@@ -51,3 +51,9 @@ class AgentDataSourceTypeEnum(str, Enum):
     postgres = "postgres"
     mysql = "mysql"  # cả MariaDB
     huggingface = "huggingface"  # dataset công khai trên Hugging Face
+
+
+class AgentOwnerScopeEnum(str, Enum):
+    """Phạm vi danh sách: của tôi hoặc của mọi người."""
+    mine = "mine"
+    all = "all"

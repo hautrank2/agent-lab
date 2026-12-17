@@ -15,6 +15,16 @@ from pydantic import TypeAdapter
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from main import app
+from api import auth as api_auth  # noqa: E402
+from service import auth as agent_auth  # noqa: E402
+
+
+async def _test_session() -> None:
+    """Bỏ qua đăng nhập: mọi request chạy dưới một user cố định."""
+    agent_auth.bind_user("000000000000000000000001")
+
+
+app.dependency_overrides[api_auth.require_session] = _test_session
 from api import common
 from schemas import AgentLlmProviderEnum, AgentLlmTargetDto, AgentPreparedTurnDto
 from service import db as agent_db
@@ -25,11 +35,14 @@ from service.rag import chat as agent_chat
 def check() -> dict[str, str]:
     """Exercise HTTP contract, SDK schemas, history, errors and cancellation."""
     db = mongomock.MongoClient().ag_ui_test
+    # Phần sau gọi thẳng service (không qua HTTP): gắn user như dependency đăng nhập.
+    agent_auth.bind_user("000000000000000000000001")
     agent_id, conv_id = ObjectId(), ObjectId()
     db.agents.insert_one({"_id": agent_id, "name": "Test agent"})
     now = agent_db.now()
     db.conversations.insert_one({
         "_id": conv_id, "agent_id": agent_id, "title": "", "n_messages": 0,
+        "owner_id": ObjectId("000000000000000000000001"),
         "created_at": now, "updated_at": now,
     })
     prepared = AgentPreparedTurnDto(

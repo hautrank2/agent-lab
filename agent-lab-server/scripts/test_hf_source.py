@@ -20,6 +20,16 @@ os.environ.update(MONGODB_URI="mongomock://", AGENT_DATA_SOURCES="1")
 from fastapi.testclient import TestClient  # noqa: E402
 
 import main as app_main  # noqa: E402
+from api import auth as api_auth  # noqa: E402
+from service import auth as agent_auth  # noqa: E402
+
+
+async def _test_session() -> None:
+    """Bỏ qua đăng nhập: mọi request chạy dưới một user cố định."""
+    agent_auth.bind_user("000000000000000000000001")
+
+
+app_main.app.dependency_overrides[api_auth.require_session] = _test_session
 from service.connectors import huggingface as connector_hf  # noqa: E402
 from service.rag import tools as agent_tools  # noqa: E402
 

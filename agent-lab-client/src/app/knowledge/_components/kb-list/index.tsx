@@ -4,6 +4,7 @@ import { CircleAlert, Library, Plus } from "lucide-react";
 import Link from "next/link";
 import { DatabaseBanner } from "~/app/_components/database-banner";
 import { PageHeading } from "~/app/_components/page-heading";
+import { OwnerScopeFilter, SharedBadge } from "~/components/shared/owner-scope";
 import { Button } from "~/components/ui/button";
 import { cardVariants } from "~/components/ui/card";
 import { Spinner } from "~/components/ui/spinner";
@@ -13,7 +14,8 @@ import { KbFormDialog } from "../kb-form";
 import { defaultKbValues, useKbList } from "./hook";
 
 export const KbList = () => {
-  const { items, error, creating, setCreating, create } = useKbList();
+  const { items, error, creating, setCreating, create, scope, changeScope } =
+    useKbList();
 
   return (
     <>
@@ -27,6 +29,7 @@ export const KbList = () => {
         </Button>
       </PageHeading>
       <DatabaseBanner />
+      <OwnerScopeFilter value={scope} onChange={changeScope} />
 
       {error && (
         <p className="flex gap-2 text-sm text-destructive">
@@ -72,7 +75,10 @@ export const KbList = () => {
                     <Library className="size-5" />
                   </span>
                   <span className="grid min-w-0 gap-0.5">
-                    <span className="studio-display truncate text-lg font-semibold">{kb.name}</span>
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className="studio-display truncate text-lg font-semibold">{kb.name}</span>
+                      {!kb.is_mine && <SharedBadge />}
+                    </span>
                     <span className="line-clamp-2 text-sm text-muted-foreground">
                       {kb.description || "No description"}
                     </span>

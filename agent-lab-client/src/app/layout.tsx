@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Inter, Source_Serif_4 } from "next/font/google";
 import "./globals.css";
 import "~/styles/studio-theme.css";
+import { AuthGate } from "./_components/auth-gate";
 import { ConsoleShell } from "./_components/console-shell";
 import { StudioConfigProvider } from "./_components/config-provider";
 import { StudioThemeRoot } from "./_components/theme-root";
@@ -26,15 +27,17 @@ export const metadata: Metadata = {
     `${STUDIO_NAME}: knowledge base, agents that read documents and query databases, Q&A with sources.`,
 };
 
-/** Khung chung: theme, font, cấu hình server và console (sidebar) cho mọi trang. */
+/** Khung chung: theme, font, đăng nhập, cấu hình server và console (sidebar) cho mọi trang. */
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
       <body className="antialiased">
         <StudioThemeRoot className={`${sans.variable} ${serif.variable}`}>
-          <StudioConfigProvider>
-            <ConsoleShell>{children}</ConsoleShell>
-          </StudioConfigProvider>
+          <AuthGate>
+            <StudioConfigProvider>
+              <ConsoleShell>{children}</ConsoleShell>
+            </StudioConfigProvider>
+          </AuthGate>
         </StudioThemeRoot>
       </body>
     </html>

@@ -1,5 +1,6 @@
 import { apiUrlData as API_URL } from "~/data/api";
 import { streamAgUi } from "~/lib/ag-ui";
+import { getAuthToken, setAuthToken } from "~/lib/auth-token";
 import type {
   AgentChatEventType,
   AgentChunkPreviewModel,
@@ -28,7 +29,11 @@ import type {
   AgentKnowledgeBaseUpdateResultModel,
   AgentLlmModelsModel,
   AgentLlmOverrideModel,
+  AgentLoginRequestModel,
+  AgentLoginResultModel,
   AgentOverviewModel,
+  AgentOwnerScopeType,
+  AgentPasswordChangeModel,
   AgentProfileInputModel,
   AgentProfileModel,
   AgentProcessingArtifactKindType,
@@ -37,6 +42,7 @@ import type {
   AgentRetrievalModel,
   AgentSearchRequestModel,
   AgentUploadResultModel,
+  AgentUserModel,
 } from "~/types";
 
 /**
@@ -60,15 +66,24 @@ const responseError = async (res: Response): Promise<Error> => {
   return new Error(res.statusText || `HTTP ${res.status}`);
 };
 
-/** fetch tới server; giữ nguyên AbortError để caller phân biệt huỷ với lỗi mạng. */
+/**
+ * fetch tới server kèm token Bearer; giữ nguyên AbortError để caller phân biệt huỷ
+ * với lỗi mạng. Server trả 401 (token hết hạn / bị thu hồi) thì xoá token để giao
+ * diện quay về màn đăng nhập.
+ */
 const request = async (path: string, init?: RequestInit): Promise<Response> => {
+  const headers = new Headers(init?.headers);
+  const token = getAuthToken();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+
   let res: Response;
   try {
-    res = await fetch(`${BASE}${path}`, { cache: "no-store", ...init });
+    res = await fetch(`${BASE}${path}`, { cache: "no-store", ...init, headers });
   } catch (err) {
     if (init?.signal?.aborted) throw err;
     throw new Error(`Cannot reach the server at ${API_URL}`);
   }
+  if (res.status === 401 && token) setAuthToken(null);
   if (!res.ok) throw await responseError(res);
   return res;
 };
@@ -94,6 +109,20 @@ const sendJson = async <T>(
 const remove = async (path: string): Promise<void> => {
   await request(path, { method: "DELETE" });
 };
+
+// ======================= Xác thực =======================
+
+export const authLoginApi = (body: AgentLoginRequestModel) =>
+  sendJson<AgentLoginResultModel>("POST", "/auth/login", body);
+
+export const authMeApi = (signal?: AbortSignal) =>
+  getJson<AgentUserModel>("/auth/me", signal);
+
+export const authLogoutApi = () =>
+  request("/auth/logout", { method: "POST" }).then(() => undefined);
+
+export const authChangePasswordApi = (body: AgentPasswordChangeModel) =>
+  sendJson<AgentUserModel>("POST", "/auth/change-password", body);
 
 // ======================= Tổng quan =======================
 
@@ -123,8 +152,11 @@ export const agentDashboardApi = (
 
 // ======================= Knowledge base =======================
 
-export const kbListApi = (signal?: AbortSignal) =>
-  getJson<AgentKnowledgeBaseModel[]>("/knowledge-bases", signal);
+/** `scope`: "mine" = của tôi (mặc định), "all" = của mọi người. */
+export const kbListApi = (
+  signal?: AbortSignal,
+  scope: AgentOwnerScopeType = "mine",
+) => getJson<AgentKnowledgeBaseModel[]>(`/knowledge-bases?scope=${scope}`, signal);
 
 export const kbGetApi = (id: string, signal?: AbortSignal) =>
   getJson<AgentKnowledgeBaseModel>(`/knowledge-bases/${id}`, signal);
@@ -178,9 +210,43 @@ export const documentChunksApi = (id: string, signal?: AbortSignal) =>
 export const documentVectorsApi = (id: string, signal?: AbortSignal) =>
   getJson<AgentDocumentVectorsModel>(`/documents/${id}/vectors`, signal);
 
-/** URL file gốc — mở trong trình duyệt, hoặc tải về khi `download`. */
-export const documentFileUrl = (id: string, download = false) =>
-  `${BASE}/documents/${id}/file${download ? "?download=true" : ""}`;
+/**
+ * File gốc dưới dạng object URL (blob). Link thường không gửi được header
+ * Authorization nên tải bằng fetch; caller gọi `URL.revokeObjectURL` khi xong.
+ */
+export const documentFileBlobUrlApi = async (
+  id: string,
+  signal?: AbortSignal,
+): Promise<string> => {
+  const res = await request(`/documents/${id}/file`, { signal });
+  return URL.createObjectURL(await res.blob());
+};
+
+/** Mở file gốc ở tab mới, hoặc tải về với tên `filename`. */
+export const documentFileOpenApi = async (
+  id: string,
+  filename: string,
+  download = false,
+): Promise<void> => {
+  // Mở tab ngay trong lúc click để trình duyệt không chặn popup, rồi mới gán URL.
+  const tab = download ? null : window.open("", "_blank");
+  try {
+    const url = await documentFileBlobUrlApi(id);
+    if (tab) {
+      tab.location.href = url;
+    } else {
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      link.click();
+    }
+    // Tab mới cần thời gian tải blob trước khi thu hồi URL.
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch (err) {
+    tab?.close();
+    throw err;
+  }
+};
 
 export const documentPreviewApi = (id: string, signal?: AbortSignal) =>
   getJson<AgentDocumentPreviewModel>(`/documents/${id}/preview`, signal);
@@ -195,8 +261,11 @@ export const documentDeleteApi = (id: string) => remove(`/documents/${id}`);
 
 // ======================= Agent =======================
 
-export const agentListApi = (signal?: AbortSignal) =>
-  getJson<AgentProfileModel[]>("/agents", signal);
+/** `scope`: "mine" = của tôi (mặc định), "all" = của mọi người. */
+export const agentListApi = (
+  signal?: AbortSignal,
+  scope: AgentOwnerScopeType = "mine",
+) => getJson<AgentProfileModel[]>(`/agents?scope=${scope}`, signal);
 
 export const agentGetApi = (id: string, signal?: AbortSignal) =>
   getJson<AgentProfileModel>(`/agents/${id}`, signal);
@@ -214,8 +283,11 @@ export const agentAskUrl = (id: string) => `${BASE}/agents/${id}/ask`;
 
 // ======================= Data source =======================
 
-export const dataSourceListApi = (signal?: AbortSignal) =>
-  getJson<AgentDataSourceModel[]>("/data-sources", signal);
+/** `scope`: "mine" = của tôi (mặc định), "all" = của mọi người. */
+export const dataSourceListApi = (
+  signal?: AbortSignal,
+  scope: AgentOwnerScopeType = "mine",
+) => getJson<AgentDataSourceModel[]>(`/data-sources?scope=${scope}`, signal);
 
 export const dataSourceGetApi = (id: string, signal?: AbortSignal) =>
   getJson<AgentDataSourceModel>(`/data-sources/${id}`, signal);
@@ -236,8 +308,11 @@ export const dataSourceDeleteApi = (id: string) => remove(`/data-sources/${id}`)
 
 // ======================= Drive =======================
 
-export const driveListApi = (signal?: AbortSignal) =>
-  getJson<AgentDriveModel[]>("/drives", signal);
+/** `scope`: "mine" = của tôi (mặc định), "all" = của mọi người. */
+export const driveListApi = (
+  signal?: AbortSignal,
+  scope: AgentOwnerScopeType = "mine",
+) => getJson<AgentDriveModel[]>(`/drives?scope=${scope}`, signal);
 
 export const driveGetApi = (id: string, signal?: AbortSignal) =>
   getJson<AgentDriveModel>(`/drives/${id}`, signal);

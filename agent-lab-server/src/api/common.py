@@ -9,6 +9,7 @@ from pymongo.errors import PyMongoError
 from starlette.concurrency import iterate_in_threadpool, run_in_threadpool
 
 from schemas.common import ErrorResponseModel
+from service import auth as agent_auth
 from service import db as agent_db
 from service import kb as agent_kb
 from service import storage as agent_storage
@@ -18,7 +19,7 @@ from service.rag import chat as agent_chat
 logger = logging.getLogger(__name__)
 
 ERROR_RESPONSES = {
-    code: {"model": ErrorResponseModel} for code in (400, 403, 404, 500, 502, 503)
+    code: {"model": ErrorResponseModel} for code in (400, 401, 403, 404, 500, 502, 503)
 }
 
 
@@ -40,6 +41,10 @@ def run[T](fn: Callable[..., T], *args: object) -> T:
         raise HTTPException(status_code=503, detail=f"MongoDB error: {exc}") from exc
     except agent_chat.LlmCallError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except agent_auth.AuthError as exc:
+        raise HTTPException(
+            status_code=401, detail=str(exc), headers={"WWW-Authenticate": "Bearer"}
+        ) from exc
     except PermissionError as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
     except ValueError as exc:

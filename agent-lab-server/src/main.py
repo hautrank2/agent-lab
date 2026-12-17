@@ -42,7 +42,7 @@ async def limit_request_size(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    # Không dùng cookie/auth -> không cần credentials (bật lên thì Starlette phản chiếu Origin)
+    # Xác thực bằng header Authorization: Bearer (không dùng cookie) -> không cần credentials
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],

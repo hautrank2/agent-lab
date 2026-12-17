@@ -13,12 +13,26 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 import mongomock
+from bson import ObjectId
 import numpy as np
 from fastapi.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from main import app
+from api import auth as api_auth  # noqa: E402
+from service import auth as agent_auth  # noqa: E402
+
+
+TEST_USER_ID = "000000000000000000000001"
+
+
+async def _test_session() -> None:
+    """Bỏ qua đăng nhập: mọi request chạy dưới một user cố định."""
+    agent_auth.bind_user(TEST_USER_ID)
+
+
+app.dependency_overrides[api_auth.require_session] = _test_session
 from schemas import AgentEmbeddingModelEnum
 from service import db as agent_db
 from service import kb as agent_kb
@@ -29,7 +43,10 @@ from service.ingestion import pipeline as agent_pipeline
 class IngestionProgressTest(unittest.TestCase):
     def setUp(self) -> None:
         self.db = mongomock.MongoClient(tz_aware=True).ingestion_test
+        # Gọi thẳng service: gắn user như dependency đăng nhập vẫn làm.
+        agent_auth.bind_user(TEST_USER_ID)
         self.kb_id = self.db.knowledge_bases.insert_one({
+            "owner_id": ObjectId(TEST_USER_ID),
             "embedding_model": "gemini-embedding-001", "chunk_size": 100, "chunk_overlap": 20,
         }).inserted_id
         self.doc_id = self.db.documents.insert_one({

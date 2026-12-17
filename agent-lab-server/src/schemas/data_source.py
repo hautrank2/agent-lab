@@ -68,6 +68,8 @@ class AgentDataSourceModel(AgentDataSourceBaseModel):
     table_schemas: list[AgentDataSourceTableSchemaModel]
     n_agents: int
     inspected_at: datetime | None
+    owner_id: str | None = Field(None, description="Id tài khoản sở hữu")
+    is_mine: bool = Field(False, description="Thuộc tài khoản đang đăng nhập (được sửa / xoá)")
     created_at: datetime
     updated_at: datetime
 

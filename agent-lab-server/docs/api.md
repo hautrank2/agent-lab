@@ -10,7 +10,7 @@ Backend cho RAG Studio: **knowledge base** (kho tài liệu) → **chunk + vecto
 | Base path | `/api` |
 | Tag (Swagger) | `agent` |
 | Database | MongoDB (`MONGODB_URI`, `MONGODB_DB` trong `agent-lab-server/.env`) |
-| Auth | Không có. API key LLM nằm trong `.env`, **không** nhận từ client |
+| Auth | Token Bearer: `POST /api/auth/login` → header `Authorization: Bearer <token>` cho **mọi** endpoint (kể cả `/ask`). Xem [Xác thực](#xác-thực). API key LLM nằm trong `.env`, **không** nhận từ client |
 | Client | `../agent-lab-client`: console `/`, hỏi đáp `/qa` |
 | Hướng dẫn học | [`docs/rag-guide.md`](rag-guide.md) |
 
@@ -30,9 +30,11 @@ Backend cho RAG Studio: **knowledge base** (kho tài liệu) → **chunk + vecto
 | `<PROVIDER>_MODEL`, `<PROVIDER>_BASE_URL` | | Ghi đè model / địa chỉ mặc định của từng provider |
 | `AGENT_URL`, `AGENT_MODEL` | | LLM local (Ollama): địa chỉ gốc của server (vd `http://localhost:11434`, tự thêm `/v1`) và model mặc định |
 | `CUSTOM_API_KEY` | | Key cho LLM bên ngoài (provider `custom`) nếu server đó cần — key không bao giờ nhận từ client |
-| `AGENT_DATA_SOURCES` | *(tắt)* | `1` = bật data source. Tắt thì mọi endpoint `/data-sources` trả `403` và agent bỏ qua data source đã gắn. Chỉ bật trên server không public: API không có đăng nhập, URI database lưu ở server |
+| `AGENT_DATA_SOURCES` | *(tắt)* | `1` = bật data source. Tắt thì mọi endpoint `/data-sources` trả `403` và agent bỏ qua data source đã gắn. Mọi tài khoản đã đăng nhập đều dùng được; URI database lưu ở server |
 | `AGENT_ONEDRIVE` | *(tắt)* | `1` = bật Drive. Tắt thì mọi endpoint `/drives` trả `403` và agent bỏ qua drive đã gắn. Chỉ bật trên server không public |
 | `ONEDRIVE_CLIENT_ID` | — | Application (client) ID mặc định cho drive không nhập riêng |
+| `AUTH_SESSION_DAYS` | `7` | Thời hạn một phiên đăng nhập (token) |
+| `AUTH_DEFAULT_USERNAME`, `AUTH_DEFAULT_PASSWORD` | `hautrank2` / `Admin@123` | Tài khoản tạo tự động khi collection `users` còn rỗng. **Đổi mật khẩu ngay sau lần đăng nhập đầu** |
 
 ## Dữ liệu (collections)
 
@@ -48,7 +50,9 @@ agents           {name, description, color, provider, model, base_url, system_pr
 data_sources     {name, description, type: mongodb|postgres|mysql|huggingface, uri (có mật khẩu, không trả ra API),
                   database, all_tables, tables: [{name, description, hidden_fields[]}], row_limit, timeout_s,
                   table_schemas: [{name, fields: [{name, type}], n_rows}], inspected_at, ...}
-conversations    {agent_id, title, n_messages, created_at, updated_at}
+users            {username (unique), password_hash: "pbkdf2_sha256$<vòng>$<salt>$<hash>", password_changed_at, ...}
+sessions         {token_hash (SHA-256 của token, unique), user_id, created_at, expires_at (TTL index)}
+conversations    {agent_id, owner_id, title, n_messages, created_at, updated_at}
 messages         {conversation_id, role, content, status: done|error|stopped, error,
                   meta: {provider, model, retrieval, tool_calls[], prompt[], llm_ms, temperature}, created_at}
 ```
@@ -71,12 +75,41 @@ Server khởi động lại giữa chừng → tài liệu `processing`/`queued`
 ## Quy ước chung
 
 - Body JSON (trừ upload: `multipart/form-data`). Id là chuỗi ObjectId 24 ký tự hex.
-- Lỗi: JSON `{ "detail": "..." }` — `400` dữ liệu sai · `404` không tồn tại · `422` validation (detail là mảng) · `502` LLM báo lỗi (ask) · `503` chưa cấu hình / mất kết nối MongoDB.
+- Lỗi: JSON `{ "detail": "..." }` — `400` dữ liệu sai · `401` thiếu / sai / hết hạn token · `403` không phải chủ sở hữu / tính năng tắt · `404` không tồn tại · `422` validation (detail là mảng) · `502` LLM báo lỗi (ask) · `503` chưa cấu hình / mất kết nối MongoDB.
 - Mọi endpoint là `def` (threadpool) — embedding và pymongo không chặn event loop.
 - Lỗi không dự kiến trả `500` với `{"detail": "Internal server error"}`;
   chi tiết exception được ghi vào log server.
 
 ---
+
+## Xác thực
+
+Mọi endpoint dưới `/api` cần header `Authorization: Bearer <token>`, trừ `POST /auth/login`
+và `GET /drives/oauth/google/callback` (Google chuyển trình duyệt về, đã kiểm tra bằng `state`).
+Thiếu / sai / hết hạn token → `401` kèm `WWW-Authenticate: Bearer`.
+
+| Method | Path | Mô tả |
+|--------|------|-------|
+| POST | `/auth/login` | Body `{username, password}` → `{token, expires_at, user}`. Sai tài khoản / mật khẩu → `401` |
+| POST | `/auth/logout` | Huỷ token đang dùng → `204` |
+| GET | `/auth/me` | Tài khoản của token: `{id, username, created_at, password_changed_at}` |
+| POST | `/auth/change-password` | Body `{current_password, new_password}` → user. Mật khẩu mới ≥ 8 ký tự, có chữ hoa, chữ thường, chữ số. Sai mật khẩu hiện tại → `400`. Thành công thì mọi phiên **khác** của tài khoản bị đăng xuất |
+
+- Server chỉ lưu SHA-256 của token; mật khẩu băm PBKDF2-SHA256 (600 000 vòng, salt riêng).
+
+### Dữ liệu theo người dùng
+
+- Knowledge base, agent, data source, drive và hội thoại có `owner_id` (người tạo).
+  Dữ liệu có từ trước khi có đăng nhập được gán cho tài khoản mặc định ở lần dùng đầu.
+- `GET /knowledge-bases`, `/agents`, `/data-sources`, `/drives` nhận `?scope=mine` (mặc định)
+  hoặc `?scope=all`. Mỗi mục có `owner_id` và `is_mine`.
+- Mục của người khác: **xem và dùng được** (đọc chi tiết, tìm trong kho, gắn vào agent của mình,
+  agent đọc drive đó khi trả lời), nhưng sửa / xoá / upload / xử lý lại / đăng nhập drive /
+  kiểm tra link chỉ chủ sở hữu được làm — người khác nhận `403`.
+- **Hội thoại (Q&A) chỉ của bản thân**: danh sách chỉ trả hội thoại của mình; mở / đổi tên /
+  xoá / gửi tin vào hội thoại của người khác trả `404`; chỉ tạo hội thoại với agent của mình
+  (agent người khác → `403`, hãy Duplicate agent đó).
+- File gốc (`/documents/{id}/file`) cũng cần token: client tải bằng `fetch` thành blob rồi mở / tải về.
 
 ## Tổng quan
 
@@ -385,7 +418,7 @@ Tài khoản OneDrive hoặc Google Drive mà agent **đọc tài liệu trực 
 
 **Trong hội thoại:** tool `read_drive` `{drive_id, url, path?, offset?}`. `url` chỉ nhận link đã lưu trên drive hoặc link người dùng gõ. Đọc `pdf, docx, xlsx, txt, md`, tối đa 20 MB mỗi file, 200 mục mỗi thư mục, 15.000 ký tự mỗi lượt, tối đa 6 lượt gọi tool mỗi câu trả lời. SSE phát `drive_result` cho mỗi lần đọc; lưu ở `meta.drive_reads` (và `drive_reads` của `/ask`): `{id, drive_id, drive_name, url, path, name, ok, error, detail, items[], truncated, elapsed_ms}`.
 
-⚠️ API không có đăng nhập: ai gọi được server đều đọc được tài liệu bằng quyền của các drive đã đăng nhập.
+⚠️ Mọi tài khoản đăng nhập studio đều đọc được tài liệu bằng quyền của các drive đã đăng nhập.
 
 ## Lab (không lưu gì)
 

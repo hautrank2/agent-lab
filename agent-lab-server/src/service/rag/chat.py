@@ -33,6 +33,7 @@ from schemas import (
 from service.rag import clock as agent_clock
 from service.rag import drive_tools as agent_drive_tools
 from service import data_sources as agent_data_sources
+from service import auth as agent_auth
 from service import db as agent_db
 from service import drives as agent_drives
 from service import llm as agent_llm
@@ -230,18 +231,24 @@ def _message_model(msg: dict) -> AgentMessageModel:
 
 
 def _get_conversation(conversation_id: str) -> dict:
-    db = agent_db.get_db()
-    return agent_db.find_or_404(
-        db.conversations, agent_db.oid(conversation_id, "Conversation"), "Conversation"
-    )
+    """Hội thoại của user hiện tại; của người khác coi như không tồn tại (404)."""
+    conv = agent_db.get_db().conversations.find_one({
+        "_id": agent_db.oid(conversation_id, "Conversation"),
+        "owner_id": agent_auth.current_user_id(),
+    })
+    if conv is None:
+        raise agent_db.NotFoundError("Conversation not found")
+    return conv
 
 
 def list_conversations(
     agent_id: str | None, limit: int
 ) -> list[AgentConversationModel]:
-    """Liệt kê hội thoại gần nhất, có thể lọc theo agent."""
+    """Liệt kê hội thoại gần nhất của user hiện tại, có thể lọc theo agent."""
     db = agent_db.get_db()
-    query = {"agent_id": agent_db.oid(agent_id, "Agent")} if agent_id else {}
+    query: dict = {"owner_id": agent_auth.current_user_id()}
+    if agent_id:
+        query["agent_id"] = agent_db.oid(agent_id, "Agent")
     convs = list(db.conversations.find(query).sort("updated_at", -1).limit(limit))
     names = {
         a["_id"]: a["name"]
@@ -255,11 +262,14 @@ def list_conversations(
 
 
 def create_conversation(body: AgentConversationCreateModel) -> AgentConversationModel:
-    """Tạo hội thoại rỗng cho một agent đang tồn tại."""
+    """Tạo hội thoại rỗng với một agent của chính user (Q&A chỉ dùng agent của mình)."""
     agent = agent_profiles.get_agent_record(body.agent_id)
+    if agent.get("owner_id") != agent_auth.current_user_id():
+        raise PermissionError("You can only chat with your own agents")
     now = agent_db.now()
     record = {
         "agent_id": agent["_id"],
+        "owner_id": agent["owner_id"],
         "title": body.title.strip(),
         "n_messages": 0,
         "created_at": now,

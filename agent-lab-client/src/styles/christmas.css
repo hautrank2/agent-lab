@@ -1,0 +1,61 @@
+/*
+ * Trang trí Noel của màn đăng nhập (auth-gate/christmas-decor.tsx).
+ * Màu lễ hội là token riêng, đổi theo theme sáng / tối như token của studio.
+ */
+.studio-xmas {
+  --xmas-red: light-dark(#d93a3a, #ef5a5a);
+  --xmas-red-dark: light-dark(#a92424, #c83c3c);
+  --xmas-gold: light-dark(#e0a526, #f5c451);
+  --xmas-pine: light-dark(#1f7a4d, #2f9e64);
+  --xmas-pine-dark: light-dark(#14573a, #1d6b45);
+  --xmas-pine-light: light-dark(#3a9d68, #4dbb7e);
+  --xmas-snow: light-dark(#ffffff, #f4f8fc);
+  --xmas-snow-edge: light-dark(#d6e4f0, #c9d9e8);
+  /* Phần dưới khuất sáng của lớp tuyết, và bóng nó đổ lên card. */
+  --xmas-snow-shade: light-dark(#d9e7f4, #b4c9dd);
+  --xmas-snow-shadow: light-dark(#5b84ab40, #00000066);
+  --xmas-sparkle: light-dark(#9fd3ff, #ffffff);
+  --xmas-skin: #f6cfb4;
+  --xmas-cheek: #f19a96;
+  --xmas-ink: #2b2f36;
+  /* Bông tuyết rơi (canvas): lõi trắng, theme sáng có quầng xanh xám để nổi trên nền. */
+  --xmas-flake: light-dark(#ffffff, #f2f8ff);
+  --xmas-flake-halo: light-dark(#6f9cc466, #ffffff00);
+}
+
+@keyframes studio-xmas-twinkle {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@keyframes studio-xmas-sway {
+  0%,
+  100% {
+    transform: rotate(-4deg);
+  }
+  50% {
+    transform: rotate(4deg);
+  }
+}
+
+.studio-xmas-twinkle {
+  animation: studio-xmas-twinkle 1.8s ease-in-out infinite;
+}
+
+.studio-xmas-sway {
+  transform-box: fill-box;
+  transform-origin: top center;
+  animation: studio-xmas-sway 4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-xmas-twinkle,
+  .studio-xmas-sway {
+    animation: none;
+  }
+}

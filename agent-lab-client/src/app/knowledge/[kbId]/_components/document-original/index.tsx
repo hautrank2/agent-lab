@@ -1,7 +1,7 @@
 "use client";
 
 import { Download, ExternalLink } from "lucide-react";
-import { buttonVariants } from "~/components/ui/button";
+import { Button } from "~/components/ui/button";
 import { Spinner } from "~/components/ui/spinner";
 import {
   Tabs,
@@ -59,7 +59,7 @@ const PreviewTable = ({ rows }: PreviewTableProps) => {
 /** File gốc: PDF nhúng thẳng, DOCX / XLSX / TXT / MD dựng lại từ bản xem trước. */
 export const DocumentOriginal = (props: DocumentOriginalProps) => {
   const { doc } = props;
-  const { isPdf, preview, error, fileUrl, downloadUrl } =
+  const { isPdf, preview, error, pdfUrl, fileError, openFile } =
     useDocumentOriginal(props);
 
   return (
@@ -71,28 +71,32 @@ export const DocumentOriginal = (props: DocumentOriginalProps) => {
             : "A readable preview of the original file. Layout and styling are simplified; download it for the exact file."}
         </p>
         <div className="flex gap-1">
-          <a
-            href={fileUrl}
-            target="_blank"
-            rel="noreferrer"
-            className={buttonVariants({ variant: "ghost", size: "sm" })}
-          >
+          <Button variant="ghost" size="sm" onClick={() => openFile(false)}>
             <ExternalLink />
             Open in new tab
-          </a>
-          <a
-            href={downloadUrl}
-            className={buttonVariants({ variant: "outline", size: "sm" })}
-          >
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => openFile(true)}>
             <Download />
             Download
-          </a>
+          </Button>
         </div>
       </div>
 
-      {isPdf && (
+      {fileError && (
+        <p role="alert" className="text-sm text-destructive">
+          {fileError}
+        </p>
+      )}
+
+      {isPdf && error && <p className="text-sm text-destructive">{error}</p>}
+      {isPdf && !pdfUrl && !error && (
+        <p className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Spinner /> Loading the original file…
+        </p>
+      )}
+      {pdfUrl && (
         <iframe
-          src={fileUrl}
+          src={pdfUrl}
           title={doc.filename}
           className="studio-original-pdf h-[65vh] w-full rounded-xl border border-border bg-background"
         />

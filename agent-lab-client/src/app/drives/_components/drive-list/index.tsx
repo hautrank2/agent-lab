@@ -4,6 +4,7 @@ import { Bot, CircleAlert, HardDrive, Plus, ShieldAlert } from "lucide-react";
 import Link from "next/link";
 import { DatabaseBanner } from "~/app/_components/database-banner";
 import { PageHeading } from "~/app/_components/page-heading";
+import { OwnerScopeFilter, SharedBadge } from "~/components/shared/owner-scope";
 import { Button } from "~/components/ui/button";
 import { cardVariants } from "~/components/ui/card";
 import { Spinner } from "~/components/ui/spinner";
@@ -11,7 +12,8 @@ import { cn } from "~/lib/utils";
 import { useDriveList } from "./hook";
 
 export const DriveList = () => {
-  const { configLoaded, enabled, items, error } = useDriveList();
+  const { configLoaded, enabled, items, error, scope, changeScope } =
+    useDriveList();
 
   return (
     <>
@@ -29,14 +31,15 @@ export const DriveList = () => {
         )}
       </PageHeading>
       <DatabaseBanner />
+      {enabled && <OwnerScopeFilter value={scope} onChange={changeScope} />}
 
       {configLoaded && !enabled && (
         <p className="studio-drives-disabled flex gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm leading-6">
           <ShieldAlert className="mt-0.5 size-5 shrink-0 text-amber-600" />
           <span>
-            Drives are disabled on this server. The RAG Studio API has no login,
-            so a public server must not hold access to anyone&apos;s files. On
-            your own machine, add{" "}
+            Drives are disabled on this server. Every signed-in user can read
+            through a connected drive, so only turn them on once the default
+            password has been changed. Add{" "}
             <code className="font-mono">AGENT_ONEDRIVE=1</code> to{" "}
             <code className="font-mono">agent-lab-server/.env</code> and restart
             the server.
@@ -89,8 +92,11 @@ export const DriveList = () => {
                   <HardDrive className="size-5" />
                 </span>
                 <span className="grid min-w-0 gap-0.5">
-                  <span className="studio-display truncate text-lg font-semibold hover:text-primary">
-                    {item.name}
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className="studio-display truncate text-lg font-semibold hover:text-primary">
+                      {item.name}
+                    </span>
+                    {!item.is_mine && <SharedBadge />}
                   </span>
                   <span className="line-clamp-2 text-sm text-muted-foreground">
                     {item.description || "No description"}

@@ -185,6 +185,10 @@ export type AgentKnowledgeBaseInputModel = {
 
 export type AgentKnowledgeBaseModel = AgentKnowledgeBaseInputModel & {
   id: string;
+  /** Id tài khoản sở hữu; null với dữ liệu chưa gán chủ. */
+  owner_id: string | null;
+  /** Thuộc tài khoản đang đăng nhập (được sửa / xoá). */
+  is_mine: boolean;
   revision: number;
   n_documents: number;
   n_ready: number;
@@ -431,6 +435,10 @@ export type AgentProfileInputModel = {
 
 export type AgentProfileModel = AgentProfileInputModel & {
   id: string;
+  /** Id tài khoản sở hữu; null với dữ liệu chưa gán chủ. */
+  owner_id: string | null;
+  /** Thuộc tài khoản đang đăng nhập (được sửa / xoá). */
+  is_mine: boolean;
   n_conversations: number;
   created_at: string;
   updated_at: string;
@@ -471,6 +479,10 @@ export type AgentDataSourceInputModel = {
 
 export type AgentDataSourceModel = Omit<AgentDataSourceInputModel, "uri"> & {
   id: string;
+  /** Id tài khoản sở hữu; null với dữ liệu chưa gán chủ. */
+  owner_id: string | null;
+  /** Thuộc tài khoản đang đăng nhập (được sửa / xoá). */
+  is_mine: boolean;
   /** URI đã che mật khẩu — server không bao giờ trả URI thật. */
   uri_masked: string;
   table_schemas: AgentDataSourceTableSchemaModel[];
@@ -531,6 +543,10 @@ export type AgentDriveInputModel = {
 
 export type AgentDriveModel = AgentDriveInputModel & {
   id: string;
+  /** Id tài khoản sở hữu; null với dữ liệu chưa gán chủ. */
+  owner_id: string | null;
+  /** Thuộc tài khoản đang đăng nhập (được sửa / xoá). */
+  is_mine: boolean;
   connected: boolean;
   owner: string;
   n_agents: number;
@@ -677,4 +693,32 @@ export type AgentEmbedResultModel = {
   elapsed_ms: number;
   vectors: AgentEmbedVectorModel[];
   similarity: number[][];
+};
+
+// ======================= Xác thực =======================
+
+/** Phạm vi danh sách: của tôi (mặc định) hoặc của mọi người. */
+export type AgentOwnerScopeType = "mine" | "all";
+
+export type AgentUserModel = {
+  id: string;
+  username: string;
+  created_at: string;
+  password_changed_at: string | null;
+};
+
+export type AgentLoginRequestModel = {
+  username: string;
+  password: string;
+};
+
+export type AgentLoginResultModel = {
+  token: string;
+  expires_at: string;
+  user: AgentUserModel;
+};
+
+export type AgentPasswordChangeModel = {
+  current_password: string;
+  new_password: string;
 };

@@ -2,6 +2,7 @@
 
 import { CircleAlert, LogIn, Plus, Trash2, X } from "lucide-react";
 import { PageHeading } from "~/app/_components/page-heading";
+import { ReadOnlyNotice } from "~/components/shared/owner-scope";
 import { Button } from "~/components/ui/button";
 import { cardVariants } from "~/components/ui/card";
 import { Input } from "~/components/ui/input";
@@ -87,7 +88,7 @@ export const DriveEditor = (props: DriveEditorProps) => {
         description="A OneDrive or Google Drive account the agent can read from links. Save it first, then sign in."
         back={{ href: "/drives", label: "Drives" }}
       >
-        {drive && (
+        {drive?.is_mine && (
           <Button
             variant="outline"
             className="hover:text-destructive"
@@ -98,6 +99,7 @@ export const DriveEditor = (props: DriveEditorProps) => {
           </Button>
         )}
       </PageHeading>
+      {drive && !drive.is_mine && <ReadOnlyNotice what="drive" />}
 
       {loadError && (
         <p className={errorClassName}>

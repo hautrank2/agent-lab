@@ -42,6 +42,8 @@ class AgentDriveModel(AgentDriveBaseModel):
     connected: bool  # đã đăng nhập; token chỉ nằm ở server
     owner: str  # tên chủ tài khoản đã đăng nhập
     n_agents: int
+    owner_id: str | None = Field(None, description="Id tài khoản sở hữu")
+    is_mine: bool = Field(False, description="Thuộc tài khoản đang đăng nhập (được sửa / xoá)")
     created_at: datetime
     updated_at: datetime
 

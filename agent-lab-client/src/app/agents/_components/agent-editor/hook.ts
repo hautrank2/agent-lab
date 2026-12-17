@@ -56,21 +56,28 @@ const toValues = (agent: AgentProfileModel): AgentFormValues => ({
 
 const buildSnippets = (url: string): Record<SnippetLanguageType, string> => ({
   curl: `curl -X POST "${url}" \\
+  -H "Authorization: Bearer $AGENT_LAB_TOKEN" \\
   -H "Content-Type: application/json" \\
   -d '{"question": "How many days of paid leave do employees get?"}'`,
   javascript: `const res = await fetch("${url}", {
   method: "POST",
-  headers: { "Content-Type": "application/json" },
+  headers: {
+    Authorization: \`Bearer \${process.env.AGENT_LAB_TOKEN}\`,
+    "Content-Type": "application/json",
+  },
   body: JSON.stringify({
     question: "How many days of paid leave do employees get?",
     history: [], // [{ role: "user" | "assistant", content: "..." }]
   }),
 });
 const { answer, sources, model } = await res.json();`,
-  python: `import requests
+  python: `import os
+
+import requests
 
 res = requests.post(
     "${url}",
+    headers={"Authorization": f"Bearer {os.environ['AGENT_LAB_TOKEN']}"},
     json={"question": "How many days of paid leave do employees get?", "history": []},
     timeout=120,
 )
@@ -94,7 +101,7 @@ export const useAgentEditor = ({ agentId }: UseAgentEditorProps) => {
   useEffect(() => {
     const controller = new AbortController();
     Promise.all([
-      kbListApi(controller.signal),
+      kbListApi(controller.signal, "all"),
       agentId ? agentGetApi(agentId, controller.signal) : Promise.resolve(null),
     ])
       .then(([kbs, loaded]) => {
@@ -113,7 +120,7 @@ export const useAgentEditor = ({ agentId }: UseAgentEditorProps) => {
   useEffect(() => {
     if (!dataSourcesEnabled) return;
     const controller = new AbortController();
-    dataSourceListApi(controller.signal)
+    dataSourceListApi(controller.signal, "all")
       .then(setDataSources)
       .catch((err: unknown) => {
         if (!controller.signal.aborted) setError(err instanceof Error ? err.message : "Unknown error");
@@ -125,7 +132,7 @@ export const useAgentEditor = ({ agentId }: UseAgentEditorProps) => {
   useEffect(() => {
     if (!drivesEnabled) return;
     const controller = new AbortController();
-    driveListApi(controller.signal)
+    driveListApi(controller.signal, "all")
       .then(setDrives)
       .catch((err: unknown) => {
         if (!controller.signal.aborted) setError(err instanceof Error ? err.message : "Unknown error");

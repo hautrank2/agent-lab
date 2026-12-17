@@ -4,6 +4,7 @@ import { Bot, CircleAlert, Database, Plus, ShieldAlert, Table2 } from "lucide-re
 import Link from "next/link";
 import { DatabaseBanner } from "~/app/_components/database-banner";
 import { PageHeading } from "~/app/_components/page-heading";
+import { OwnerScopeFilter, SharedBadge } from "~/components/shared/owner-scope";
 import { Button } from "~/components/ui/button";
 import { cardVariants } from "~/components/ui/card";
 import { Spinner } from "~/components/ui/spinner";
@@ -14,7 +15,8 @@ import { useDataSourceList } from "./hook";
 const MAX_TABLE_CHIPS = 8;
 
 export const DataSourceList = () => {
-  const { configLoaded, enabled, items, error } = useDataSourceList();
+  const { configLoaded, enabled, items, error, scope, changeScope } =
+    useDataSourceList();
 
   return (
     <>
@@ -32,13 +34,14 @@ export const DataSourceList = () => {
         )}
       </PageHeading>
       <DatabaseBanner />
+      {enabled && <OwnerScopeFilter value={scope} onChange={changeScope} />}
 
       {configLoaded && !enabled && (
         <p className="studio-data-sources-disabled flex gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm leading-6">
           <ShieldAlert className="mt-0.5 size-5 shrink-0 text-amber-600" />
           <span>
-            Data sources are disabled on this server. The RAG Studio API has no login, so a public server must not
-            keep database passwords. On your own machine, add <code className="font-mono">AGENT_DATA_SOURCES=1</code>{" "}
+            Data sources are disabled on this server. Every signed-in user can query them, so only turn them on
+            once the default password has been changed. Add <code className="font-mono">AGENT_DATA_SOURCES=1</code>{" "}
             to <code className="font-mono">agent-lab-server/.env</code> and restart the server.
           </span>
         </p>
@@ -86,8 +89,11 @@ export const DataSourceList = () => {
                   <Database className="size-5" />
                 </span>
                 <span className="grid min-w-0 gap-0.5">
-                  <span className="studio-display truncate text-lg font-semibold hover:text-primary">
-                    {item.name}
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className="studio-display truncate text-lg font-semibold hover:text-primary">
+                      {item.name}
+                    </span>
+                    {!item.is_mine && <SharedBadge />}
                   </span>
                   <span className="line-clamp-2 text-sm text-muted-foreground">
                     {item.description || "No description"}

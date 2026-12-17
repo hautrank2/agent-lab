@@ -12,6 +12,7 @@ from bson import ObjectId
 from pymongo.errors import DuplicateKeyError
 
 from schemas import (
+    AgentOwnerScopeEnum,
     AgentChunkInfoModel,
     AgentChunkVectorFullModel,
     AgentChunkVectorModel,
@@ -33,6 +34,7 @@ from schemas import (
     AgentUploadResultModel,
     AgentUploadSkipModel,
 )
+from service import auth as agent_auth
 from service import db as agent_db
 from service.ingestion import embedding as agent_embedding
 from service.ingestion import extract as agent_extract
@@ -118,6 +120,7 @@ def _kb_model(kb: dict, stats: dict) -> AgentKnowledgeBaseModel:
         revision=kb.get("revision", 0),
         created_at=kb["created_at"],
         updated_at=kb["updated_at"],
+        **agent_auth.owner_fields(kb),
         **stats,
     )
 
@@ -139,9 +142,13 @@ def _get_document(doc_id: str) -> dict:
 # ======================= Knowledge base =======================
 
 
-def list_kbs() -> list[AgentKnowledgeBaseModel]:
-    """Liệt kê kho kèm thống kê tài liệu và chunk."""
-    kbs = list(agent_db.get_db().knowledge_bases.find().sort("created_at", -1))
+def list_kbs(scope: AgentOwnerScopeEnum) -> list[AgentKnowledgeBaseModel]:
+    """Liệt kê kho (của tôi / tất cả) kèm thống kê tài liệu và chunk."""
+    kbs = list(
+        agent_db.get_db()
+        .knowledge_bases.find(agent_auth.owner_query(scope))
+        .sort("created_at", -1)
+    )
     stats = _kb_stats([kb["_id"] for kb in kbs])
     return [_kb_model(kb, stats[kb["_id"]]) for kb in kbs]
 
@@ -161,6 +168,7 @@ def create_kb(body: AgentKnowledgeBaseCreateModel) -> AgentKnowledgeBaseModel:
         **body.model_dump(mode="json"),
         "name": body.name.strip(),
         "revision": 0,
+        "owner_id": agent_auth.current_user_id(),
         "created_at": now,
         "updated_at": now,
     }
@@ -174,6 +182,7 @@ def update_kb(
     """Cập nhật kho và xếp lại tài liệu khi cấu hình xử lý đổi."""
     db = agent_db.get_db()
     kb = _get_kb(kb_id)
+    agent_auth.require_owner(kb, "knowledge base")
     changes = body.model_dump(mode="json", exclude_none=True)
     if "embedding_model" in changes:
         agent_embedding.get_spec(AgentEmbeddingModelEnum(changes["embedding_model"]))
@@ -222,6 +231,7 @@ def delete_kb(kb_id: str) -> None:
     """Xoá kho, dữ liệu liên quan và gỡ tham chiếu trên agent."""
     db = agent_db.get_db()
     kb = _get_kb(kb_id)
+    agent_auth.require_owner(kb, "knowledge base")
     db.chunks.delete_many({"kb_id": kb["_id"]})
     db.documents.delete_many({"kb_id": kb["_id"]})
     db.ingestion_artifacts.delete_many({"kb_id": kb["_id"]})
@@ -258,6 +268,7 @@ def upload_documents(
     """
     db = agent_db.get_db()
     kb = _get_kb(kb_id)
+    agent_auth.require_owner(kb, "knowledge base")
     if len(files) > MAX_FILES:
         raise ValueError(f"Upload at most {MAX_FILES} files at once")
 
@@ -493,6 +504,7 @@ def reindex_document(doc_id: str) -> AgentDocumentModel:
     """Xử lý lại một tài liệu từ file gốc với cấu hình hiện tại của kho."""
     db = agent_db.get_db()
     doc = _get_document(doc_id)
+    agent_auth.require_owner(_get_kb(str(doc["kb_id"])), "knowledge base")
     if doc["status"] in (
         AgentDocumentStatusEnum.queued.value,
         AgentDocumentStatusEnum.processing.value,
@@ -522,6 +534,7 @@ def delete_document(doc_id: str) -> None:
     """Xoá tài liệu, file gốc và chunk, cập nhật revision kho."""
     db = agent_db.get_db()
     doc = _get_document(doc_id)
+    agent_auth.require_owner(_get_kb(str(doc["kb_id"])), "knowledge base")
     db.documents.delete_one({"_id": doc["_id"]})
     db.chunks.delete_many({"document_id": doc["_id"]})
     db.ingestion_artifacts.delete_many({"document_id": doc["_id"]})

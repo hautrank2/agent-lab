@@ -12,6 +12,7 @@ import os
 import time
 
 from schemas import (
+    AgentOwnerScopeEnum,
     AgentDataSourceCreateModel,
     AgentDataSourceModel,
     AgentDataSourceProbeModel,
@@ -21,6 +22,7 @@ from schemas import (
     AgentDataSourceUpdateModel,
 )
 from service import connectors as agent_connectors
+from service import auth as agent_auth
 from service import db as agent_db
 
 FIELDS = (
@@ -69,6 +71,7 @@ def _model(record: dict, n_agents: int) -> AgentDataSourceModel:
         inspected_at=record.get("inspected_at"),
         created_at=record["created_at"],
         updated_at=record["updated_at"],
+        **agent_auth.owner_fields(record),
         **{field: record[field] for field in FIELDS if field in record},
     )
 
@@ -81,8 +84,8 @@ def get_record(source_id: str) -> dict:
     )
 
 
-def list_data_sources() -> list[AgentDataSourceModel]:
-    """Liệt kê data source với URI đã che mật khẩu."""
+def list_data_sources(scope: AgentOwnerScopeEnum) -> list[AgentDataSourceModel]:
+    """Liệt kê data source (của tôi / tất cả) với URI đã che mật khẩu."""
     require_enabled()
     db = agent_db.get_db()
     counts: dict = {}
@@ -93,7 +96,9 @@ def list_data_sources() -> list[AgentDataSourceModel]:
             counts[source_id] = counts.get(source_id, 0) + 1
     return [
         _model(r, counts.get(r["_id"], 0))
-        for r in db.data_sources.find().sort("updated_at", -1)
+        for r in db.data_sources.find(agent_auth.owner_query(scope)).sort(
+            "updated_at", -1
+        )
     ]
 
 
@@ -201,6 +206,7 @@ def create_data_source(body: AgentDataSourceCreateModel) -> AgentDataSourceModel
         "uri": uri,
         "table_schemas": [s.model_dump() for s in schemas],
         "inspected_at": now,
+        "owner_id": agent_auth.current_user_id(),
         "created_at": now,
         "updated_at": now,
     }
@@ -219,6 +225,7 @@ def update_data_source(
     """
     require_enabled()
     record = get_record(source_id)
+    agent_auth.require_owner(record, "data source")
     changes = body.model_dump(mode="json", exclude_none=True)
     if "name" in changes:
         changes["name"] = changes["name"].strip()
@@ -250,6 +257,7 @@ def refresh_schema(source_id: str) -> AgentDataSourceModel:
     """Đọc lại schema (sau khi database đổi cấu trúc; với all_tables là lúc thấy bảng mới)."""
     require_enabled()
     record = get_record(source_id)
+    agent_auth.require_owner(record, "data source")
     schemas = _inspect(
         AgentDataSourceTypeEnum(record["type"]),
         record["uri"],
@@ -275,6 +283,7 @@ def delete_data_source(source_id: str) -> None:
     require_enabled()
     db = agent_db.get_db()
     record = get_record(source_id)
+    agent_auth.require_owner(record, "data source")
     db.agents.update_many(
         {"data_source_ids": record["_id"]},
         {"$pull": {"data_source_ids": record["_id"]}},

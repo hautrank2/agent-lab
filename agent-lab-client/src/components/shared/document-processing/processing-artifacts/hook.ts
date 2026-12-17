@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 
-import { documentProcessingDataApi } from "~/lib/agent-api";
+import {
+  documentFileOpenApi,
+  documentProcessingDataApi,
+} from "~/lib/agent-api";
 import type {
   AgentProcessingArtifactKindType,
   AgentProcessingDataModel,
@@ -12,6 +15,7 @@ export const useProcessingArtifacts = ({ doc, step }: UseProcessingArtifactsProp
   const [offset, setOffset] = useState(0);
   const [data, setData] = useState<AgentProcessingDataModel | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
   const kind: AgentProcessingArtifactKindType =
     step.id === "extract" ? "sections" : step.id === "chunk" ? "chunks" : "vectors";
   const pending = doc.status === "queued" || doc.status === "processing";
@@ -47,5 +51,12 @@ export const useProcessingArtifacts = ({ doc, step }: UseProcessingArtifactsProp
     kind,
     previous: () => setOffset((value) => Math.max(0, value - 5)),
     next: () => setOffset((value) => value + 5),
+    downloadError,
+    downloadOriginal: () => {
+      setDownloadError(null);
+      documentFileOpenApi(doc.id, doc.filename, true).catch((err: unknown) => {
+        setDownloadError(err instanceof Error ? err.message : "Unknown error");
+      });
+    },
   };
 };

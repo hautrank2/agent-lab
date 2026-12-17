@@ -56,6 +56,7 @@ from schemas import (
     AgentLlmProviderEnum,
     AgentMessageCreateModel,
     AgentOverviewModel,
+    AgentOwnerScopeEnum,
     AgentProfileCreateModel,
     AgentProfileModel,
     AgentProfileUpdateModel,
@@ -123,9 +124,13 @@ def dashboard_endpoint(
 
 
 @router.get("/knowledge-bases", response_model=list[AgentKnowledgeBaseModel])
-def list_kbs_endpoint() -> list[AgentKnowledgeBaseModel]:
+def list_kbs_endpoint(
+    scope: AgentOwnerScopeEnum = Query(
+        AgentOwnerScopeEnum.mine, description="mine = của tôi (mặc định), all = của mọi người"
+    ),
+) -> list[AgentKnowledgeBaseModel]:
     """Liệt kê các kho tài liệu."""
-    return common.run(agent_kb.list_kbs)
+    return common.run(agent_kb.list_kbs, scope)
 
 
 @router.post(
@@ -286,9 +291,13 @@ def delete_document_endpoint(document_id: str) -> Response:
 
 
 @router.get("/agents", response_model=list[AgentProfileModel])
-def list_agents_endpoint() -> list[AgentProfileModel]:
+def list_agents_endpoint(
+    scope: AgentOwnerScopeEnum = Query(
+        AgentOwnerScopeEnum.mine, description="mine = của tôi (mặc định), all = của mọi người"
+    ),
+) -> list[AgentProfileModel]:
     """Liệt kê các agent đã cấu hình."""
-    return common.run(agent_profiles.list_agents)
+    return common.run(agent_profiles.list_agents, scope)
 
 
 @router.post("/agents", response_model=AgentProfileModel, status_code=201)
@@ -334,9 +343,13 @@ def ask_agent_endpoint(
 
 
 @router.get("/data-sources", response_model=list[AgentDataSourceModel])
-def list_data_sources_endpoint() -> list[AgentDataSourceModel]:
+def list_data_sources_endpoint(
+    scope: AgentOwnerScopeEnum = Query(
+        AgentOwnerScopeEnum.mine, description="mine = của tôi (mặc định), all = của mọi người"
+    ),
+) -> list[AgentDataSourceModel]:
     """Database ngoài agent được truy vấn. URI chỉ trả bản đã che mật khẩu (`uri_masked`)."""
-    return common.run(agent_data_sources.list_data_sources)
+    return common.run(agent_data_sources.list_data_sources, scope)
 
 
 @router.post("/data-sources/probe", response_model=AgentDataSourceProbeModel)
@@ -388,9 +401,13 @@ def delete_data_source_endpoint(source_id: str) -> Response:
 
 
 @router.get("/drives", response_model=list[AgentDriveModel])
-def list_drives_endpoint() -> list[AgentDriveModel]:
+def list_drives_endpoint(
+    scope: AgentOwnerScopeEnum = Query(
+        AgentOwnerScopeEnum.mine, description="mine = của tôi (mặc định), all = của mọi người"
+    ),
+) -> list[AgentDriveModel]:
     """Tài khoản OneDrive / Google Drive agent được đọc. Không bao giờ trả token."""
-    return common.run(agent_drives.list_drives)
+    return common.run(agent_drives.list_drives, scope)
 
 
 @router.post("/drives", response_model=AgentDriveModel, status_code=201)

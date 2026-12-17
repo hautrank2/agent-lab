@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { PageHeading } from "~/app/_components/page-heading";
 import { RangeField } from "~/app/_components/range-field";
+import { ReadOnlyNotice } from "~/components/shared/owner-scope";
 import { Button } from "~/components/ui/button";
 import { cardVariants } from "~/components/ui/card";
 import { Input } from "~/components/ui/input";
@@ -113,13 +114,14 @@ export const DataSourceEditor = (props: DataSourceEditorProps) => {
         }
         back={{ href: "/data-sources", label: "Data sources" }}
       >
-        {source && (
+        {source?.is_mine && (
           <Button variant="outline" className="hover:text-destructive" onClick={remove}>
             <Trash2 />
             Delete
           </Button>
         )}
       </PageHeading>
+      {source && !source.is_mine && <ReadOnlyNotice what="data source" />}
 
       {loadError && (
         <p className="flex gap-2 text-sm text-destructive">

@@ -19,6 +19,7 @@ from datetime import timedelta
 from types import ModuleType
 
 from schemas import (
+    AgentOwnerScopeEnum,
     AgentDriveAccountEnum,
     AgentDriveCheckModel,
     AgentDriveCheckRequestModel,
@@ -30,6 +31,7 @@ from schemas import (
     AgentDriveUpdateModel,
     AgentDriveItemDto,
 )
+from service import auth as agent_auth
 from service import db as agent_db
 from service import gdrive as agent_gdrive
 from service import onedrive as agent_onedrive
@@ -114,6 +116,7 @@ def _model(record: dict, n_agents: int) -> AgentDriveModel:
         n_agents=n_agents,
         created_at=record["created_at"],
         updated_at=record["updated_at"],
+        **agent_auth.owner_fields(record),
         **{field: record[field] for field in FIELDS if field in record},
     )
 
@@ -131,13 +134,13 @@ def _clean(data: dict, provider: tuple[str, ModuleType]) -> dict:
     return data
 
 
-def list_drives() -> list[AgentDriveModel]:
-    """Liệt kê drive, không kèm token."""
+def list_drives(scope: AgentOwnerScopeEnum) -> list[AgentDriveModel]:
+    """Liệt kê drive (của tôi / tất cả), không kèm token."""
     require_enabled()
     db = agent_db.get_db()
     return [
         _model(r, db.agents.count_documents({"drive_ids": r["_id"]}))
-        for r in db.drives.find().sort("updated_at", -1)
+        for r in db.drives.find(agent_auth.owner_query(scope)).sort("updated_at", -1)
     ]
 
 
@@ -155,7 +158,12 @@ def create_drive(body: AgentDriveCreateModel) -> AgentDriveModel:
     data = body.model_dump(mode="json")
     data = _clean(data, _provider(data))
     now = agent_db.now()
-    record = {**data, "created_at": now, "updated_at": now}
+    record = {
+        **data,
+        "owner_id": agent_auth.current_user_id(),
+        "created_at": now,
+        "updated_at": now,
+    }
     result = agent_db.get_db().drives.insert_one(record)
     return get_drive(str(result.inserted_id))
 
@@ -163,6 +171,7 @@ def create_drive(body: AgentDriveCreateModel) -> AgentDriveModel:
 def update_drive(drive_id: str, body: AgentDriveUpdateModel) -> AgentDriveModel:
     """Đổi loại tài khoản / app thì xoá token cũ, phải đăng nhập lại."""
     record = _get_record(drive_id)
+    agent_auth.require_owner(record, "drive")
     changes = _clean(body.model_dump(mode="json", exclude_none=True), _provider(record))
     update: dict = {"$set": {**changes, "updated_at": agent_db.now()}}
     if any(f in changes and changes[f] != record.get(f) for f in _LOGIN_FIELDS):
@@ -175,6 +184,7 @@ def update_drive(drive_id: str, body: AgentDriveUpdateModel) -> AgentDriveModel:
 def delete_drive(drive_id: str) -> None:
     """Xoá drive (kèm token) và gỡ nó khỏi mọi agent. File trên drive không bị đụng tới."""
     record = _get_record(drive_id)
+    agent_auth.require_owner(record, "drive")
     db = agent_db.get_db()
     db.agents.update_many(
         {"drive_ids": record["_id"]}, {"$pull": {"drive_ids": record["_id"]}}
@@ -186,6 +196,7 @@ def delete_drive(drive_id: str) -> None:
 def start_sign_in(drive_id: str) -> AgentDriveSignInModel:
     """Bắt đầu đăng nhập; bí mật của lượt này (device code / PKCE) giữ lại ở server."""
     record = _get_record(drive_id)
+    agent_auth.require_owner(record, "drive")
     if _provider(record)[1] is agent_gdrive:
         state = secrets.token_urlsafe(32)
         verifier = secrets.token_urlsafe(64)
@@ -255,6 +266,7 @@ def poll_sign_in(drive_id: str) -> AgentDriveSignInStatusModel:
         ValueError: chưa bắt đầu đăng nhập, bị từ chối hoặc mã hết hạn
     """
     record = _get_record(drive_id)
+    agent_auth.require_owner(record, "drive")
     if _provider(record)[1] is agent_gdrive:
         # Google tự gọi lại server (`finish_google_sign_in`), ở đây chỉ xem đã xong chưa.
         sign_in = record.get("sign_in")
@@ -397,6 +409,7 @@ def read(drive_id: str, url: str, path: str = "") -> AgentDriveItemDto:
 
 def check_link(drive_id: str, body: AgentDriveCheckRequestModel) -> AgentDriveCheckModel:
     """Mở thử một link để biết tài khoản đọc được không, không cần gọi LLM."""
+    agent_auth.require_owner(_get_record(drive_id), "drive")
     item = read(drive_id, body.url.strip())
     return AgentDriveCheckModel(
         name=item.name,
