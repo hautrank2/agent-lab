@@ -17,6 +17,8 @@ import type {
   AgentDocumentReaderModel,
   AgentDocumentVectorsModel,
   AgentDocumentModel,
+  AgentUrlDocumentCreateModel,
+  AgentUrlSyncResultModel,
   AgentDriveCheckModel,
   AgentDriveInputModel,
   AgentDriveModel,
@@ -189,6 +191,12 @@ export const documentUploadApi = async (
   const res = await request(`/knowledge-bases/${kbId}/documents`, { method: "POST", body: fd });
   return (await res.json()) as AgentUploadResultModel;
 };
+
+export const documentAddUrlApi = (kbId: string, body: AgentUrlDocumentCreateModel) =>
+  sendJson<AgentDocumentModel>("POST", `/knowledge-bases/${kbId}/documents/url`, body);
+
+export const documentSyncApi = (id: string) =>
+  sendJson<AgentUrlSyncResultModel>("POST", `/documents/${id}/sync`, {});
 
 export const documentGetApi = (id: string, signal?: AbortSignal) =>
   getJson<AgentDocumentModel>(`/documents/${id}`, signal);

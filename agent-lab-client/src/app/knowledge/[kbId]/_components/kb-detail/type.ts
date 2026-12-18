@@ -12,5 +12,6 @@ export type DocumentRowProps = {
   busy: boolean;
   onView: () => void;
   onReindex: () => void;
+  onSync: () => void;
   onDelete: () => void;
 };

@@ -31,6 +31,7 @@ Backend cho RAG Studio: **knowledge base** (kho tài liệu) → **chunk + vecto
 | `AGENT_URL`, `AGENT_MODEL` | | LLM local (Ollama): địa chỉ gốc của server (vd `http://localhost:11434`, tự thêm `/v1`) và model mặc định |
 | `CUSTOM_API_KEY` | | Key cho LLM bên ngoài (provider `custom`) nếu server đó cần — key không bao giờ nhận từ client |
 | `AGENT_DATA_SOURCES` | *(tắt)* | `1` = bật data source. Tắt thì mọi endpoint `/data-sources` trả `403` và agent bỏ qua data source đã gắn. Mọi tài khoản đã đăng nhập đều dùng được; URI database lưu ở server |
+| `AGENT_URL_DOCS_ALLOW_PRIVATE` | *(tắt)* | `1` = tài liệu URL được tải qua `http` và tới địa chỉ nội bộ (localhost, LAN). Chỉ bật trên máy dev |
 | `AGENT_ONEDRIVE` | *(tắt)* | `1` = bật Drive. Tắt thì mọi endpoint `/drives` trả `403` và agent bỏ qua drive đã gắn. Chỉ bật trên server không public |
 | `ONEDRIVE_CLIENT_ID` | — | Application (client) ID mặc định cho drive không nhập riêng |
 | `AUTH_SESSION_DAYS` | `7` | Thời hạn một phiên đăng nhập (token) |
@@ -42,7 +43,8 @@ Backend cho RAG Studio: **knowledge base** (kho tài liệu) → **chunk + vecto
 knowledge_bases  {name, description, embedding_model, chunk_size, chunk_overlap, revision, created_at, updated_at}
 documents        {kb_id, filename, ext, size, content_hash, status, error, n_pages, n_chars, n_chunks,
                   embedding_model, chunk_size, chunk_overlap, processing_ms,
-                  storage_key: "knowledge_base/<kb_id>/<doc_id><ext>" (khoá file gốc trong storage), ...}
+                  storage_key: "knowledge_base/<kb_id>/<doc_id><ext>" (khoá file gốc trong storage),
+                  source: upload|url, source_url, last_synced_at, last_sync_error, ...}
 chunks           {kb_id, document_id, index, page, text, n_chars, embedding_model,
                   vectors: {bge_m3: [1024 số]} | {e5_small: [384 số]}}
 agents           {name, description, color, provider, model, base_url, system_prompt, temperature,
@@ -162,6 +164,8 @@ Mỗi dòng gồm `provider`, `model`, `category`, `stats`.
 |--------|------|--------|
 | GET | `/knowledge-bases/{id}/documents` | `Document[]` mới nhất trước |
 | POST | `/knowledge-bases/{id}/documents` | `202 {documents, skipped}` — field `files` lặp cho mỗi file |
+| POST | `/knowledge-bases/{id}/documents/url` | Body `{url, filename?}` → `202 Document` (`source: "url"`). Xem [Tài liệu từ URL](#tài-liệu-từ-url) |
+| POST | `/documents/{id}/sync` | `{document, changed}` — tải lại URL; `changed=false` khi nội dung không đổi |
 | GET | `/documents/{id}` | `Document` — trạng thái và `processing_steps`, không đọc lại file hoặc tải vector; dùng để poll tiến độ |
 | GET | `/documents/{id}/processing-data?kind=sections&offset=0&limit=5` | `{document_id, run_id, kind, offset, limit, total, items[]}` — nội dung thật của lần xử lý hiện tại, có phân trang; `kind=sections\|chunks\|vectors`, `offset>=0`, `1<=limit<=20` |
 | GET | `/documents/{id}/chunks` | `{document, chunks[], pipeline}` — mỗi chunk có `overlap_chars` + `vector {dim, norm, preview[32]}`; `pipeline` gồm `storage_backend`, `storage_key`, `storage_location` (đường dẫn hoặc `r2://bucket/key`), các section sau khi tách chữ, model / field vector |
@@ -178,6 +182,29 @@ curl -F "files=@chinh-sach.pdf" -F "files=@ghi-chu.md" \
 ```
 
 File bị bỏ qua (kèm `reason`): đuôi không phải pdf/docx/xlsx/txt/md, rỗng, > 20MB, hoặc trùng nội dung với tài liệu đã có trong kho. Tối đa 20 file mỗi lần.
+
+### Tài liệu từ URL
+
+Server tải URL rồi xử lý như file upload (tách chữ → chunk → embedding). Dùng khi nguồn
+thông tin nằm ở nơi khác và thay đổi theo thời gian, ví dụ `https://<portfolio>/ai/profile.md`.
+
+- **Thêm:** `POST /knowledge-bases/{id}/documents/url` `{url, filename?}`. Tên file lấy từ
+  `filename`, hoặc đoạn cuối của path; thiếu đuôi hỗ trợ thì đoán theo `Content-Type`
+  (`text/markdown` → `.md`, `text/plain` → `.txt`, pdf, docx, xlsx). Trang HTML không nhận.
+- **Sync:** `POST /documents/{id}/sync`. Giữ nguyên document id. Nội dung đổi (sha256 khác)
+  → ghi đè file gốc, xoá chunk cũ, xử lý lại (`changed: true`, status `queued`). Không đổi →
+  chỉ cập nhật `last_synced_at` (`changed: false`), không gọi embedding.
+- Tải lỗi → `400`, lỗi được ghi vào `last_sync_error` và **chunk cũ được giữ nguyên**.
+  Sync tài liệu upload, hoặc tài liệu đang `queued` / `processing` → `400`.
+- Chỉ chủ kho được thêm / sync (`403`).
+- An toàn: chỉ `https` tới địa chỉ công khai, kiểm tra lại sau mỗi lần chuyển hướng; tối đa
+  20MB, timeout 20 giây. Máy dev muốn tải từ `http://localhost` đặt `AGENT_URL_DOCS_ALLOW_PRIVATE=1`.
+
+```bash
+curl -X POST -H "Authorization: Bearer <token>" -H "Content-Type: application/json" \
+  -d '{"url": "https://example.com/ai/profile.md"}' \
+  http://localhost:8100/api/knowledge-bases/<kb_id>/documents/url
+```
 
 `Document.processing_steps` là danh sách tiến độ thực của lần xử lý hiện tại:
 `read` → `extract` → `chunk` → `embed` → `store`. Mỗi bước có `id`, `title`,

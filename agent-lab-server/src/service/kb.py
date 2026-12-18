@@ -70,7 +70,8 @@ def _check_chunking(chunk_size: int, chunk_overlap: int) -> None:
 # ======================= Chuyển bản ghi → model =======================
 
 
-def _document_model(doc: dict) -> AgentDocumentModel:
+def document_model(doc: dict) -> AgentDocumentModel:
+    """Bản ghi tài liệu → model trả client."""
     return AgentDocumentModel(
         id=str(doc["_id"]),
         kb_id=str(doc["kb_id"]),
@@ -89,6 +90,10 @@ def _document_model(doc: dict) -> AgentDocumentModel:
         processing_ms=doc.get("processing_ms"),
         processing_steps=doc.get("processing_steps", []),
         processing_run_id=doc.get("processing_run_id"),
+        source=doc.get("source", "upload"),
+        source_url=doc.get("source_url"),
+        last_synced_at=doc.get("last_synced_at"),
+        last_sync_error=doc.get("last_sync_error"),
         created_at=doc["created_at"],
         updated_at=doc["updated_at"],
     )
@@ -125,14 +130,16 @@ def _kb_model(kb: dict, stats: dict) -> AgentKnowledgeBaseModel:
     )
 
 
-def _get_kb(kb_id: str) -> dict:
+def get_kb_record(kb_id: str) -> dict:
+    """Bản ghi kho nội bộ hoặc NotFoundError."""
     db = agent_db.get_db()
     return agent_db.find_or_404(
         db.knowledge_bases, agent_db.oid(kb_id, "Knowledge base"), "Knowledge base"
     )
 
 
-def _get_document(doc_id: str) -> dict:
+def get_document_record(doc_id: str) -> dict:
+    """Bản ghi tài liệu nội bộ hoặc NotFoundError."""
     db = agent_db.get_db()
     return agent_db.find_or_404(
         db.documents, agent_db.oid(doc_id, "Document"), "Document"
@@ -155,7 +162,7 @@ def list_kbs(scope: AgentOwnerScopeEnum) -> list[AgentKnowledgeBaseModel]:
 
 def get_kb(kb_id: str) -> AgentKnowledgeBaseModel:
     """Đọc thông tin và thống kê của một kho."""
-    kb = _get_kb(kb_id)
+    kb = get_kb_record(kb_id)
     return _kb_model(kb, _kb_stats([kb["_id"]])[kb["_id"]])
 
 
@@ -181,7 +188,7 @@ def update_kb(
 ) -> AgentKnowledgeBaseUpdateResultModel:
     """Cập nhật kho và xếp lại tài liệu khi cấu hình xử lý đổi."""
     db = agent_db.get_db()
-    kb = _get_kb(kb_id)
+    kb = get_kb_record(kb_id)
     agent_auth.require_owner(kb, "knowledge base")
     changes = body.model_dump(mode="json", exclude_none=True)
     if "embedding_model" in changes:
@@ -230,7 +237,7 @@ def update_kb(
 def delete_kb(kb_id: str) -> None:
     """Xoá kho, dữ liệu liên quan và gỡ tham chiếu trên agent."""
     db = agent_db.get_db()
-    kb = _get_kb(kb_id)
+    kb = get_kb_record(kb_id)
     agent_auth.require_owner(kb, "knowledge base")
     db.chunks.delete_many({"kb_id": kb["_id"]})
     db.documents.delete_many({"kb_id": kb["_id"]})
@@ -246,16 +253,61 @@ def delete_kb(kb_id: str) -> None:
 
 def list_documents(kb_id: str) -> list[AgentDocumentModel]:
     """Liệt kê tài liệu và trạng thái xử lý của kho."""
-    kb = _get_kb(kb_id)
+    kb = get_kb_record(kb_id)
     cursor = (
         agent_db.get_db().documents.find({"kb_id": kb["_id"]}).sort("created_at", -1)
     )
-    return [_document_model(doc) for doc in cursor]
+    return [document_model(doc) for doc in cursor]
 
 
 def get_document(doc_id: str) -> AgentDocumentModel:
     """Đọc trạng thái và tiến độ đã lưu, không tách lại file hoặc tải vector."""
-    return _document_model(_get_document(doc_id))
+    return document_model(get_document_record(doc_id))
+
+
+def insert_document(kb: dict, filename: str, raw: bytes, **extra: object) -> dict:
+    """
+    Tạo bản ghi `queued`, lưu file gốc và xếp hàng xử lý nền (upload và tài liệu URL).
+
+    Raises:
+        DuplicateKeyError: kho đã có tài liệu cùng nội dung
+    """
+    db = agent_db.get_db()
+    doc_id = ObjectId()
+    now = agent_db.now()
+    record = {
+        "_id": doc_id,
+        "kb_id": kb["_id"],
+        "filename": filename,
+        "ext": Path(filename).suffix.lower(),
+        "size": len(raw),
+        "content_hash": hashlib.sha256(raw).hexdigest(),
+        "status": AgentDocumentStatusEnum.queued.value,
+        "error": None,
+        "n_pages": None,
+        "n_chars": 0,
+        "n_chunks": 0,
+        "embedding_model": None,
+        "chunk_size": None,
+        "chunk_overlap": None,
+        "processing_ms": None,
+        "storage_key": None,
+        "created_at": now,
+        "updated_at": now,
+        **extra,
+    }
+    db.documents.insert_one(record)
+    key = agent_storage.make_key(kb["_id"], doc_id, record["ext"])
+    try:
+        agent_storage.save(key, raw)
+    except Exception:
+        # Không lưu được file gốc → bỏ bản ghi để không có tài liệu treo ở `queued`.
+        db.documents.delete_one({"_id": doc_id})
+        raise
+    db.documents.update_one({"_id": doc_id}, {"$set": {"storage_key": key}})
+    record["storage_key"] = key
+    agent_pipeline.enqueue(doc_id)
+    return record
 
 
 def upload_documents(
@@ -266,8 +318,7 @@ def upload_documents(
 
     File lỗi (định dạng lạ, rỗng, quá lớn, trùng nội dung trong kho) bị bỏ qua kèm lý do.
     """
-    db = agent_db.get_db()
-    kb = _get_kb(kb_id)
+    kb = get_kb_record(kb_id)
     agent_auth.require_owner(kb, "knowledge base")
     if len(files) > MAX_FILES:
         raise ValueError(f"Upload at most {MAX_FILES} files at once")
@@ -294,30 +345,8 @@ def upload_documents(
             )
             continue
 
-        doc_id = ObjectId()
-        now = agent_db.now()
-        record = {
-            "_id": doc_id,
-            "kb_id": kb["_id"],
-            "filename": filename,
-            "ext": ext,
-            "size": len(raw),
-            "content_hash": hashlib.sha256(raw).hexdigest(),
-            "status": AgentDocumentStatusEnum.queued.value,
-            "error": None,
-            "n_pages": None,
-            "n_chars": 0,
-            "n_chunks": 0,
-            "embedding_model": None,
-            "chunk_size": None,
-            "chunk_overlap": None,
-            "processing_ms": None,
-            "storage_key": None,
-            "created_at": now,
-            "updated_at": now,
-        }
         try:
-            db.documents.insert_one(record)
+            record = insert_document(kb, filename, raw)
         except DuplicateKeyError:
             skipped.append(
                 AgentUploadSkipModel(
@@ -325,17 +354,7 @@ def upload_documents(
                 )
             )
             continue
-        key = agent_storage.make_key(kb["_id"], doc_id, ext)
-        try:
-            agent_storage.save(key, raw)
-        except Exception:
-            # Không lưu được file gốc → bỏ bản ghi để không có tài liệu treo ở `queued`.
-            db.documents.delete_one({"_id": doc_id})
-            raise
-        db.documents.update_one({"_id": doc_id}, {"$set": {"storage_key": key}})
-        record["storage_key"] = key
-        agent_pipeline.enqueue(doc_id)
-        accepted.append(_document_model(record))
+        accepted.append(document_model(record))
 
     return AgentUploadResultModel(documents=accepted, skipped=skipped)
 
@@ -345,7 +364,7 @@ def document_chunks(doc_id: str) -> AgentDocumentChunksModel:
     Các chunk đã tạo của một tài liệu, kèm cách tài liệu đi qua pipeline:
     file gốc lưu ở đâu → tách thành section nào → chunk (overlap) → vector.
     """
-    doc = _get_document(doc_id)
+    doc = get_document_record(doc_id)
 
     # Bước 1 — file gốc: đọc lại để cho thấy các section sau khi tách chữ.
     key = doc.get("storage_key")
@@ -422,7 +441,7 @@ def document_chunks(doc_id: str) -> AgentDocumentChunksModel:
         spec = agent_embedding.EMBEDDING_SPECS[model]
         vector_field = agent_db.vector_path(model)
     return AgentDocumentChunksModel(
-        document=_document_model(doc),
+        document=document_model(doc),
         chunks=chunks,
         pipeline=AgentDocumentPipelineModel(
             storage_backend=agent_storage.backend_name(),
@@ -448,7 +467,7 @@ def document_file(doc_id: str) -> AgentDocumentFileDto:
     Raises:
         NotFoundError: không có tài liệu, hoặc file gốc không còn trong storage
     """
-    doc = _get_document(doc_id)
+    doc = get_document_record(doc_id)
     key = doc.get("storage_key")
     try:
         if not key:
@@ -471,7 +490,7 @@ def document_preview(doc_id: str) -> AgentDocumentPreviewModel:
 
 def document_vectors(doc_id: str) -> AgentDocumentVectorsModel:
     """Toàn bộ vector đã lưu của một tài liệu, theo thứ tự chunk."""
-    doc = _get_document(doc_id)
+    doc = get_document_record(doc_id)
     model_value = doc.get("embedding_model")
     model = AgentEmbeddingModelEnum(model_value) if model_value else None
     cursor = (
@@ -503,8 +522,8 @@ def document_vectors(doc_id: str) -> AgentDocumentVectorsModel:
 def reindex_document(doc_id: str) -> AgentDocumentModel:
     """Xử lý lại một tài liệu từ file gốc với cấu hình hiện tại của kho."""
     db = agent_db.get_db()
-    doc = _get_document(doc_id)
-    agent_auth.require_owner(_get_kb(str(doc["kb_id"])), "knowledge base")
+    doc = get_document_record(doc_id)
+    agent_auth.require_owner(get_kb_record(str(doc["kb_id"])), "knowledge base")
     if doc["status"] in (
         AgentDocumentStatusEnum.queued.value,
         AgentDocumentStatusEnum.processing.value,
@@ -527,14 +546,14 @@ def reindex_document(doc_id: str) -> AgentDocumentModel:
     )
     agent_pipeline.bump_revision(doc["kb_id"])
     agent_pipeline.enqueue(doc["_id"])
-    return _document_model(_get_document(doc_id))
+    return document_model(get_document_record(doc_id))
 
 
 def delete_document(doc_id: str) -> None:
     """Xoá tài liệu, file gốc và chunk, cập nhật revision kho."""
     db = agent_db.get_db()
-    doc = _get_document(doc_id)
-    agent_auth.require_owner(_get_kb(str(doc["kb_id"])), "knowledge base")
+    doc = get_document_record(doc_id)
+    agent_auth.require_owner(get_kb_record(str(doc["kb_id"])), "knowledge base")
     db.documents.delete_one({"_id": doc["_id"]})
     db.chunks.delete_many({"document_id": doc["_id"]})
     db.ingestion_artifacts.delete_many({"document_id": doc["_id"]})
@@ -547,7 +566,7 @@ def delete_document(doc_id: str) -> None:
 
 def search_kb(kb_id: str, body: AgentSearchRequestModel) -> AgentRetrievalModel:
     """Tìm chunk liên quan trong một kho, không gọi LLM."""
-    kb = _get_kb(kb_id)
+    kb = get_kb_record(kb_id)
     return agent_retrieval.search(
         agent_db.get_db(), [kb], body.query, body.top_k, body.min_score
     )

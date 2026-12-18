@@ -8,7 +8,9 @@ import {
   CircleAlert,
   Clock,
   Eye,
+  CloudDownload,
   FileText,
+  Link2,
   Pencil,
   RefreshCw,
   Trash2,
@@ -20,6 +22,7 @@ import { DocumentProcessing } from "~/components/shared/document-processing";
 import { FileDropzone } from "~/components/shared/file-dropzone";
 import { ReadOnlyNotice } from "~/components/shared/owner-scope";
 import { Button } from "~/components/ui/button";
+import { Input } from "~/components/ui/input";
 import { cardVariants } from "~/components/ui/card";
 import { Spinner } from "~/components/ui/spinner";
 import { formatBytes, formatDateTime, formatMs } from "~/lib/format";
@@ -37,7 +40,7 @@ const statusData = {
 } as const;
 
 /** Một dòng tài liệu: trạng thái xử lý, số liệu, hành động. */
-const DocumentRow = ({ doc, kb, busy, onView, onReindex, onDelete }: DocumentRowProps) => {
+const DocumentRow = ({ doc, kb, busy, onView, onReindex, onSync, onDelete }: DocumentRowProps) => {
   const status = statusData[doc.status];
   const StatusIcon = status.icon;
   const working = doc.status === "queued" || doc.status === "processing";
@@ -58,7 +61,11 @@ const DocumentRow = ({ doc, kb, busy, onView, onReindex, onDelete }: DocumentRow
       className="studio-document-row grid gap-2 border-b border-border px-4 py-3 last:border-b-0 sm:grid-cols-[minmax(0,1fr)_9rem_auto] sm:items-center"
     >
       <div className="flex min-w-0 items-start gap-3">
-        <FileText className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+        {doc.source === "url" ? (
+          <Link2 className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+        ) : (
+          <FileText className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+        )}
         <div className="grid min-w-0 gap-0.5">
           <span className="truncate text-sm font-medium" title={doc.filename}>
             {doc.filename}
@@ -74,6 +81,25 @@ const DocumentRow = ({ doc, kb, busy, onView, onReindex, onDelete }: DocumentRow
             {" · "}
             {formatDateTime(doc.created_at)}
           </span>
+          {doc.source === "url" && doc.source_url && (
+            <span className="studio-document-source truncate text-xs text-muted-foreground">
+              <a
+                href={doc.source_url}
+                target="_blank"
+                rel="noreferrer"
+                className="underline-offset-2 hover:underline"
+                title={doc.source_url}
+              >
+                {doc.source_url}
+              </a>
+              {doc.last_synced_at && ` · synced ${formatDateTime(doc.last_synced_at)}`}
+            </span>
+          )}
+          {doc.last_sync_error && (
+            <span className="text-xs text-destructive">
+              Last sync failed: {doc.last_sync_error} (old chunks are kept)
+            </span>
+          )}
           {doc.error && <span className="text-xs text-destructive">{doc.error}</span>}
           {stale && (
             <span className="text-xs text-amber-600">
@@ -107,6 +133,19 @@ const DocumentRow = ({ doc, kb, busy, onView, onReindex, onDelete }: DocumentRow
         >
           <Eye />
         </Button>
+        {doc.source === "url" && kb.is_mine && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-8"
+            aria-label={`Sync ${doc.filename} from its URL`}
+            title="Sync from URL"
+            disabled={working || busy}
+            onClick={onSync}
+          >
+            <CloudDownload />
+          </Button>
+        )}
         <Button
           variant="ghost"
           size="icon"
@@ -157,6 +196,11 @@ export const KbDetail = (props: KbDetailProps) => {
     notice,
     busyId,
     upload,
+    sourceUrl,
+    setSourceUrl,
+    addingUrl,
+    addUrl,
+    sync,
     editing,
     setEditing,
     saveKb,
@@ -250,6 +294,29 @@ export const KbDetail = (props: KbDetailProps) => {
           className="border-border bg-card py-8"
         />
 
+        {kb.is_mine && (
+          <form
+            className="studio-kb-url-form flex flex-col gap-2 sm:flex-row"
+            onSubmit={(event) => {
+              event.preventDefault();
+              addUrl();
+            }}
+          >
+            <Input
+              type="url"
+              value={sourceUrl}
+              onChange={(event) => setSourceUrl(event.target.value)}
+              placeholder="https://example.com/ai/profile.md"
+              aria-label="Document URL"
+              disabled={addingUrl}
+            />
+            <Button type="submit" variant="outline" disabled={addingUrl || !sourceUrl.trim()}>
+              {addingUrl ? <Spinner /> : <Link2 />}
+              Add from URL
+            </Button>
+          </form>
+        )}
+
         {notice && <p className="text-sm text-primary">{notice}</p>}
         {uploadSkipped.map((skip) => (
           <p key={skip.filename} className="text-xs text-destructive">
@@ -275,6 +342,7 @@ export const KbDetail = (props: KbDetailProps) => {
                 busy={busyId === doc.id}
                 onView={() => openViewer(doc)}
                 onReindex={() => reindex(doc)}
+                onSync={() => sync(doc)}
                 onDelete={() => deleteDocument(doc)}
               />
             ))}

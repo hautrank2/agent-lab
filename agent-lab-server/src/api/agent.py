@@ -65,6 +65,8 @@ from schemas import (
     AgentRetrievalModel,
     AgentSearchRequestModel,
     AgentUploadResultModel,
+    AgentUrlDocumentCreateModel,
+    AgentUrlSyncResultModel,
 )
 from service.rag import chat as agent_chat
 from service.rag import ag_ui as agent_ag_ui
@@ -78,6 +80,7 @@ from service import lab as agent_lab
 from service import llm as agent_llm
 from service import profiles as agent_profiles
 from service import processing as agent_processing
+from service import url_documents as agent_url_documents
 
 router = APIRouter(tags=["agent"], responses=common.ERROR_RESPONSES)
 
@@ -199,6 +202,27 @@ def upload_documents_endpoint(
     hỏi lại danh sách tài liệu để theo dõi `status`.
     """
     return common.run(agent_kb.upload_documents, kb_id, common.read_uploads(files))
+
+
+@router.post(
+    "/knowledge-bases/{kb_id}/documents/url",
+    response_model=AgentDocumentModel,
+    status_code=202,
+)
+def add_url_document_endpoint(
+    kb_id: str, body: AgentUrlDocumentCreateModel
+) -> AgentDocumentModel:
+    """
+    Tải một URL (https) và thêm thành tài liệu của kho; xử lý nền như upload.
+    Sau này bấm Sync (`POST /documents/{id}/sync`) để tải lại khi nguồn đổi.
+    """
+    return common.run(agent_url_documents.add_url_document, kb_id, body)
+
+
+@router.post("/documents/{document_id}/sync", response_model=AgentUrlSyncResultModel)
+def sync_document_endpoint(document_id: str) -> AgentUrlSyncResultModel:
+    """Tải lại URL của tài liệu; nội dung đổi thì xử lý lại, không đổi thì bỏ qua."""
+    return common.run(agent_url_documents.sync_document, document_id)
 
 
 @router.get("/documents/{document_id}", response_model=AgentDocumentModel)

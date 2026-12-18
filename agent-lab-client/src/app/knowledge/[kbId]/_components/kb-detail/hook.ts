@@ -1,10 +1,12 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
+  documentAddUrlApi,
   documentChunksApi,
   documentDeleteApi,
   documentListApi,
   documentReindexApi,
+  documentSyncApi,
   documentUploadApi,
   kbDeleteApi,
   kbGetApi,
@@ -36,6 +38,8 @@ export const useKbDetail = ({ kbId }: UseKbDetailProps) => {
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [sourceUrl, setSourceUrl] = useState("");
+  const [addingUrl, setAddingUrl] = useState(false);
 
   const [editing, setEditing] = useState(false);
   const [viewing, setViewing] = useState<AgentDocumentModel | null>(null);
@@ -91,6 +95,40 @@ export const useKbDetail = ({ kbId }: UseKbDetailProps) => {
         refresh();
       } finally {
         setUploading(false);
+      }
+    });
+
+  const addUrl = () =>
+    run(async () => {
+      const url = sourceUrl.trim();
+      if (!url) return;
+      setAddingUrl(true);
+      setNotice(null);
+      try {
+        const doc = await documentAddUrlApi(kbId, { url });
+        setSourceUrl("");
+        setNotice(`Fetched ${doc.filename}, processing in the background.`);
+        refresh();
+      } finally {
+        setAddingUrl(false);
+      }
+    });
+
+  const sync = (doc: AgentDocumentModel) =>
+    run(async () => {
+      setBusyId(doc.id);
+      setNotice(null);
+      try {
+        const result = await documentSyncApi(doc.id);
+        setNotice(
+          result.changed
+            ? `${doc.filename} changed at the source, reprocessing.`
+            : `${doc.filename} is up to date.`
+        );
+      } finally {
+        setBusyId(null);
+        // Sync lỗi vẫn ghi `last_sync_error` lên tài liệu → tải lại để hiển thị.
+        refresh();
       }
     });
 
@@ -162,6 +200,11 @@ export const useKbDetail = ({ kbId }: UseKbDetailProps) => {
     notice,
     busyId,
     upload,
+    sourceUrl,
+    setSourceUrl,
+    addingUrl,
+    addUrl,
+    sync,
     editing,
     setEditing,
     saveKb,

@@ -107,7 +107,7 @@ export const PerformanceDashboard = () => {
               <h2 className="flex items-center gap-2 font-semibold"><ChartNoAxesCombined className="size-4 text-primary" /> So sánh model</h2>
               <span className="text-xs text-muted-foreground">Thời gian TB · thấp hơn là nhanh hơn</span>
             </div>
-            <div className="mt-6 grid max-h-96 gap-5 overflow-y-auto">
+            <div className="mt-6 grid gap-5">
               {rankedModels.map((row, index) => (
                 <div key={`${row.provider}/${row.model}`} className="grid gap-2">
                   <div className="flex items-center justify-between gap-4 text-sm">

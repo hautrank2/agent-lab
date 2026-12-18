@@ -255,8 +255,23 @@ export type AgentDocumentModel = {
   processing_ms: number | null;
   processing_steps: AgentIngestionStepModel[];
   processing_run_id: string | null;
+  /** "upload" = file gửi lên; "url" = server tải từ `source_url`, bấm Sync để tải lại. */
+  source: AgentDocumentSourceType;
+  source_url: string | null;
+  last_synced_at: string | null;
+  last_sync_error: string | null;
   created_at: string;
   updated_at: string;
+};
+
+export type AgentDocumentSourceType = "upload" | "url";
+
+export type AgentUrlDocumentCreateModel = { url: string; filename?: string };
+
+export type AgentUrlSyncResultModel = {
+  document: AgentDocumentModel;
+  /** false = nội dung không đổi, server không xử lý lại. */
+  changed: boolean;
 };
 
 export type AgentUploadSkipModel = { filename: string; reason: string };

@@ -34,7 +34,8 @@ export const MessageItem = ({ message, agent, copied, onCopy }: MessageItemProps
   return (
     <div className="studio-qa-assistant flex gap-3" data-message-id={message.id}>
       <AgentAvatar name={agent?.name ?? "?"} icon={agent?.icon} color={agent?.color ?? "sky"} size="sm" className="mt-1" />
-      <div className="grid min-w-0 flex-1 gap-3">
+      {/* minmax(0,1fr): cột auto sẽ giãn theo query/tên file dài trong các summary truncate. */}
+      <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)] gap-3">
         {message.content ? (
           <div className="studio-qa-answer wrap-break-word font-[family-name:var(--qa-font)] text-[length:var(--qa-font-size)] leading-[var(--qa-line-height)]">
             <AnswerText

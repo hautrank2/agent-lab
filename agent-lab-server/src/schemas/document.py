@@ -7,6 +7,8 @@ from pydantic import BaseModel, Field
 from schemas.enums import AgentDocumentStatusEnum, AgentEmbeddingModelEnum
 
 AgentProcessingArtifactKindType = Literal["sections", "chunks", "vectors"]
+# Nguồn của tài liệu: file upload, hoặc URL được tải lại khi bấm Sync.
+AgentDocumentSourceType = Literal["upload", "url"]
 
 
 class AgentProcessingArtifactModel(BaseModel):
@@ -62,8 +64,25 @@ class AgentDocumentModel(BaseModel):
     processing_ms: float | None
     processing_steps: list[AgentIngestionStepModel] = Field(default_factory=list)
     processing_run_id: str | None = None
+    source: AgentDocumentSourceType = "upload"
+    source_url: str | None = None
+    last_synced_at: datetime | None = None
+    last_sync_error: str | None = None
     created_at: datetime
     updated_at: datetime
+
+
+class AgentUrlDocumentCreateModel(BaseModel):
+    """Thêm tài liệu lấy từ một URL công khai (https)."""
+    url: str = Field(..., min_length=8, max_length=2000)
+    filename: str = Field(
+        "", max_length=200, description="Rỗng = lấy từ URL; đuôi file quyết định cách tách chữ"
+    )
+
+
+class AgentUrlSyncResultModel(BaseModel):
+    document: AgentDocumentModel
+    changed: bool = Field(description="False = nội dung không đổi, không xử lý lại")
 
 
 class AgentUploadSkipModel(BaseModel):
