@@ -29,6 +29,7 @@ import { formatBytes, formatDateTime, formatMs } from "~/lib/format";
 import { cn } from "~/lib/utils";
 import { DocumentViewer } from "../document-viewer";
 import { KbSearch } from "../kb-search";
+import { KbSyncHook } from "../kb-sync-hook";
 import { useKbDetail } from "./hook";
 import type { DocumentRowProps, KbDetailProps } from "./type";
 
@@ -315,6 +316,10 @@ export const KbDetail = (props: KbDetailProps) => {
               Add from URL
             </Button>
           </form>
+        )}
+
+        {kb.is_mine && documents.some((doc) => doc.source === "url") && (
+          <KbSyncHook kbId={kb.id} enabled={kb.sync_hook_enabled} />
         )}
 
         {notice && <p className="text-sm text-primary">{notice}</p>}

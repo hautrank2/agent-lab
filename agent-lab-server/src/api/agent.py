@@ -46,7 +46,10 @@ from schemas import (
     AgentDocumentPreviewModel,
     AgentDocumentReaderModel,
     AgentDocumentModel,
+    AgentEmbedCreateModel,
+    AgentEmbedModel,
     AgentEmbedRequestModel,
+    AgentEmbedUpdateModel,
     AgentEmbedResultModel,
     AgentKnowledgeBaseCreateModel,
     AgentKnowledgeBaseModel,
@@ -64,6 +67,7 @@ from schemas import (
     AgentProcessingDataModel,
     AgentRetrievalModel,
     AgentSearchRequestModel,
+    AgentSyncHookModel,
     AgentUploadResultModel,
     AgentUrlDocumentCreateModel,
     AgentUrlSyncResultModel,
@@ -72,6 +76,7 @@ from service.rag import chat as agent_chat
 from service.rag import ag_ui as agent_ag_ui
 from service import config as agent_config
 from service import dashboard as agent_dashboard
+from service import embeds as agent_embeds
 from service import data_sources as agent_data_sources
 from service import drives as agent_drives
 from service import kb as agent_kb
@@ -219,6 +224,24 @@ def add_url_document_endpoint(
     return common.run(agent_url_documents.add_url_document, kb_id, body)
 
 
+@router.post(
+    "/knowledge-bases/{kb_id}/sync-hook", response_model=AgentSyncHookModel, status_code=201
+)
+def create_sync_hook_endpoint(kb_id: str) -> AgentSyncHookModel:
+    """
+    Tạo (hoặc đổi) secret webhook sync của kho; secret chỉ hiện một lần.
+    Gọi `POST /api/public/kb-sync/<secret>` để sync mọi tài liệu URL của kho.
+    """
+    return common.run(agent_url_documents.create_sync_hook, kb_id)
+
+
+@router.delete("/knowledge-bases/{kb_id}/sync-hook", status_code=204)
+def delete_sync_hook_endpoint(kb_id: str) -> Response:
+    """Tắt webhook sync của kho."""
+    common.run(agent_url_documents.delete_sync_hook, kb_id)
+    return Response(status_code=204)
+
+
 @router.post("/documents/{document_id}/sync", response_model=AgentUrlSyncResultModel)
 def sync_document_endpoint(document_id: str) -> AgentUrlSyncResultModel:
     """Tải lại URL của tài liệu; nội dung đổi thì xử lý lại, không đổi thì bỏ qua."""
@@ -361,6 +384,34 @@ def ask_agent_endpoint(
     Endpoint để tích hợp agent vào ứng dụng khác (backend gọi backend).
     """
     return common.run(agent_chat.ask, agent_id, body)
+
+
+# ======================= Embed widget =======================
+
+
+@router.get("/agents/{agent_id}/embeds", response_model=list[AgentEmbedModel])
+def list_embeds_endpoint(agent_id: str) -> list[AgentEmbedModel]:
+    """Các khoá embed widget của agent (chỉ chủ agent)."""
+    return common.run(agent_embeds.list_embeds, agent_id)
+
+
+@router.post("/agents/{agent_id}/embeds", response_model=AgentEmbedModel, status_code=201)
+def create_embed_endpoint(agent_id: str, body: AgentEmbedCreateModel) -> AgentEmbedModel:
+    """Tạo khoá công khai `pk_…` để nhúng agent vào website khác."""
+    return common.run(agent_embeds.create_embed, agent_id, body)
+
+
+@router.patch("/embeds/{embed_id}", response_model=AgentEmbedModel)
+def update_embed_endpoint(embed_id: str, body: AgentEmbedUpdateModel) -> AgentEmbedModel:
+    """Đổi website được nhúng, bật / tắt, giới hạn, tiêu đề hoặc lời chào."""
+    return common.run(agent_embeds.update_embed, embed_id, body)
+
+
+@router.delete("/embeds/{embed_id}", status_code=204)
+def delete_embed_endpoint(embed_id: str) -> Response:
+    """Xoá khoá embed (hội thoại cũ của khách vẫn giữ)."""
+    common.run(agent_embeds.delete_embed, embed_id)
+    return Response(status_code=204)
 
 
 # ======================= Data source =======================

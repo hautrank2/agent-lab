@@ -24,6 +24,8 @@ import type {
   AgentDriveModel,
   AgentDriveSignInModel,
   AgentDriveSignInStatusModel,
+  AgentEmbedInputModel,
+  AgentEmbedModel,
   AgentEmbedRequestModel,
   AgentEmbedResultModel,
   AgentKnowledgeBaseInputModel,
@@ -43,6 +45,7 @@ import type {
   AgentProviderType,
   AgentRetrievalModel,
   AgentSearchRequestModel,
+  AgentSyncHookModel,
   AgentUploadResultModel,
   AgentUserModel,
 } from "~/types";
@@ -198,6 +201,14 @@ export const documentAddUrlApi = (kbId: string, body: AgentUrlDocumentCreateMode
 export const documentSyncApi = (id: string) =>
   sendJson<AgentUrlSyncResultModel>("POST", `/documents/${id}/sync`, {});
 
+export const kbSyncHookCreateApi = (kbId: string) =>
+  sendJson<AgentSyncHookModel>("POST", `/knowledge-bases/${kbId}/sync-hook`, {});
+
+export const kbSyncHookDeleteApi = (kbId: string) => remove(`/knowledge-bases/${kbId}/sync-hook`);
+
+/** URL đầy đủ của webhook sync (path trả về từ server đã gồm `/api`). */
+export const kbSyncHookUrl = (path: string) => `${API_URL}${path}`;
+
 export const documentGetApi = (id: string, signal?: AbortSignal) =>
   getJson<AgentDocumentModel>(`/documents/${id}`, signal);
 
@@ -288,6 +299,20 @@ export const agentDeleteApi = (id: string) => remove(`/agents/${id}`);
 
 /** URL đầy đủ của endpoint ask — hiện trong phần "Tích hợp" của agent. */
 export const agentAskUrl = (id: string) => `${BASE}/agents/${id}/ask`;
+
+export const embedListApi = (agentId: string, signal?: AbortSignal) =>
+  getJson<AgentEmbedModel[]>(`/agents/${agentId}/embeds`, signal);
+
+export const embedCreateApi = (agentId: string, body: AgentEmbedInputModel) =>
+  sendJson<AgentEmbedModel>("POST", `/agents/${agentId}/embeds`, body);
+
+export const embedUpdateApi = (id: string, body: Partial<AgentEmbedInputModel>) =>
+  sendJson<AgentEmbedModel>("PATCH", `/embeds/${id}`, body);
+
+export const embedDeleteApi = (id: string) => remove(`/embeds/${id}`);
+
+/** Script widget public — website khác nhúng bằng `<script src=… data-key="pk_…">`. */
+export const embedWidgetUrl = `${BASE}/public/widget.js`;
 
 // ======================= Data source =======================
 

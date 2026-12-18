@@ -193,8 +193,17 @@ export type AgentKnowledgeBaseModel = AgentKnowledgeBaseInputModel & {
   n_documents: number;
   n_ready: number;
   n_chunks: number;
+  /** Đã tạo webhook sync tài liệu URL (secret chỉ hiện một lần lúc tạo). */
+  sync_hook_enabled: boolean;
   created_at: string;
   updated_at: string;
+};
+
+/** Trả một lần khi tạo / đổi webhook: `POST {API}{path}` để sync mọi tài liệu URL của kho. */
+export type AgentSyncHookModel = {
+  kb_id: string;
+  path: string;
+  secret: string;
 };
 
 export type AgentKnowledgeBaseUpdateResultModel = {
@@ -612,6 +621,8 @@ export type AgentConversationModel = {
   agent_id: string;
   agent_name: string;
   title: string;
+  /** embed = khách hỏi qua widget nhúng trên website khác. */
+  source: "studio" | "embed";
   n_messages: number;
   created_at: string;
   updated_at: string;
@@ -736,4 +747,28 @@ export type AgentLoginResultModel = {
 export type AgentPasswordChangeModel = {
   current_password: string;
   new_password: string;
+};
+
+/** Field chủ agent đặt cho một khoá embed widget. */
+export type AgentEmbedInputModel = {
+  name: string;
+  /** Website được nhúng, vd https://example.com; rỗng = chặn mọi nơi. */
+  allowed_origins: string[];
+  enabled: boolean;
+  /** Số câu hỏi tối đa mỗi phút cho một IP (1–120). */
+  rate_limit_per_min: number;
+  /** Rỗng = tên agent. */
+  title: string;
+  greeting: string;
+};
+
+/** Khoá công khai để nhúng agent vào website khác bằng thẻ script. */
+export type AgentEmbedModel = AgentEmbedInputModel & {
+  id: string;
+  agent_id: string;
+  /** `pk_…` — đặt trong data-key của thẻ script. */
+  key: string;
+  n_conversations: number;
+  created_at: string;
+  updated_at: string;
 };

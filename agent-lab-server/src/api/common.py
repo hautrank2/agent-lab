@@ -12,6 +12,7 @@ from schemas.common import ErrorResponseModel
 from service import auth as agent_auth
 from service import db as agent_db
 from service import kb as agent_kb
+from service import rate_limit as agent_rate_limit
 from service import storage as agent_storage
 from service.ingestion import embedding as agent_embedding
 from service.rag import chat as agent_chat
@@ -19,7 +20,7 @@ from service.rag import chat as agent_chat
 logger = logging.getLogger(__name__)
 
 ERROR_RESPONSES = {
-    code: {"model": ErrorResponseModel} for code in (400, 401, 403, 404, 500, 502, 503)
+    code: {"model": ErrorResponseModel} for code in (400, 401, 403, 404, 429, 500, 502, 503)
 }
 
 
@@ -39,6 +40,10 @@ def run[T](fn: Callable[..., T], *args: object) -> T:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     except PyMongoError as exc:
         raise HTTPException(status_code=503, detail=f"MongoDB error: {exc}") from exc
+    except agent_rate_limit.RateLimitError as exc:
+        raise HTTPException(
+            status_code=429, detail=str(exc), headers={"Retry-After": str(exc.retry_after)}
+        ) from exc
     except agent_chat.LlmCallError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     except agent_auth.AuthError as exc:

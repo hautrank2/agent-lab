@@ -7,22 +7,26 @@ src/
 │   ├── __init__.py   # api_router prefix /api
 │   ├── common.py     # chuẩn hoá lỗi service, đọc upload có giới hạn
 │   ├── auth.py       # /auth: đăng nhập, đăng xuất, đổi mật khẩu + dependency require_session
-│   └── agent.py      # mọi endpoint RAG Studio (cần token)
+│   ├── agent.py      # mọi endpoint RAG Studio (cần token)
+│   └── public.py     # /public: embed widget cho khách, webhook sync kho (không token, tự kiểm tra quyền)
 ├── service/
 │   ├── auth.py  db.py  kb.py  reader.py  profiles.py  data_sources.py  drives.py  onedrive.py  gdrive.py  lab.py  config.py
+│   ├── url_documents.py  embeds.py  rate_limit.py
 │   ├── ingestion/    # file → chunk + vector: extract.py  chunking.py  embedding.py  pipeline.py  preview.py
 │   ├── rag/          # trả lời: retrieval.py  clock.py  tools.py  drive_tools.py  chat.py
 │   ├── storage/      # file gốc: __init__.py (chọn backend)  local.py  r2.py
 │   ├── llm/          # gọi LLM: __init__.py (chọn provider)  openai_compat.py  ollama.py  claude.py
 │   └── connectors/   # database ngoài (data source): __init__.py (chọn loại)  mongo.py  sql.py  huggingface.py
-└── schemas/          # enums, dto, config, knowledge_base, document, retrieval,
-                      # profile, conversation, data_source, drive, lab, auth, common
+├── schemas/          # enums, dto, config, knowledge_base, document, retrieval,
+│                     # profile, conversation, data_source, drive, lab, auth, embed, common
+└── static/           # file phục vụ nguyên trạng: widget.js (embed widget)
 ```
 
 ## Tách file
 
 - Một module một trách nhiệm. File dài quá (~400 dòng) hoặc gánh nhiều việc thì tách.
-- Một domain một router: `api/agent.py` cho RAG Studio, `api/auth.py` cho xác thực.
+- Một domain một router: `api/agent.py` cho RAG Studio, `api/auth.py` cho xác thực,
+  `api/public.py` cho route không cần token (include **không** kèm `require_session`).
   Helper HTTP dùng chung đặt trong `api/common.py`, không đặt nghiệp vụ ở router.
 - Nhóm module theo **giai đoạn xử lý** thành package con khi một giai đoạn có từ 3 module
   trở lên (`ingestion`, `rag`) hoặc có nhiều cách làm cùng một việc (`llm`: mỗi nhà cung cấp

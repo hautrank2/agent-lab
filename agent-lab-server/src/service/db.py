@@ -7,7 +7,7 @@ Biến môi trường (file agent-lab-server/.env):
 - MONGODB_DB: tên database, mặc định `ai4us_agent`.
 - AGENT_VECTOR_SEARCH: `local` (mặc định) hoặc `atlas` — xem service/rag/retrieval.py.
 
-Collections: knowledge_bases, documents, chunks, agents, conversations, messages.
+Collections: knowledge_bases, documents, chunks, agents, conversations, messages, embeds…
 Client được tạo lười ở lần gọi đầu; kết nối lỗi thì lần gọi sau thử lại.
 """
 
@@ -146,6 +146,13 @@ def get_db() -> Database:
         db.messages.create_index([("role", ASCENDING), ("created_at", DESCENDING)])
         db.data_sources.create_index([("updated_at", DESCENDING)])
         db.drives.create_index([("updated_at", DESCENDING)])
+        # Embed widget: tra khoá công khai ở mỗi request public; hội thoại theo khách.
+        db.embeds.create_index([("key", ASCENDING)], unique=True)
+        db.embeds.create_index([("agent_id", ASCENDING)])
+        db.conversations.create_index(
+            [("embed_id", ASCENDING), ("visitor_id", ASCENDING)], sparse=True
+        )
+        db.knowledge_bases.create_index([("sync_hook_hash", ASCENDING)], sparse=True)
         _db = db
 
     for callback in _on_connect:

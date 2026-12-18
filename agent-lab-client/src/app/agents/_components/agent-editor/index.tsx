@@ -3,11 +3,13 @@
 import { Check, CircleAlert, Copy, MessagesSquare, Plug, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { PageHeading } from "~/app/_components/page-heading";
+import { AgentEmbeds } from "~/app/agents/_components/agent-embeds";
 import { AgentForm } from "~/app/agents/_components/agent-form";
 import { ReadOnlyNotice } from "~/components/shared/owner-scope";
 import { Button } from "~/components/ui/button";
 import { cardVariants } from "~/components/ui/card";
 import { Spinner } from "~/components/ui/spinner";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { formatDateTime } from "~/lib/format";
 import { cn } from "~/lib/utils";
 import { useAgentEditor } from "./hook";
@@ -151,16 +153,33 @@ export const AgentEditor = (props: AgentEditorProps) => {
             drives={drives}
             onSubmit={submit}
           />
-          <aside className="grid gap-4 xl:sticky xl:top-6">
+          <aside className="studio-agent-aside grid gap-4 xl:sticky xl:top-6 xl:max-h-[calc(100vh-3rem)] xl:overflow-y-auto">
             {snippets && agent ? (
-              <IntegrationCard
-                agentId={agent.id}
-                snippets={snippets}
-                language={language}
-                onLanguageChange={setLanguage}
-                copied={copied}
-                onCopy={copySnippet}
-              />
+              <Tabs defaultValue="api" className="studio-agent-aside-tabs grid gap-2">
+                {agent.is_mine && (
+                  <TabsList className="justify-self-start">
+                    <TabsTrigger value="api">API</TabsTrigger>
+                    <TabsTrigger value="embed">Website embed</TabsTrigger>
+                  </TabsList>
+                )}
+                <TabsContent value="api" className="mt-0">
+                  <IntegrationCard
+                    agentId={agent.id}
+                    snippets={snippets}
+                    language={language}
+                    onLanguageChange={setLanguage}
+                    copied={copied}
+                    onCopy={copySnippet}
+                  />
+                </TabsContent>
+                {agent.is_mine && (
+                  <TabsContent value="embed" className="mt-0">
+                    <section className={cn(cardVariants(), "p-5")}>
+                      <AgentEmbeds agentId={agent.id} />
+                    </section>
+                  </TabsContent>
+                )}
+              </Tabs>
             ) : (
               <p className="rounded-xl border border-dashed border-border p-5 text-sm text-muted-foreground">
                 Once the agent is created, you will get code to call it from another app.

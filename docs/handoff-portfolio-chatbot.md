@@ -1,11 +1,11 @@
 # Handoff — Chatbot cho portfolio (agent-lab làm "nhà cung cấp")
 
-Cập nhật: 18/12/2026. Tài liệu để agent khác làm tiếp.
+Cập nhật: 18/12/2026 (đợt 2: embed widget + webhook sync). Tài liệu để agent khác làm tiếp.
 
 ## Mục tiêu
 
-Portfolio (`D:\me\my-web\portfolio`, Next.js 16) cần một chatbot để khách hỏi đáp về chủ
-portfolio. agent-lab (`D:\me\agent-lab`: FastAPI server + Next.js console) đóng vai trò
+Portfolio (`D:\web\my-web\portfolio`, Next.js 16) cần một chatbot để khách hỏi đáp về chủ
+portfolio. agent-lab (`D:\web\agent-lab`: FastAPI server + Next.js console) đóng vai trò
 **nhà cung cấp**: lưu dữ liệu, chạy RAG, phục vụ widget. Portfolio chỉ nhúng một thẻ script.
 
 Quyết định đã chốt với người dùng:
@@ -21,12 +21,12 @@ Quyết định đã chốt với người dùng:
 ```
 Sửa cv.json / projects.ts (portfolio) → git push → Vercel build
   → /ai/profile.md (route tĩnh, sinh lại mỗi lần build)
-  → agent-lab: tài liệu URL trong knowledge base → bấm Sync (sau này: webhook tự gọi)
+  → GitHub Action (deployment_status) gọi webhook sync của kho (hoặc bấm Sync tay)
       → nội dung đổi: ghi đè file gốc, xử lý lại (chunk + embedding Gemini) | không đổi: bỏ qua
   → agent (system prompt + kho đó) → embed widget trên portfolio trả lời khách
 ```
 
-## Đã làm (chưa commit ở cả hai repo)
+## Đợt 1 — tài liệu URL + `/ai/profile.md` (đã commit)
 
 ### 1. agent-lab — Tài liệu từ URL trong knowledge base
 
@@ -90,64 +90,69 @@ Kích thước khoảng 8.900 ký tự, tương đương khoảng 11–12 chunk 
 - Chưa chạy embedding thật cho tài liệu URL. Ngoài phần tải file, pipeline giống hệt upload.
 - Python trên máy Windows này báo `CERTIFICATE_VERIFY_FAILED` khi tải `https://example.com`. Có thể máy thiếu chứng chỉ gốc. Trong Docker Linux không gặp lỗi này.
 
+## Đợt 2 (18/12/2026) — embed widget + webhook sync (chưa commit)
+
+Mục A và B của kế hoạch cũ đã xong. Chi tiết API ở `agent-lab-server/docs/api.md`
+(mục "Embed widget" và "Public").
+
+### agent-lab-server
+
+| File | Thay đổi |
+|---|---|
+| `src/schemas/embed.py` (mới) | `AgentEmbed{Create,Update}Model`, `AgentEmbedModel`, `AgentEmbedConfigModel`, `AgentEmbedMessage{Create,}Model`, `AgentEmbedConversationModel`, `AgentSyncHook{,Item,Result}Model` |
+| `src/service/embeds.py` (mới) | CRUD khoá `pk_…` (chỉ chủ agent) + 3 hàm public `public_config` / `public_conversation` / `public_message`. Mỗi request public: khoá bật → `Origin` trong `allowed_origins` → rate limit → hội thoại khớp `embed_id` + `visitor_id`. Gọi `bind_user(owner)` rồi dùng lại `chat.message_events`; stream chỉ phát `conversation` / `delta` / `error` (thông báo chung) / `done` |
+| `src/service/rate_limit.py` (mới) | Cửa sổ trượt 60 giây trong RAM (1 worker). `AGENT_TRUST_PROXY=1` lấy IP từ phần tử cuối `X-Forwarded-For` |
+| `src/api/public.py` (mới) | Router `/api/public/...` include **không** kèm `require_session`: `widget.js`, `embeds/{key}/config`, `embeds/{key}/messages` (SSE), `embeds/{key}/conversations/{id}`, `kb-sync/{secret}` |
+| `src/static/widget.js` (mới) | JS thuần, Shadow DOM, SSE qua `fetch` + `ReadableStream`, markdown cơ bản (escape HTML trước), `localStorage` cho `visitor_id` / `conversation_id`, `data-key` / `data-position` / `data-theme` (`auto`/`light`/`dark`/`class`) / `data-api`. Điện thoại: khung chat toàn màn hình |
+| `src/service/rag/chat.py` | Hội thoại `source: "embed"` bỏ `data_source_ids` / `drive_ids` trước `prepare_turn`. `_sse` → `sse` (dùng chung). `AgentConversationModel.source` |
+| `src/service/url_documents.py` | `create_sync_hook` / `delete_sync_hook` (lưu SHA-256 của secret `kbs_…`) và `run_sync_hook` (sync mọi tài liệu URL của kho, lỗi từng tài liệu nằm trong kết quả; 10 lần/phút/IP) |
+| `src/api/agent.py` | `GET/POST /agents/{id}/embeds`, `PATCH/DELETE /embeds/{id}`, `POST/DELETE /knowledge-bases/{id}/sync-hook` |
+| `src/api/common.py` | `RateLimitError` → `429` kèm `Retry-After` |
+| `src/service/db.py`, `profiles.py`, `kb.py`, `schemas/*` | Index `embeds.key` (unique), `embeds.agent_id`, `conversations.(embed_id, visitor_id)`, `knowledge_bases.sync_hook_hash`; xoá agent thì xoá embeds; `KnowledgeBase.sync_hook_enabled` |
+| `docs/api.md`, `.env.example`, `.claude/rules/structure.md` | Tài liệu endpoint, biến `AGENT_TRUST_PROXY`, `AGENT_EMBED_KEY_RATE_PER_MIN`, cấu trúc mới |
+
+Lệch so với kế hoạch: script phục vụ ở `/api/public/widget.js` thay vì `/embed/widget.js`,
+để giữ luật "mọi endpoint dưới `/api`".
+
+### agent-lab-client
+
+| File | Thay đổi |
+|---|---|
+| `src/app/agents/_components/agent-embeds/` (mới) | Tạo / sửa / bật-tắt / xoá khoá, khai báo website, giới hạn, tiêu đề, lời chào, copy thẻ script |
+| `agent-editor/index.tsx` | Cột phải thành tab `API` / `Website embed` (tab embed chỉ chủ agent thấy) |
+| `src/app/knowledge/[kbId]/_components/kb-sync-hook/` (mới) | Thẻ "Auto-sync webhook" trong trang kho (chỉ chủ kho, khi kho có tài liệu URL): tạo / đổi secret (hiện URL một lần), tắt |
+| `qa-app/conversation-sidebar.tsx` | Nhãn "Website" cho hội thoại của khách |
+| `src/types/agent.ts`, `src/lib/agent-api.ts` | Type và hàm API embed / sync hook |
+
+### portfolio (`D:\web\my-web\portfolio`)
+
+| File | Thay đổi |
+|---|---|
+| `src/components/layouts/agent-widget.tsx` (mới) | `<Script strategy="lazyOnload" data-theme="class">`, chỉ render khi có `NEXT_PUBLIC_AGENT_WIDGET_URL` và `NEXT_PUBLIC_AGENT_WIDGET_KEY` |
+| `src/app/layout.tsx` | Gắn `<AgentWidget />` sau `ThemeProvider` |
+| `.github/workflows/agent-sync.yml` (mới) | Sau `deployment_status` thành công ở môi trường `Production` → `POST` secret `AGENT_LAB_SYNC_HOOK`; thiếu secret thì bỏ qua |
+| `CLAUDE.md` | Hai biến môi trường, ngoại lệ "trang public không fetch" cho widget, workflow sync |
+
+### Đã kiểm tra (đợt 2)
+
+- **Server:** `compileall`, `import main`. Script TestClient + mongomock, LLM giả (39 kiểm tra, đều pass): tạo khoá, chuẩn hoá origin, 401 khi thiếu token, config / Origin sai 403 / thiếu Origin 403 / khoá sai 404, thứ tự SSE, không lộ prompt, data source bị bỏ, provider không nhận từ client, lịch sử không có `meta`, visitor khác 404, lỗi LLM thành thông báo chung, 429 kèm `Retry-After`, 422 khi quá 1000 ký tự, chủ thấy hội thoại `source: "embed"`, tắt khoá → 404, webhook (tạo, chỉ lưu hash, chạy với 1 đổi + 1 lỗi, secret sai 404, tắt → 404), xoá agent xoá embeds.
+- **Widget trên trình duyệt** (API thật chạy mongomock + LLM giả, trang host khác origin): hiện nút theo màu agent, lời chào + câu gợi ý, stream, markdown, HTML trong câu hỏi bị escape, lịch sử gửi kèm, tải lại trang vẫn còn hội thoại, `data-theme="class"` đổi theo `html.dark`, điện thoại toàn màn hình. Không có lỗi console.
+- **Client:** `tsc --noEmit`, `pnpm lint`, `pnpm build` sạch.
+- **Portfolio:** `tsc` sạch; `pnpm build` pass (mọi trang vẫn tĩnh); `pnpm lint` vẫn chỉ 6 lỗi cũ ở `scripts/prepare-room-assets.cjs`.
+
+### Chưa kiểm tra
+
+- Giao diện console mới (tab Website embed, thẻ webhook, nhãn Website) **chưa mở trên trình duyệt** — cùng lý do dev server ở trên.
+- Chưa chạy với LLM / embedding thật; chưa chạy workflow GitHub thật (cần secret và một lần deploy).
+- `.next` của portfolio vừa build với biến widget giả (`http://localhost:8199`, `pk_test`); lần build / deploy sau tự ghi đè.
+
 ## Việc còn lại
 
-### A. Embed widget (kiến trúc đã được người dùng duyệt, chưa viết code)
-
-**Collection mới `embeds`:**
-```
-embeds { agent_id, owner_id, name, key: "pk_…", allowed_origins[], enabled,
-         rate_limit_per_min (đề xuất 10/phút/IP), greeting, title, created_at, updated_at }
-conversations (+) { embed_id, visitor_id, source: "embed" }
-```
-
-**Endpoint:**
-
-| Loại | Path | Việc |
-|---|---|---|
-| Cần token | `GET/POST /api/agents/{id}/embeds` | Liệt kê / tạo key (chỉ chủ agent) |
-| Cần token | `PATCH/DELETE /api/embeds/{embed_id}` | Sửa domain, bật/tắt, giới hạn; xoá |
-| Public | `GET /api/public/embeds/{key}/config` | Tên, màu, lời chào, `suggestions` của agent |
-| Public | `POST /api/public/embeds/{key}/messages` | `{visitor_id, conversation_id?, content}` → SSE |
-| Public | `GET /api/public/embeds/{key}/conversations/{id}?visitor_id=` | Tải lại lịch sử |
-| Tĩnh | `GET /embed/widget.js` | Script widget |
-
-**Ghi chú triển khai:**
-- **Router public:** `api/__init__.py` hiện gắn `require_session` cho cả `agent.router`, nên router public phải là router riêng, include **không** kèm dependency này. Nên đặt router ở `api/embed.py` và nghiệp vụ ở `service/embeds.py`, đúng rule một domain một router.
-- **Kiểm tra mỗi request public:**
-  - key tồn tại và `enabled`;
-  - header `Origin` nằm trong `allowed_origins`;
-  - giới hạn request theo IP và theo key, lưu trong RAM (chỉ đúng khi chạy 1 worker — cấu hình deploy hiện tại);
-  - câu hỏi tối đa khoảng 1000 ký tự;
-  - hội thoại phải khớp cả `embed_id` lẫn `visitor_id`.
-- **Dùng lại lõi chat:**
-  - `service/rag/chat.py::message_events` tìm hội thoại theo `agent_auth.current_user_id()`. Ở route public, gọi `agent_auth.bind_user(<owner_id của agent>)` rồi gọi `message_events`. Hội thoại của khách tạo với `owner_id` là chủ agent, nên hiện luôn trong trang Q&A của chủ.
-  - Hàm `create_conversation` hiện có đòi người gọi chính là chủ agent, nên phần public tự insert hội thoại.
-- **An toàn với khách vô danh:**
-  - với hội thoại `source: "embed"`, bỏ `data_source_ids` và `drive_ids` của agent trước khi `prepare_turn`, để khách không prompt-inject được vào database hay Drive;
-  - không nhận `provider` / `model` từ client.
-- **Stream:** dùng `common.managed_stream` để lưu câu trả lời dở dang khi khách ngắt kết nối (như endpoint AG-UI).
-- **`widget.js`:**
-  - JS thuần, không phụ thuộc thư viện: nút chat nổi, khung chat trong **Shadow DOM**;
-  - đọc SSE bằng `fetch` + `ReadableStream` (vì là POST) và hiển thị markdown cơ bản;
-  - lưu `visitor_id` và `conversation_id` trong `localStorage`;
-  - tuỳ chỉnh qua `data-key`, `data-position`, `data-theme`.
-- **Console:** tab "Embed" trong agent editor (`agent-lab-client/src/app/agents/_components/agent-editor/`) để tạo/xoá key, khai báo domain, đặt giới hạn, bật/tắt, và nút copy snippet.
-- **Portfolio:**
-  - thêm `<Script>` vào root layout, chỉ render khi có `NEXT_PUBLIC_AGENT_WIDGET_URL` và `NEXT_PUBLIC_AGENT_WIDGET_KEY`;
-  - trang vẫn build tĩnh, và vẫn build được khi không có biến nào;
-  - ghi hai biến vào bảng Environment trong `CLAUDE.md` của portfolio.
-
-### B. Sync tự động sau deploy (webhook)
-
-- Mục tiêu: sau mỗi lần Vercel deploy, agent-lab tự sync thay vì phải bấm Sync bằng tay.
-- **Endpoint gợi ý:** `POST /api/public/kb-sync/{sync_secret}`, dùng một secret riêng của tài liệu hoặc của kho. Lưu hash của secret, không lưu bản rõ. Endpoint gọi `url_documents.sync_document`. Vì đây là route public nên phải bind chủ kho (`bind_user`) trước khi gọi, giống phần embed.
-- **Bên portfolio:** gọi webhook sau khi deploy, ví dụ bằng Vercel Deploy Hook / GitHub Action, hoặc tối thiểu ghi hướng dẫn bấm Sync.
-
-### C. Việc nhỏ
-
-- Tạo agent riêng cho portfolio (system prompt: trợ lý của chủ portfolio, trả lời ngắn, không bịa, chỉ dựa vào context) và gắn kho chứa tài liệu `profile.md`.
-- Sau khi portfolio deploy: dùng link `https://portfolio-hautrank2.vercel.app/ai/profile.md`; bỏ `AGENT_URL_DOCS_ALLOW_PRIVATE` trên server public.
+1. **Deploy agent-lab-server** có code mới. Sau reverse proxy đặt `AGENT_TRUST_PROXY=1`; bỏ `AGENT_URL_DOCS_ALLOW_PRIVATE`.
+2. **Console:** tạo agent riêng cho portfolio (system prompt: trợ lý của chủ portfolio, trả lời ngắn, không bịa, chỉ dựa vào context; vài câu gợi ý), gắn kho chứa tài liệu URL `https://portfolio-hautrank2.vercel.app/ai/profile.md`.
+3. Tab **Website embed** của agent: tạo khoá, website `https://portfolio-hautrank2.vercel.app` (thêm `http://localhost:<port>` nếu muốn thử khi dev), lời chào.
+4. **Vercel (portfolio):** đặt `NEXT_PUBLIC_AGENT_WIDGET_URL=https://<agent-lab-api>/api/public/widget.js` và `NEXT_PUBLIC_AGENT_WIDGET_KEY=pk_…`, deploy lại.
+5. Trang kho → **Auto-sync webhook** → Create webhook; lưu URL vào secret GitHub `AGENT_LAB_SYNC_HOOK` của repo portfolio.
 
 ## Quy ước cần theo
 
@@ -163,9 +168,8 @@ conversations (+) { embed_id, visitor_id, source: "embed" }
 - **portfolio:**
   - đọc `CLAUDE.md` của portfolio: trang public phải tĩnh, không gọi `fetch` trực tiếp (trừ trường hợp có ghi chú);
   - kiểm tra bằng `npx tsc --noEmit`, `pnpm lint`, `pnpm build`.
-- **Cả hai repo** có thay đổi chưa commit của người dùng, không liên quan tới việc này:
-  - agent-lab: `performance-dashboard/index.tsx`, `message-item.tsx`;
-  - portfolio: nhiều file, gồm `cv.json`.
+- **Portfolio** có thay đổi chưa commit của người dùng, không liên quan tới việc này
+  (lúc viết: `page.tsx`, `home-glass.module.css`, `experiences.ts`, `experience-showcase/`, `public/vntt/`).
 
   Giữ nguyên, không commit lẫn vào.
 - **Server thật** dùng MongoDB Atlas + R2. Muốn chạy thử thì dùng `MONGODB_URI=mongomock://` và `AGENT_STORAGE_BACKEND=local` để không ghi vào dữ liệu thật.

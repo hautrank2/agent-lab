@@ -8,11 +8,16 @@ nội dung không đổi (cùng sha256) thì bỏ qua, không tốn lượt gọ
 An toàn khi server tự đi tải URL (SSRF): mặc định chỉ nhận `https` tới địa chỉ công khai,
 kiểm tra lại sau mỗi lần chuyển hướng. Máy dev cần tải từ `http://localhost` thì đặt
 `AGENT_URL_DOCS_ALLOW_PRIVATE=1`.
+
+Webhook sync: chủ kho tạo một secret cho kho (`create_sync_hook`); website nguồn gọi
+`POST /api/public/kb-sync/<secret>` sau mỗi lần deploy để sync mọi tài liệu URL của kho
+(`run_sync_hook`). Server chỉ lưu SHA-256 của secret.
 """
 
 import hashlib
 import ipaddress
 import os
+import secrets
 import socket
 import urllib.error
 import urllib.parse
@@ -25,16 +30,23 @@ from schemas import (
     AgentDocumentFileDto,
     AgentDocumentModel,
     AgentDocumentStatusEnum,
+    AgentSyncHookItemModel,
+    AgentSyncHookModel,
+    AgentSyncHookResultModel,
     AgentUrlDocumentCreateModel,
     AgentUrlSyncResultModel,
 )
 from service import auth as agent_auth
 from service import db as agent_db
 from service import kb as agent_kb
+from service import rate_limit as agent_rate_limit
 from service import storage as agent_storage
 from service.ingestion import extract as agent_extract
 
 FETCH_TIMEOUT_S = 20
+SYNC_HOOK_PREFIX = "kbs_"
+# Webhook gọi sau deploy — vài lần mỗi phút là quá đủ; chặn dò secret và gọi dồn dập.
+SYNC_HOOK_RATE_PER_MIN = 10
 USER_AGENT = "agent-lab-url-sync/1.0"
 
 # Server trả Content-Type mà URL không có đuôi file → đoán đuôi để chọn cách tách chữ.
@@ -209,3 +221,72 @@ def sync_document(doc_id: str) -> AgentUrlSyncResultModel:
         },
     )
     return AgentUrlSyncResultModel(document=agent_kb.reindex_document(doc_id), changed=True)
+
+
+# ======================= Webhook sync =======================
+
+
+def create_sync_hook(kb_id: str) -> AgentSyncHookModel:
+    """
+    Tạo (hoặc thay) secret webhook của kho; secret chỉ trả một lần, secret cũ hết hiệu lực.
+
+    Raises:
+        PermissionError: không phải chủ kho
+    """
+    kb = agent_kb.get_kb_record(kb_id)
+    agent_auth.require_owner(kb, "knowledge base")
+    secret = SYNC_HOOK_PREFIX + secrets.token_urlsafe(32)
+    agent_db.get_db().knowledge_bases.update_one(
+        {"_id": kb["_id"]},
+        {"$set": {"sync_hook_hash": hashlib.sha256(secret.encode()).hexdigest()}},
+    )
+    return AgentSyncHookModel(
+        kb_id=kb_id, path=f"/api/public/kb-sync/{secret}", secret=secret
+    )
+
+
+def delete_sync_hook(kb_id: str) -> None:
+    """Tắt webhook của kho (secret đang dùng hết hiệu lực)."""
+    kb = agent_kb.get_kb_record(kb_id)
+    agent_auth.require_owner(kb, "knowledge base")
+    agent_db.get_db().knowledge_bases.update_one(
+        {"_id": kb["_id"]}, {"$unset": {"sync_hook_hash": ""}}
+    )
+
+
+def run_sync_hook(secret: str, ip: str) -> AgentSyncHookResultModel:
+    """
+    Route public: sync mọi tài liệu URL của kho có secret này. Lỗi từng tài liệu
+    (tải lỗi, đang xử lý…) ghi vào kết quả, không dừng các tài liệu còn lại.
+
+    Raises:
+        RateLimitError: gọi quá nhiều lần trong một phút
+        NotFoundError: secret sai / webhook đã tắt
+    """
+    agent_rate_limit.hit(f"kb-sync:{ip}", SYNC_HOOK_RATE_PER_MIN)
+    db = agent_db.get_db()
+    kb = db.knowledge_bases.find_one(
+        {"sync_hook_hash": hashlib.sha256(secret.encode()).hexdigest()}
+    )
+    if kb is None or not kb.get("owner_id"):
+        raise agent_db.NotFoundError("Sync hook not found")
+    # `sync_document` kiểm tra chủ kho theo user hiện tại → gắn chủ kho cho request này.
+    agent_auth.bind_user(str(kb["owner_id"]))
+    items: list[AgentSyncHookItemModel] = []
+    docs = db.documents.find(
+        {"kb_id": kb["_id"], "source": "url"}, {"filename": 1}
+    ).sort("created_at", 1)
+    for doc in docs:
+        item = AgentSyncHookItemModel(document_id=str(doc["_id"]), filename=doc["filename"])
+        try:
+            item.changed = sync_document(str(doc["_id"])).changed
+        except ValueError as e:
+            item.error = str(e)
+        items.append(item)
+    return AgentSyncHookResultModel(
+        kb_id=str(kb["_id"]),
+        n_documents=len(items),
+        n_changed=sum(i.changed for i in items),
+        n_errors=sum(i.error is not None for i in items),
+        items=items,
+    )

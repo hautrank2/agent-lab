@@ -211,6 +211,7 @@ def _conversation_model(conv: dict, agent_name: str) -> AgentConversationModel:
         agent_id=str(conv["agent_id"]),
         agent_name=agent_name,
         title=conv.get("title") or "New conversation",
+        source=conv.get("source", "studio"),
         n_messages=conv.get("n_messages", 0),
         created_at=conv["created_at"],
         updated_at=conv["updated_at"],
@@ -313,7 +314,8 @@ def delete_conversation(conversation_id: str) -> None:
 # ======================= Gửi tin nhắn (SSE) =======================
 
 
-def _sse(event: str, data: dict) -> str:
+def sse(event: str, data: dict) -> str:
+    """Định dạng một event Server-Sent Events."""
     return (
         f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False, default=str)}\n\n"
     )
@@ -360,6 +362,10 @@ def message_events(
     agent = db.agents.find_one({"_id": conv["agent_id"]})
     if agent is None:
         raise ValueError("The agent of this conversation was deleted")
+    if conv.get("source") == "embed":
+        # Khách vô danh trên website (embed widget): không cho chạm tới database hay Drive
+        # của agent, tránh prompt injection gọi tool đọc dữ liệu riêng.
+        agent = {**agent, "data_source_ids": [], "drive_ids": []}
 
     question = content.strip()
     previous = list(
@@ -440,7 +446,7 @@ def send_message(
     def events() -> Iterator[str]:
         try:
             for event, data in source:
-                yield _sse(event, data)
+                yield sse(event, data)
         finally:
             source.close()
 
