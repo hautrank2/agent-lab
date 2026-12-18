@@ -7,6 +7,7 @@ Các thực thể (mỗi cái một collection):
 - Agent: cấu hình một trợ lý: LLM, system prompt, các kho được phép đọc, tham số Retrieval
 - Conversation / Message: lịch sử hỏi đáp với một agent (trang QA)
 - DataSource: database ngoài (MongoDB / PostgreSQL / MySQL) agent được truy vấn chỉ đọc
+- Embed: khoá công khai để nhúng agent vào website khác (widget chat cho khách)
 
 Quy ước đặt tên: mọi type có prefix `Agent` và suffix theo loại — Enum / Dto / Model / Type.
 Mỗi nhóm một file trong package này; `__init__` re-export để import gọn:
@@ -137,6 +138,18 @@ from schemas.lab import (
     AgentEmbedRequestModel,
     AgentEmbedVectorModel,
     AgentEmbedResultModel,
+)
+from schemas.embed import (
+    AgentEmbedCreateModel,
+    AgentEmbedUpdateModel,
+    AgentEmbedModel,
+    AgentEmbedConfigModel,
+    AgentEmbedMessageCreateModel,
+    AgentEmbedMessageModel,
+    AgentEmbedConversationModel,
+    AgentSyncHookModel,
+    AgentSyncHookItemModel,
+    AgentSyncHookResultModel,
 )
 from schemas.auth import (
     AgentUserModel,

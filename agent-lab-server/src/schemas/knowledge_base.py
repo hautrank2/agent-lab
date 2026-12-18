@@ -36,6 +36,7 @@ class AgentKnowledgeBaseModel(BaseModel):
     n_chunks: int
     owner_id: str | None = Field(None, description="Id tài khoản sở hữu")
     is_mine: bool = Field(False, description="Thuộc tài khoản đang đăng nhập (được sửa / xoá)")
+    sync_hook_enabled: bool = Field(False, description="Đã tạo webhook sync tài liệu URL")
     created_at: datetime
     updated_at: datetime
 

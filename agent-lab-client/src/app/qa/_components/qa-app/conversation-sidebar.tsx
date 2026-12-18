@@ -1,5 +1,6 @@
 import {
   Bot,
+  Globe,
   ListChecks,
   History,
   MessageSquare,
@@ -271,6 +272,15 @@ export const ConversationSidebar = ({
                         <span className="truncate">
                           {conversation.agent_name}
                         </span>
+                        {conversation.source === "embed" && (
+                          <span
+                            className="studio-qa-embed-mark flex shrink-0 items-center gap-0.5 text-muted-foreground"
+                            title="Visitor conversation from the website embed"
+                          >
+                            <Globe className="size-3" aria-hidden />
+                            Website
+                          </span>
+                        )}
                       </span>
                       {!selecting && <ConversationActions
                         conversation={conversation}

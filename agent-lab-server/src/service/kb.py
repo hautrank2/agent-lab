@@ -123,6 +123,7 @@ def _kb_model(kb: dict, stats: dict) -> AgentKnowledgeBaseModel:
         chunk_size=kb["chunk_size"],
         chunk_overlap=kb["chunk_overlap"],
         revision=kb.get("revision", 0),
+        sync_hook_enabled=bool(kb.get("sync_hook_hash")),
         created_at=kb["created_at"],
         updated_at=kb["updated_at"],
         **agent_auth.owner_fields(kb),

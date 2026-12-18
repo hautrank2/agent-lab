@@ -32,6 +32,8 @@ Backend cho RAG Studio: **knowledge base** (kho tài liệu) → **chunk + vecto
 | `CUSTOM_API_KEY` | | Key cho LLM bên ngoài (provider `custom`) nếu server đó cần — key không bao giờ nhận từ client |
 | `AGENT_DATA_SOURCES` | *(tắt)* | `1` = bật data source. Tắt thì mọi endpoint `/data-sources` trả `403` và agent bỏ qua data source đã gắn. Mọi tài khoản đã đăng nhập đều dùng được; URI database lưu ở server |
 | `AGENT_URL_DOCS_ALLOW_PRIVATE` | *(tắt)* | `1` = tài liệu URL được tải qua `http` và tới địa chỉ nội bộ (localhost, LAN). Chỉ bật trên máy dev |
+| `AGENT_TRUST_PROXY` | *(tắt)* | `1` khi API đứng sau reverse proxy: route public lấy IP khách từ phần tử cuối của `X-Forwarded-For` để giới hạn request. Không bật khi API lộ trực tiếp ra Internet (khách tự đặt được header) |
+| `AGENT_EMBED_KEY_RATE_PER_MIN` | `60` | Tổng số câu hỏi mỗi phút của một khoá embed (mọi IP cộng lại) |
 | `AGENT_ONEDRIVE` | *(tắt)* | `1` = bật Drive. Tắt thì mọi endpoint `/drives` trả `403` và agent bỏ qua drive đã gắn. Chỉ bật trên server không public |
 | `ONEDRIVE_CLIENT_ID` | — | Application (client) ID mặc định cho drive không nhập riêng |
 | `AUTH_SESSION_DAYS` | `7` | Thời hạn một phiên đăng nhập (token) |
@@ -40,7 +42,8 @@ Backend cho RAG Studio: **knowledge base** (kho tài liệu) → **chunk + vecto
 ## Dữ liệu (collections)
 
 ```
-knowledge_bases  {name, description, embedding_model, chunk_size, chunk_overlap, revision, created_at, updated_at}
+knowledge_bases  {name, description, embedding_model, chunk_size, chunk_overlap, revision,
+                  sync_hook_hash (SHA-256 của secret webhook, tuỳ chọn), created_at, updated_at}
 documents        {kb_id, filename, ext, size, content_hash, status, error, n_pages, n_chars, n_chunks,
                   embedding_model, chunk_size, chunk_overlap, processing_ms,
                   storage_key: "knowledge_base/<kb_id>/<doc_id><ext>" (khoá file gốc trong storage),
@@ -54,7 +57,10 @@ data_sources     {name, description, type: mongodb|postgres|mysql|huggingface, u
                   table_schemas: [{name, fields: [{name, type}], n_rows}], inspected_at, ...}
 users            {username (unique), password_hash: "pbkdf2_sha256$<vòng>$<salt>$<hash>", password_changed_at, ...}
 sessions         {token_hash (SHA-256 của token, unique), user_id, created_at, expires_at (TTL index)}
-conversations    {agent_id, owner_id, title, n_messages, created_at, updated_at}
+conversations    {agent_id, owner_id, title, n_messages, created_at, updated_at,
+                  source: "embed", embed_id, visitor_id (chỉ có ở hội thoại của khách qua widget)}
+embeds           {agent_id, owner_id, key: "pk_…" (unique), name, allowed_origins[], enabled,
+                  rate_limit_per_min, title, greeting, created_at, updated_at}
 messages         {conversation_id, role, content, status: done|error|stopped, error,
                   meta: {provider, model, retrieval, tool_calls[], prompt[], llm_ms, temperature}, created_at}
 ```
@@ -77,7 +83,7 @@ Server khởi động lại giữa chừng → tài liệu `processing`/`queued`
 ## Quy ước chung
 
 - Body JSON (trừ upload: `multipart/form-data`). Id là chuỗi ObjectId 24 ký tự hex.
-- Lỗi: JSON `{ "detail": "..." }` — `400` dữ liệu sai · `401` thiếu / sai / hết hạn token · `403` không phải chủ sở hữu / tính năng tắt · `404` không tồn tại · `422` validation (detail là mảng) · `502` LLM báo lỗi (ask) · `503` chưa cấu hình / mất kết nối MongoDB.
+- Lỗi: JSON `{ "detail": "..." }` — `400` dữ liệu sai · `401` thiếu / sai / hết hạn token · `403` không phải chủ sở hữu / tính năng tắt / website không được nhúng · `404` không tồn tại · `422` validation (detail là mảng) · `429` vượt giới hạn request (route public, kèm `Retry-After`) · `502` LLM báo lỗi (ask) · `503` chưa cấu hình / mất kết nối MongoDB.
 - Mọi endpoint là `def` (threadpool) — embedding và pymongo không chặn event loop.
 - Lỗi không dự kiến trả `500` với `{"detail": "Internal server error"}`;
   chi tiết exception được ghi vào log server.
@@ -86,8 +92,9 @@ Server khởi động lại giữa chừng → tài liệu `processing`/`queued`
 
 ## Xác thực
 
-Mọi endpoint dưới `/api` cần header `Authorization: Bearer <token>`, trừ `POST /auth/login`
-và `GET /drives/oauth/google/callback` (Google chuyển trình duyệt về, đã kiểm tra bằng `state`).
+Mọi endpoint dưới `/api` cần header `Authorization: Bearer <token>`, trừ `POST /auth/login`,
+`GET /drives/oauth/google/callback` (Google chuyển trình duyệt về, đã kiểm tra bằng `state`)
+và các route [public](#public-không-cần-token) `/public/...` (embed widget, webhook sync).
 Thiếu / sai / hết hạn token → `401` kèm `WWW-Authenticate: Bearer`.
 
 | Method | Path | Mô tả |
@@ -166,6 +173,8 @@ Mỗi dòng gồm `provider`, `model`, `category`, `stats`.
 | POST | `/knowledge-bases/{id}/documents` | `202 {documents, skipped}` — field `files` lặp cho mỗi file |
 | POST | `/knowledge-bases/{id}/documents/url` | Body `{url, filename?}` → `202 Document` (`source: "url"`). Xem [Tài liệu từ URL](#tài-liệu-từ-url) |
 | POST | `/documents/{id}/sync` | `{document, changed}` — tải lại URL; `changed=false` khi nội dung không đổi |
+| POST | `/knowledge-bases/{id}/sync-hook` | `201 {kb_id, path, secret}` — tạo / đổi secret webhook sync kho. Secret **chỉ trả một lần** |
+| DELETE | `/knowledge-bases/{id}/sync-hook` | `204` — tắt webhook |
 | GET | `/documents/{id}` | `Document` — trạng thái và `processing_steps`, không đọc lại file hoặc tải vector; dùng để poll tiến độ |
 | GET | `/documents/{id}/processing-data?kind=sections&offset=0&limit=5` | `{document_id, run_id, kind, offset, limit, total, items[]}` — nội dung thật của lần xử lý hiện tại, có phân trang; `kind=sections\|chunks\|vectors`, `offset>=0`, `1<=limit<=20` |
 | GET | `/documents/{id}/chunks` | `{document, chunks[], pipeline}` — mỗi chunk có `overlap_chars` + `vector {dim, norm, preview[32]}`; `pipeline` gồm `storage_backend`, `storage_key`, `storage_location` (đường dẫn hoặc `r2://bucket/key`), các section sau khi tách chữ, model / field vector |
@@ -197,6 +206,9 @@ thông tin nằm ở nơi khác và thay đổi theo thời gian, ví dụ `http
 - Tải lỗi → `400`, lỗi được ghi vào `last_sync_error` và **chunk cũ được giữ nguyên**.
   Sync tài liệu upload, hoặc tài liệu đang `queued` / `processing` → `400`.
 - Chỉ chủ kho được thêm / sync (`403`).
+- **Webhook sau deploy:** chủ kho tạo secret bằng `POST /knowledge-bases/{id}/sync-hook`
+  (KnowledgeBase có `sync_hook_enabled`); website nguồn gọi `POST /public/kb-sync/<secret>`
+  sau mỗi lần deploy để sync **mọi** tài liệu URL của kho. Xem [Public](#public-không-cần-token).
 - An toàn: chỉ `https` tới địa chỉ công khai, kiểm tra lại sau mỗi lần chuyển hướng; tối đa
   20MB, timeout 20 giây. Máy dev muốn tải từ `http://localhost` đặt `AGENT_URL_DOCS_ALLOW_PRIVATE=1`.
 
@@ -373,6 +385,80 @@ Gửi tin nhắn: lỗi cấu hình (thiếu API key, agent đã xoá) trả `40
 | `done` | `{message}` | Câu trả lời đã lưu (status `done` / `error`), `meta` có retrieval, prompt, `llm_ms` |
 
 Client ngắt kết nối giữa chừng → phần đã viết được lưu với status `stopped`. Hội thoại chưa có tiêu đề lấy 60 ký tự đầu của câu hỏi đầu tiên. Lịch sử gửi kèm chỉ gồm các cặp hỏi → đáp đã `done`.
+
+`Conversation.source` là `studio` (tạo trong console) hoặc `embed` (khách hỏi qua widget nhúng — xem [Embed widget](#embed-widget)). Với hội thoại `embed`, agent **không** dùng data source và Drive đã gắn.
+
+## Embed widget
+
+Nhúng một agent vào website khác bằng một thẻ script. Chủ agent tạo **khoá công khai** `pk_…`
+và khai báo website được nhúng; khách trên website hỏi qua các route [public](#public-không-cần-token).
+
+| Method | Path | Body | Trả về |
+|--------|------|------|--------|
+| GET | `/agents/{id}/embeds` | | `Embed[]` (chỉ chủ agent) |
+| POST | `/agents/{id}/embeds` | `{name?, allowed_origins[], enabled?, rate_limit_per_min?, title?, greeting?}` | `201 Embed` |
+| PATCH | `/embeds/{embed_id}` | field muốn đổi | `Embed` |
+| DELETE | `/embeds/{embed_id}` | | `204` — widget ngừng hoạt động; hội thoại cũ của khách vẫn giữ |
+
+`Embed`: `{id, agent_id, key, name, allowed_origins[], enabled, rate_limit_per_min, title, greeting, n_conversations, created_at, updated_at}`.
+
+- `allowed_origins`: tối đa 10 origin dạng `https://example.com` hoặc `http://localhost:3000` (không path; được chuẩn hoá chữ thường, bỏ `/` cuối). Rỗng = chặn mọi website. Origin sai định dạng → `400`.
+- `rate_limit_per_min` (1–120, mặc định 10): số câu hỏi mỗi phút của **một IP**. Ngoài ra mỗi khoá có tổng `AGENT_EMBED_KEY_RATE_PER_MIN` câu mỗi phút.
+- `title` rỗng = tên agent. Màu, mô tả và câu hỏi gợi ý lấy từ agent.
+- Xoá agent thì xoá luôn các khoá embed của nó.
+
+Gắn vào website:
+
+```html
+<script src="https://<agent-lab-api>/api/public/widget.js" data-key="pk_…" defer></script>
+```
+
+Tuỳ chọn: `data-position="left"` (mặc định `right`), `data-theme="light|dark|class"` (mặc định `auto`
+theo hệ điều hành; `class` theo class `dark` trên `<html>`, vd trang dùng next-themes),
+`data-api` (địa chỉ API, mặc định lấy theo `src`). Widget là JS thuần trong Shadow DOM; lưu
+`visitor_id` và `conversation_id` trong `localStorage` để khách tải lại trang vẫn thấy lịch sử.
+Khoá sai, bị tắt hoặc website chưa được cho phép thì widget không hiện (cảnh báo trong console).
+
+## Public (không cần token)
+
+Các route `/public/...` không cần token; mỗi route tự kiểm tra quyền. Giới hạn request nằm
+trong RAM nên chỉ đúng khi server chạy **một worker**. Sau reverse proxy đặt `AGENT_TRUST_PROXY=1`.
+
+| Method | Path | Trả về |
+|--------|------|--------|
+| GET | `/public/widget.js` | Script widget (cache 5 phút) |
+| GET | `/public/embeds/{key}/config` | `{title, greeting, color, icon, description, suggestions[]}` |
+| POST | `/public/embeds/{key}/messages` | Body `{visitor_id, conversation_id?, content}` → **SSE** |
+| GET | `/public/embeds/{key}/conversations/{id}?visitor_id=` | `{id, messages: [{id, role, content, status, created_at}]}` |
+| POST | `/public/kb-sync/{secret}` | `{kb_id, n_documents, n_changed, n_errors, items: [{document_id, filename, changed, error}]}` |
+
+**Route embed** — mỗi request kiểm tra:
+1. khoá tồn tại và đang bật, không thì `404`;
+2. header `Origin` nằm trong `allowed_origins`, không thì `403`;
+3. giới hạn request → `429` kèm `Retry-After`. Gửi câu hỏi: `rate_limit_per_min` mỗi IP và tổng mỗi khoá. Đọc config / lịch sử: 60 lần mỗi phút mỗi IP;
+4. hội thoại phải khớp cả khoá lẫn `visitor_id` (8–64 ký tự `A-Za-z0-9_-`), không thì `404`.
+
+- `content` tối đa 1000 ký tự (`422`). Bỏ trống `conversation_id` = hội thoại mới. Hội thoại quá 60 tin nhắn → `400`, khách bắt đầu hội thoại mới.
+- Khách **không** chọn được provider / model, và không nhận prompt, nguồn, metadata. Agent không dùng data source / Drive trong hội thoại của khách (chặn prompt injection vào dữ liệu riêng).
+- Hội thoại của khách lưu với `owner_id` là chủ agent và `source: "embed"`, nên hiện ở trang Q&A của chủ.
+
+SSE của `POST /public/embeds/{key}/messages`:
+
+| Event | Data |
+|-------|------|
+| `conversation` | `{conversation_id}` — lưu lại để gửi câu tiếp theo |
+| `delta` | `{text}` |
+| `error` | `{detail}` — thông báo chung; chi tiết lỗi LLM chỉ có trong log và ở console của chủ |
+| `done` | `{message_id}` — câu trả lời đã lưu |
+
+**Webhook sync** — `POST /public/kb-sync/<secret>` sync lần lượt mọi tài liệu URL của kho
+(như bấm Sync từng tài liệu). Lỗi của từng tài liệu (tải lỗi, đang xử lý…) nằm trong `items`,
+không làm dừng các tài liệu khác. Secret sai / webhook đã tắt → `404`; tối đa 10 lần mỗi phút mỗi IP.
+
+```bash
+# Gọi sau khi website nguồn deploy xong (GitHub Action, Vercel…)
+curl -X POST https://<agent-lab-api>/api/public/kb-sync/kbs_…
+```
 
 ## Data source
 

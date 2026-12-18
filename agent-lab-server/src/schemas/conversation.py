@@ -29,6 +29,8 @@ class AgentConversationModel(BaseModel):
     agent_id: str
     agent_name: str
     title: str
+    # embed = khách hỏi qua widget nhúng trên website khác
+    source: Literal["studio", "embed"] = "studio"
     n_messages: int
     created_at: datetime
     updated_at: datetime

@@ -256,7 +256,7 @@ def update_agent(agent_id: str, body: AgentProfileUpdateModel) -> AgentProfileMo
 
 
 def delete_agent(agent_id: str) -> None:
-    """Xoá agent cùng mọi hội thoại và tin nhắn của nó."""
+    """Xoá agent cùng mọi hội thoại, tin nhắn và khoá embed của nó."""
     db = agent_db.get_db()
     agent = get_agent_record(agent_id)
     agent_auth.require_owner(agent, "agent")
@@ -265,4 +265,5 @@ def delete_agent(agent_id: str) -> None:
     ]
     db.messages.delete_many({"conversation_id": {"$in": conv_ids}})
     db.conversations.delete_many({"agent_id": agent["_id"]})
+    db.embeds.delete_many({"agent_id": agent["_id"]})
     db.agents.delete_one({"_id": agent["_id"]})
