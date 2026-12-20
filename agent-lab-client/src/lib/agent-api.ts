@@ -17,6 +17,9 @@ import type {
   AgentDocumentReaderModel,
   AgentDocumentVectorsModel,
   AgentDocumentModel,
+  AgentUrlBatchCreateModel,
+  AgentUrlDiscoverRequestModel,
+  AgentUrlDiscoverResultModel,
   AgentUrlDocumentCreateModel,
   AgentUrlSyncResultModel,
   AgentDriveCheckModel,
@@ -197,6 +200,26 @@ export const documentUploadApi = async (
 
 export const documentAddUrlApi = (kbId: string, body: AgentUrlDocumentCreateModel) =>
   sendJson<AgentDocumentModel>("POST", `/knowledge-bases/${kbId}/documents/url`, body);
+
+export const documentDiscoverUrlsApi = (
+  kbId: string,
+  body: AgentUrlDiscoverRequestModel,
+) =>
+  sendJson<AgentUrlDiscoverResultModel>(
+    "POST",
+    `/knowledge-bases/${kbId}/documents/url/discover`,
+    body,
+  );
+
+export const documentAddUrlBatchApi = (
+  kbId: string,
+  body: AgentUrlBatchCreateModel,
+) =>
+  sendJson<AgentUploadResultModel>(
+    "POST",
+    `/knowledge-bases/${kbId}/documents/url/batch`,
+    body,
+  );
 
 export const documentSyncApi = (id: string) =>
   sendJson<AgentUrlSyncResultModel>("POST", `/documents/${id}/sync`, {});

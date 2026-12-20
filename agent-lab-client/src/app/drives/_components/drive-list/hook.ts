@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useStudioConfig } from "~/app/_components/config-provider/hook";
+import type { ListViewMode } from "~/components/shared/view-mode-toggle";
 import { driveListApi } from "~/lib/agent-api";
 import type { AgentDriveModel, AgentOwnerScopeType } from "~/types";
 
@@ -9,6 +10,7 @@ export const useDriveList = () => {
   const [items, setItems] = useState<AgentDriveModel[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [scope, setScope] = useState<AgentOwnerScopeType>("mine");
+  const [viewMode, setViewMode] = useState<ListViewMode>("table");
 
   useEffect(() => {
     if (!enabled) return;
@@ -29,6 +31,8 @@ export const useDriveList = () => {
     items,
     error,
     scope,
+    viewMode,
+    setViewMode,
     changeScope: (next: AgentOwnerScopeType) => {
       if (next === scope) return;
       setScope(next);

@@ -42,12 +42,15 @@ from service import kb as agent_kb
 from service import rate_limit as agent_rate_limit
 from service import storage as agent_storage
 from service.ingestion import extract as agent_extract
+from service.ingestion import html as agent_html
 
 FETCH_TIMEOUT_S = 20
 SYNC_HOOK_PREFIX = "kbs_"
 # Webhook gọi sau deploy — vài lần mỗi phút là quá đủ; chặn dò secret và gọi dồn dập.
 SYNC_HOOK_RATE_PER_MIN = 10
 USER_AGENT = "agent-lab-url-sync/1.0"
+
+HTML_CONTENT_TYPES = {"text/html", "application/xhtml+xml"}
 
 # Server trả Content-Type mà URL không có đuôi file → đoán đuôi để chọn cách tách chữ.
 EXT_BY_CONTENT_TYPE = {
@@ -120,6 +123,19 @@ def fetch(url: str, filename: str = "") -> AgentDocumentFileDto:
     if len(raw) > agent_kb.MAX_FILE_BYTES:
         raise ValueError(f"URL content is larger than {agent_kb.MAX_FILE_MB}MB")
 
+    if content_type in HTML_CONTENT_TYPES:
+        extracted = agent_html.extract_html_to_markdown(raw, url)
+        custom = filename.strip()
+        if custom:
+            name = custom if custom.lower().endswith(".md") else f"{Path(custom).stem or 'webpage'}.md"
+        else:
+            name = agent_html.slug_filename(url, extracted.title)
+        return AgentDocumentFileDto(
+            filename=name,
+            content_type="text/markdown",
+            raw=extracted.markdown.encode("utf-8"),
+        )
+
     # Tên file: người dùng đặt → đoạn cuối của path → host; thêm đuôi theo Content-Type nếu thiếu.
     path_name = Path(urllib.parse.unquote(urllib.parse.urlsplit(url).path)).name
     name = filename.strip() or path_name or urllib.parse.urlsplit(url).hostname or "document"
@@ -127,7 +143,7 @@ def fetch(url: str, filename: str = "") -> AgentDocumentFileDto:
         guessed = EXT_BY_CONTENT_TYPE.get(content_type)
         if guessed is None:
             raise ValueError(
-                f"Unsupported content type {content_type} — link a pdf, docx, xlsx, txt or md file"
+                f"Unsupported content type {content_type} — link a web page or a pdf, docx, xlsx, txt, md file"
             )
         name = f"{Path(name).stem or 'document'}{guessed}"
     return AgentDocumentFileDto(filename=name, content_type=content_type, raw=raw)

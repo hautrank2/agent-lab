@@ -1,5 +1,6 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import type { ListViewMode } from "~/components/shared/view-mode-toggle";
 import { kbCreateApi, kbListApi } from "~/lib/agent-api";
 import type { AgentKnowledgeBaseModel, AgentOwnerScopeType } from "~/types";
 import type { KbFormValues } from "../kb-form/type";
@@ -18,6 +19,7 @@ export const useKbList = () => {
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [scope, setScope] = useState<AgentOwnerScopeType>("mine");
+  const [viewMode, setViewMode] = useState<ListViewMode>("table");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -44,6 +46,8 @@ export const useKbList = () => {
     setCreating,
     create,
     scope,
+    viewMode,
+    setViewMode,
     changeScope: (next: AgentOwnerScopeType) => {
       if (next === scope) return;
       setScope(next);

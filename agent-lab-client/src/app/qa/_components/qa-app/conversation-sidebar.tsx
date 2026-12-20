@@ -146,7 +146,7 @@ export const ConversationSidebar = ({
         id="qa-conversation-history"
         aria-label="Conversation history"
         className={cn(
-          "studio-qa-history min-h-0 flex-1 overflow-y-auto px-3 pb-4",
+          "studio-qa-history min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3 pb-4",
           collapsed && "lg:px-2",
         )}
       >
@@ -186,7 +186,7 @@ export const ConversationSidebar = ({
           <section
             key={group.label}
             aria-label={group.label}
-            className="studio-qa-history-group mb-5 grid gap-2"
+            className="studio-qa-history-group mb-5 grid min-w-0 gap-2"
           >
             <div
               className={cn(
@@ -206,7 +206,7 @@ export const ConversationSidebar = ({
                   key={conversation.id}
                   data-conversation-id={conversation.id}
                   className={cn(
-                    "studio-qa-conversation group/item relative rounded-2xl border transition-[background-color,border-color,box-shadow] duration-200",
+                    "studio-qa-conversation group/item relative min-w-0 overflow-hidden rounded-2xl border transition-[background-color,border-color,box-shadow] duration-200",
                     active
                       ? "border-primary/25 bg-sidebar-accent shadow-elevation-1"
                       : "border-transparent hover:border-sidebar-border hover:bg-sidebar-accent/50",
@@ -248,14 +248,14 @@ export const ConversationSidebar = ({
                     />
                     <span
                       className={cn(
-                        "pointer-events-none relative line-clamp-2 text-pretty break-words text-sm font-medium leading-5",
+                        "pointer-events-none relative min-w-0 line-clamp-2 text-pretty break-words [overflow-wrap:anywhere] text-sm font-medium leading-5",
                         collapsed && "lg:hidden",
                       )}
                     >
                       {conversation.title}
                     </span>
 
-                    <div className={cn("pointer-events-none relative flex items-center justify-between gap-2", collapsed && "lg:hidden")}>
+                    <div className={cn("pointer-events-none relative flex min-w-0 items-center justify-between gap-2", collapsed && "lg:hidden")}>
                       <span
                         title={`Agent: ${conversation.agent_name}`}
                         className={cn(

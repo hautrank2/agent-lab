@@ -130,3 +130,10 @@ class AgentDocumentFileDto(NamedTuple):
     filename: str
     content_type: str
     raw: bytes
+
+
+class AgentHtmlExtractDto(NamedTuple):
+    """Tiêu đề và nội dung Markdown sạch tách từ một trang HTML."""
+
+    title: str
+    markdown: str

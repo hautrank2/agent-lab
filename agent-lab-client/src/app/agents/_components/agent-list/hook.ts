@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { ListViewMode } from "~/components/shared/view-mode-toggle";
 import { agentCreateApi, agentListApi, kbListApi } from "~/lib/agent-api";
 import type {
   AgentKnowledgeBaseModel,
@@ -14,6 +15,7 @@ export const useAgentList = () => {
   const [duplicatedAgent, setDuplicatedAgent] = useState<AgentProfileModel | null>(null);
   const duplicatePending = useRef(false);
   const [scope, setScope] = useState<AgentOwnerScopeType>("mine");
+  const [viewMode, setViewMode] = useState<ListViewMode>("table");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -90,6 +92,8 @@ export const useAgentList = () => {
     duplicatingId,
     duplicatedAgent,
     scope,
+    viewMode,
+    setViewMode,
     changeScope: (next: AgentOwnerScopeType) => {
       if (next === scope) return;
       setScope(next);

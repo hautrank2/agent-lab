@@ -44,6 +44,7 @@ from schemas.dto import (
     AgentLlmToolDto,
     AgentToolOutcomeDto,
     AgentDocumentFileDto,
+    AgentHtmlExtractDto,
 )
 from schemas.config import (
     AgentEmbeddingInfoModel,
@@ -69,6 +70,10 @@ from schemas.document import (
     AgentDocumentModel,
     AgentDocumentSourceType,
     AgentUrlDocumentCreateModel,
+    AgentUrlDiscoverRequestModel,
+    AgentUrlDiscoverItemModel,
+    AgentUrlDiscoverResultModel,
+    AgentUrlBatchCreateModel,
     AgentUrlSyncResultModel,
     AgentUploadSkipModel,
     AgentUploadResultModel,

@@ -11,6 +11,7 @@ export type DocumentRowProps = {
   kb: AgentKnowledgeBaseModel;
   busy: boolean;
   onView: () => void;
+  onViewProcessing: () => void;
   onReindex: () => void;
   onSync: () => void;
   onDelete: () => void;

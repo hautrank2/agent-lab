@@ -69,6 +69,9 @@ from schemas import (
     AgentSearchRequestModel,
     AgentSyncHookModel,
     AgentUploadResultModel,
+    AgentUrlBatchCreateModel,
+    AgentUrlDiscoverRequestModel,
+    AgentUrlDiscoverResultModel,
     AgentUrlDocumentCreateModel,
     AgentUrlSyncResultModel,
 )
@@ -85,6 +88,7 @@ from service import lab as agent_lab
 from service import llm as agent_llm
 from service import profiles as agent_profiles
 from service import processing as agent_processing
+from service import url_crawler as agent_url_crawler
 from service import url_documents as agent_url_documents
 
 router = APIRouter(tags=["agent"], responses=common.ERROR_RESPONSES)
@@ -218,10 +222,39 @@ def add_url_document_endpoint(
     kb_id: str, body: AgentUrlDocumentCreateModel
 ) -> AgentDocumentModel:
     """
-    Tải một URL (https) và thêm thành tài liệu của kho; xử lý nền như upload.
-    Sau này bấm Sync (`POST /documents/{id}/sync`) để tải lại khi nguồn đổi.
+    Tải một URL (https) — file tài liệu hoặc trang web HTML — và thêm thành tài liệu
+    của kho; xử lý nền như upload. Sau này bấm Sync (`POST /documents/{id}/sync`) để tải lại.
     """
     return common.run(agent_url_documents.add_url_document, kb_id, body)
+
+
+@router.post(
+    "/knowledge-bases/{kb_id}/documents/url/discover",
+    response_model=AgentUrlDiscoverResultModel,
+)
+def discover_url_documents_endpoint(
+    kb_id: str, body: AgentUrlDiscoverRequestModel
+) -> AgentUrlDiscoverResultModel:
+    """
+    Quét danh sách subpath thuộc một URL website (sitemap.xml + link HTML cùng prefix)
+    để người dùng xem trước và chọn trước khi nạp hàng loạt.
+    """
+    return common.run(agent_url_crawler.discover_urls, kb_id, body)
+
+
+@router.post(
+    "/knowledge-bases/{kb_id}/documents/url/batch",
+    response_model=AgentUploadResultModel,
+    status_code=202,
+)
+def add_url_batch_endpoint(
+    kb_id: str, body: AgentUrlBatchCreateModel
+) -> AgentUploadResultModel:
+    """
+    Nạp hàng loạt nhiều URL đã chọn vào kho; mỗi URL tạo một tài liệu độc lập chạy nền.
+    URL lỗi hoặc trùng nội dung được liệt kê trong `skipped`.
+    """
+    return common.run(agent_url_crawler.add_url_batch, kb_id, body)
 
 
 @router.post(

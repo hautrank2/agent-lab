@@ -171,7 +171,9 @@ Mỗi dòng gồm `provider`, `model`, `category`, `stats`.
 |--------|------|--------|
 | GET | `/knowledge-bases/{id}/documents` | `Document[]` mới nhất trước |
 | POST | `/knowledge-bases/{id}/documents` | `202 {documents, skipped}` — field `files` lặp cho mỗi file |
-| POST | `/knowledge-bases/{id}/documents/url` | Body `{url, filename?}` → `202 Document` (`source: "url"`). Xem [Tài liệu từ URL](#tài-liệu-từ-url) |
+| POST | `/knowledge-bases/{id}/documents/url` | Body `{url, filename?}` → `202 Document` (`source: "url"`). Hỗ trợ file tài liệu và trang web HTML. Xem [Tài liệu từ URL](#tài-liệu-từ-url) |
+| POST | `/knowledge-bases/{id}/documents/url/discover` | Body `{url, max_pages?, max_depth?}` → `{base_url, items[], truncated}` — quét danh sách subpath thuộc URL website |
+| POST | `/knowledge-bases/{id}/documents/url/batch` | Body `{urls[]}` → `202 {documents, skipped}` — nạp hàng loạt nhiều URL đã chọn |
 | POST | `/documents/{id}/sync` | `{document, changed}` — tải lại URL; `changed=false` khi nội dung không đổi |
 | POST | `/knowledge-bases/{id}/sync-hook` | `201 {kb_id, path, secret}` — tạo / đổi secret webhook sync kho. Secret **chỉ trả một lần** |
 | DELETE | `/knowledge-bases/{id}/sync-hook` | `204` — tắt webhook |
@@ -197,9 +199,8 @@ File bị bỏ qua (kèm `reason`): đuôi không phải pdf/docx/xlsx/txt/md, r
 Server tải URL rồi xử lý như file upload (tách chữ → chunk → embedding). Dùng khi nguồn
 thông tin nằm ở nơi khác và thay đổi theo thời gian, ví dụ `https://<portfolio>/ai/profile.md`.
 
-- **Thêm:** `POST /knowledge-bases/{id}/documents/url` `{url, filename?}`. Tên file lấy từ
-  `filename`, hoặc đoạn cuối của path; thiếu đuôi hỗ trợ thì đoán theo `Content-Type`
-  (`text/markdown` → `.md`, `text/plain` → `.txt`, pdf, docx, xlsx). Trang HTML không nhận.
+- **Thêm:** `POST /knowledge-bases/{id}/documents/url` `{url, filename?}`. Hỗ trợ file tài liệu (`md`, `txt`, `pdf`, `docx`, `xlsx`) và trang web HTML (`text/html`, tự lọc nội dung chính sang Markdown sạch `.md`).
+- **Quét & nạp nhiều subpath:** `POST /knowledge-bases/{id}/documents/url/discover` `{url, max_pages=20, max_depth=2}` đọc `sitemap.xml` kết hợp quét link HTML cùng prefix để trả danh sách trang (kèm cờ `already_in_kb`), sau đó gọi `POST /knowledge-bases/{id}/documents/url/batch` `{urls[]}` để nạp các trang đã chọn.
 - **Sync:** `POST /documents/{id}/sync`. Giữ nguyên document id. Nội dung đổi (sha256 khác)
   → ghi đè file gốc, xoá chunk cũ, xử lý lại (`changed: true`, status `queued`). Không đổi →
   chỉ cập nhật `last_synced_at` (`changed: false`), không gọi embedding.

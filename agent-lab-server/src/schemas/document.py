@@ -80,6 +80,32 @@ class AgentUrlDocumentCreateModel(BaseModel):
     )
 
 
+class AgentUrlDiscoverRequestModel(BaseModel):
+    """Yêu cầu quét danh sách subpath thuộc một URL website."""
+    url: str = Field(..., min_length=8, max_length=2000)
+    max_pages: int = Field(20, ge=1, le=50)
+    max_depth: int = Field(2, ge=0, le=3)
+
+
+class AgentUrlDiscoverItemModel(BaseModel):
+    """Một URL subpath tìm thấy khi quét website."""
+    url: str
+    title: str | None = None
+    already_in_kb: bool = False
+
+
+class AgentUrlDiscoverResultModel(BaseModel):
+    """Danh sách subpath tìm được từ URL gốc để người dùng chọn trước khi nạp."""
+    base_url: str
+    items: list[AgentUrlDiscoverItemModel]
+    truncated: bool = False
+
+
+class AgentUrlBatchCreateModel(BaseModel):
+    """Nạp hàng loạt nhiều URL đã chọn vào knowledge base."""
+    urls: list[str] = Field(..., min_length=1, max_length=50)
+
+
 class AgentUrlSyncResultModel(BaseModel):
     document: AgentDocumentModel
     changed: bool = Field(description="False = nội dung không đổi, không xử lý lại")

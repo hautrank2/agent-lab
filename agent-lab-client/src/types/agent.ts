@@ -277,6 +277,28 @@ export type AgentDocumentSourceType = "upload" | "url";
 
 export type AgentUrlDocumentCreateModel = { url: string; filename?: string };
 
+export type AgentUrlDiscoverRequestModel = {
+  url: string;
+  max_pages?: number;
+  max_depth?: number;
+};
+
+export type AgentUrlDiscoverItemModel = {
+  url: string;
+  title: string | null;
+  already_in_kb: boolean;
+};
+
+export type AgentUrlDiscoverResultModel = {
+  base_url: string;
+  items: AgentUrlDiscoverItemModel[];
+  truncated: boolean;
+};
+
+export type AgentUrlBatchCreateModel = {
+  urls: string[];
+};
+
 export type AgentUrlSyncResultModel = {
   document: AgentDocumentModel;
   /** false = nội dung không đổi, server không xử lý lại. */

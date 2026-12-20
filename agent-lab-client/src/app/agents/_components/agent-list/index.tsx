@@ -1,11 +1,20 @@
 "use client";
 
-import { Bot, CircleAlert, Copy, Library, MessagesSquare, Plus } from "lucide-react";
+import {
+  Bot,
+  CircleAlert,
+  Copy,
+  Library,
+  MessagesSquare,
+  Plus,
+} from "lucide-react";
 import Link from "next/link";
+
 import { AgentAvatar } from "~/app/_components/agent-avatar";
 import { DatabaseBanner } from "~/app/_components/database-banner";
 import { PageHeading } from "~/app/_components/page-heading";
 import { OwnerScopeFilter, SharedBadge } from "~/components/shared/owner-scope";
+import { ViewModeToggle } from "~/components/shared/view-mode-toggle";
 import { Button } from "~/components/ui/button";
 import { cardVariants } from "~/components/ui/card";
 import { Spinner } from "~/components/ui/spinner";
@@ -21,6 +30,8 @@ export const AgentList = () => {
     duplicatingId,
     duplicatedAgent,
     scope,
+    viewMode,
+    setViewMode,
     changeScope,
   } = useAgentList();
 
@@ -38,10 +49,20 @@ export const AgentList = () => {
         </Button>
       </PageHeading>
       <DatabaseBanner />
-      <OwnerScopeFilter value={scope} onChange={changeScope} />
+      <div className="studio-agent-toolbar flex flex-wrap items-center justify-between gap-2">
+        <OwnerScopeFilter value={scope} onChange={changeScope} />
+        <ViewModeToggle value={viewMode} onChange={setViewMode} />
+      </div>
       {duplicatedAgent && (
         <p role="status" className="text-sm text-muted-foreground">
-          Created <Link href={`/agents/${duplicatedAgent.id}`} className="font-medium text-primary underline underline-offset-4">{duplicatedAgent.name}</Link>. Configure the copy to make it your own.
+          Created{" "}
+          <Link
+            href={`/agents/${duplicatedAgent.id}`}
+            className="font-medium text-primary underline underline-offset-4"
+          >
+            {duplicatedAgent.name}
+          </Link>
+          . Configure the copy to make it your own.
         </p>
       )}
 
@@ -64,7 +85,8 @@ export const AgentList = () => {
           </span>
           <p className="studio-display text-lg font-semibold">No agents yet</p>
           <p className="max-w-sm text-sm text-muted-foreground">
-            Create an agent, pick an LLM and attach knowledge bases, then ask it on the Q&A page.
+            Create an agent, pick an LLM and attach knowledge bases, then ask it
+            on the Q&A page.
           </p>
           <Button asChild>
             <Link href="/agents/new">
@@ -75,7 +97,120 @@ export const AgentList = () => {
         </div>
       )}
 
-      {agents && agents.length > 0 && (
+      {agents && agents.length > 0 && viewMode === "table" && (
+        <div
+          className={cn(cardVariants(), "studio-agent-list overflow-x-auto")}
+        >
+          <table className="w-full min-w-[48rem] text-left text-sm">
+            <thead className="bg-muted/50 text-xs text-muted-foreground">
+              <tr className="border-b border-border/60">
+                <th scope="col" className="px-4 py-3 font-medium">
+                  Agent
+                </th>
+                <th scope="col" className="px-4 py-3 font-medium">
+                  Model
+                </th>
+                <th scope="col" className="px-4 py-3 font-medium">
+                  Knowledge bases
+                </th>
+                <th scope="col" className="px-4 py-3 font-medium">
+                  Params
+                </th>
+                <th scope="col" className="px-4 py-3 text-right font-medium">
+                  Actions
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border/50">
+              {agents.map((agent) => {
+                const names = kbNames(agent.knowledge_base_ids);
+                return (
+                  <tr
+                    key={agent.id}
+                    data-agent-id={agent.id}
+                    className="hover:bg-muted/30"
+                  >
+                    <td className="max-w-xs px-4 py-3">
+                      <Link
+                        href={`/agents/${agent.id}`}
+                        className="flex min-w-0 items-start gap-2.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                      >
+                        <AgentAvatar
+                          name={agent.name}
+                          icon={agent.icon}
+                          color={agent.color}
+                          size="sm"
+                        />
+                        <span className="grid min-w-0 gap-0.5">
+                          <span className="flex min-w-0 items-center gap-2">
+                            <span className="truncate font-semibold hover:text-primary">
+                              {agent.name}
+                            </span>
+                            {!agent.is_mine && <SharedBadge />}
+                          </span>
+                          <span className="truncate text-xs text-muted-foreground">
+                            {agent.description || "No description"}
+                          </span>
+                        </span>
+                      </Link>
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-muted-foreground">
+                      <span className="text-foreground">
+                        {agent.model || "default"}
+                      </span>
+                      <span className="block text-[11px]">{agent.provider}</span>
+                    </td>
+                    <td className="max-w-52 px-4 py-3 text-xs text-muted-foreground">
+                      <span
+                        className="block truncate"
+                        title={names.length > 0 ? names.join(", ") : undefined}
+                      >
+                        {names.length > 0 ? names.join(", ") : "None"}
+                      </span>
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground tabular-nums">
+                      top_k {agent.top_k} · T {agent.temperature}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3">
+                      <div className="flex justify-end gap-1.5">
+                        <Button asChild variant="outline" size="sm">
+                          <Link href={`/agents/${agent.id}`}>
+                            {agent.is_mine ? "Configure" : "View"}
+                          </Link>
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={duplicatingId !== null}
+                          aria-label={`Duplicate ${agent.name}`}
+                          aria-busy={duplicatingId === agent.id}
+                          onClick={() => void duplicate(agent)}
+                        >
+                          {duplicatingId === agent.id ? <Spinner /> : <Copy />}
+                          {duplicatingId === agent.id
+                            ? "Duplicating…"
+                            : "Duplicate"}
+                        </Button>
+                        {agent.is_mine && (
+                          <Button asChild size="sm">
+                            <Link href={`/qa?agent=${agent.id}`}>
+                              <MessagesSquare />
+                              Chat ({agent.n_conversations})
+                            </Link>
+                          </Button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {agents && agents.length > 0 && viewMode === "grid" && (
         <ul className="studio-agent-list grid gap-3 md:grid-cols-2">
           {agents.map((agent) => {
             const names = kbNames(agent.knowledge_base_ids);
@@ -85,8 +220,15 @@ export const AgentList = () => {
                 data-agent-id={agent.id}
                 className={cn(cardVariants(), "grid gap-4 p-5")}
               >
-                <Link href={`/agents/${agent.id}`} className="flex items-start gap-3">
-                  <AgentAvatar name={agent.name} icon={agent.icon} color={agent.color} />
+                <Link
+                  href={`/agents/${agent.id}`}
+                  className="flex items-start gap-3"
+                >
+                  <AgentAvatar
+                    name={agent.name}
+                    icon={agent.icon}
+                    color={agent.color}
+                  />
                   <span className="grid min-w-0 gap-0.5">
                     <span className="flex min-w-0 items-center gap-2">
                       <span className="studio-display truncate text-lg font-semibold hover:text-primary">
