@@ -34,6 +34,7 @@ export type QaConversationCopyState =
   | { id: string; status: "error"; error: string; };
 
 export type ConversationSidebarProps = {
+  agents: AgentProfileModel[] | null;
   groups: QaConversationGroupModel[];
   activeId: string | null;
   open: boolean;

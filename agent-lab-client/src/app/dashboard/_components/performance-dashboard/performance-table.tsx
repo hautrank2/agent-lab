@@ -2,8 +2,8 @@ import { categoryLabel, formatCount, formatDuration } from "./format";
 import type { PerformanceTableProps } from "./type";
 
 export const PerformanceTable = ({ rows, dimension }: PerformanceTableProps) => (
-  <div className="studio-dashboard-table overflow-x-auto">
-    <table className="w-full min-w-225 text-left text-sm">
+  <div className="studio-dashboard-table overflow-x-auto overflow-y-hidden">
+    <table className="w-full min-w-[42rem] text-left text-sm lg:min-w-0">
       <caption className="sr-only">Thời gian xử lý trung bình theo model và loại nguồn</caption>
       <thead className="bg-muted/50 text-muted-foreground">
         <tr className="border-y border-border/50">

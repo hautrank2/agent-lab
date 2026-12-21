@@ -276,7 +276,7 @@ export const ConsoleShell = ({ children }: ConsoleShellProps) => {
         <main
           className={cn(
             "studio-console-main min-h-0 flex-1",
-            !fullBleed && "overflow-y-auto"
+            !fullBleed && "overflow-x-hidden overflow-y-auto"
           )}
         >
           {children}

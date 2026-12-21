@@ -7,7 +7,7 @@ export const metadata: Metadata = {
 };
 
 const DashboardPage = () => (
-  <div className="studio-dashboard-page mx-auto grid w-full max-w-7xl gap-6 px-4 py-8 sm:px-8 lg:py-10">
+  <div className="studio-dashboard-page mx-auto grid w-full min-w-0 max-w-7xl grid-cols-1 gap-6 px-4 py-8 sm:px-8 lg:py-10">
     <PerformanceDashboard />
   </div>
 );

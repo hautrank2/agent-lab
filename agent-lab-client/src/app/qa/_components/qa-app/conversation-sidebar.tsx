@@ -10,6 +10,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { AgentAvatar } from "~/app/_components/agent-avatar";
 import { badgeVariants } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Spinner } from "~/components/ui/spinner";
@@ -19,6 +20,7 @@ import type { ConversationSidebarProps } from "./type";
 
 /** Lịch sử hội thoại: tiêu đề, chip Agent và các nút thao tác riêng. */
 export const ConversationSidebar = ({
+  agents,
   groups,
   activeId,
   open,
@@ -48,6 +50,7 @@ export const ConversationSidebar = ({
     (total, group) => total + group.items.filter((item) => selectedIds.has(item.id)).length,
     0,
   );
+  const agentById = new Map((agents ?? []).map((item) => [item.id, item]));
 
   return (
     <aside
@@ -201,6 +204,7 @@ export const ConversationSidebar = ({
             </div>
             {group.items.map((conversation) => {
               const active = conversation.id === activeId;
+              const convAgent = agentById.get(conversation.agent_id);
               return (
                 <div
                   key={conversation.id}
@@ -242,9 +246,12 @@ export const ConversationSidebar = ({
                         className={cn("absolute top-4 left-3 z-10 size-4 accent-primary", collapsed && "lg:hidden")}
                       />
                     )}
-                    <MessageSquare
-                      className={cn("pointer-events-none relative hidden size-4", collapsed && "lg:block")}
-                      aria-hidden
+                    <AgentAvatar
+                      name={convAgent?.name ?? conversation.agent_name}
+                      color={convAgent?.color ?? "sky"}
+                      icon={convAgent?.icon}
+                      size="sm"
+                      className={cn("pointer-events-none relative hidden", collapsed && "lg:grid")}
                     />
                     <span
                       className={cn(

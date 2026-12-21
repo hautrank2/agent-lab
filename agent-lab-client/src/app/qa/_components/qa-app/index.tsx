@@ -143,6 +143,7 @@ export const QaApp = () => {
       style={readingStyle}
     >
       <ConversationSidebar
+        agents={agents}
         groups={groups}
         activeId={conversationId}
         open={sidebarOpen}

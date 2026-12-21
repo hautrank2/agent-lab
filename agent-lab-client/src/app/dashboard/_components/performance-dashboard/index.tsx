@@ -87,7 +87,7 @@ export const PerformanceDashboard = () => {
         </div>
       )}
 
-      <div className={cn("grid gap-6", loading && "opacity-60")} aria-busy={loading}>
+      <div className={cn("grid min-w-0 grid-cols-1 gap-6", loading && "opacity-60")} aria-busy={loading}>
         <section aria-label="Tổng quan hiệu suất" className="studio-dashboard-stats grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {cards.map(({ label, value, detail, icon: Icon }) => (
             <div key={label} className={cn(cardVariants(), "studio-dashboard-stat p-5")}>
@@ -102,7 +102,7 @@ export const PerformanceDashboard = () => {
         </section>
 
         <section className="studio-dashboard-comparison grid gap-4 lg:grid-cols-3">
-          <div className={cn(cardVariants(), "studio-dashboard-ranking p-5 lg:col-span-2")}>
+          <div className={cn(cardVariants(), "studio-dashboard-ranking min-w-0 p-5 lg:col-span-2")}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="flex items-center gap-2 font-semibold"><ChartNoAxesCombined className="size-4 text-primary" /> So sánh model</h2>
               <span className="text-xs text-muted-foreground">Thời gian TB · thấp hơn là nhanh hơn</span>
@@ -133,7 +133,7 @@ export const PerformanceDashboard = () => {
             </div>
           </div>
 
-          <div className={cn(cardVariants(), "studio-dashboard-breakdown grid content-start gap-5 p-5")}>
+          <div className={cn(cardVariants(), "studio-dashboard-breakdown grid min-w-0 content-start gap-5 p-5")}>
             <h2 className="flex items-center gap-2 font-semibold"><Zap className="size-4 text-primary" /> Thời gian theo tác vụ</h2>
             {[
               { label: "LLM + vòng gọi tools", value: summary?.avg_llm_ms, count: summary?.samples },
@@ -151,7 +151,7 @@ export const PerformanceDashboard = () => {
           </div>
         </section>
 
-        <section className={cn(cardVariants(), "studio-dashboard-details overflow-hidden")}>
+        <section className={cn(cardVariants(), "studio-dashboard-details min-w-0 overflow-hidden")}>
           <div className="flex flex-wrap items-center justify-between gap-4 p-5">
             <div><h2 className="font-semibold">Chi tiết hiệu suất</h2><p className="mt-1 text-sm text-muted-foreground">Trung bình từ các mẫu thực tế của từng nhóm.</p></div>
             <div className="studio-dashboard-dimensions flex flex-wrap gap-1 rounded-lg bg-muted/60 p-1" role="group" aria-label="Nhóm dữ liệu">
