@@ -1,0 +1,58 @@
+[
+  {
+    "id": "moon-base",
+    "title": "Moon base visitor guide",
+    "description": "House rules of a fictional lunar station",
+    "icon": "rocket",
+    "color": "indigo",
+    "questions": [
+      "What should I do if I feel dizzy?",
+      "Can I call my family?",
+      "How do I keep clean up there?",
+      "What is not allowed in my bag?"
+    ],
+    "text": "Welcome to Lumen Station. The station sits on the rim of Shackleton Crater and houses up to 24 people. Guests stay in the Copernicus wing, two per cabin.\n\nThe shuttle leaves Earth every second Tuesday. Each guest may carry 8 kilograms. Glitter, crumbly biscuits and anything with an open flame stay at home, because loose particles clog the air filters.\n\nGravity here is one sixth of what your body expects. Most newcomers lose their balance during the first day. Sit down, hold the yellow rail and press the green button on your wristband; a medic reaches you within four minutes.\n\nWater is recycled and precious. Each person receives 11 litres a day. There are no showers: use the warm foam wipes in the drawer beneath your bunk, and rinse-free shampoo on Sundays.\n\nDinner is served at 19:00 in the greenhouse dome. Tomatoes, lettuce and strawberries are grown on site. Tell the kitchen about allergies at least 48 hours before launch.\n\nThe link to Earth is open from 08:00 to 21:00. Every guest gets 20 minutes of video a day. Expect a delay of about 1.3 seconds each way, so pause after you speak.\n\nWalks on the surface last 90 minutes and always need a guide. Suits are checked twice. Visits are cancelled when the solar weather alarm turns amber.\n\nWhen the red light flashes, stop what you are doing and walk to the nearest shelter door. Do not collect your belongings. Drills take place every Friday at 10:00."
+  },
+  {
+    "id": "nghi-phep",
+    "title": "Quy định nghỉ phép (tiếng Việt)",
+    "description": "Chính sách nhân sự của công ty hư cấu Sao Mai",
+    "icon": "briefcase",
+    "color": "emerald",
+    "questions": [
+      "Tôi bị ốm thì phải làm gì?",
+      "Vợ sắp sinh, tôi được nghỉ mấy ngày?",
+      "Dùng không hết phép thì sao?",
+      "Tôi muốn làm ở nhà thì xin ai?"
+    ],
+    "text": "Công ty Sao Mai áp dụng quy định này cho mọi nhân viên chính thức từ ngày 01/01/2026. Nhân viên thử việc được hưởng một nửa số ngày phép.\n\nMỗi năm nhân viên có 14 ngày phép hưởng nguyên lương. Cứ đủ ba năm gắn bó thì được cộng thêm một ngày, tối đa 20 ngày.\n\nĐơn xin nghỉ gửi trên cổng nhân sự trước ít nhất 5 ngày làm việc. Kỳ nghỉ dài hơn 5 ngày cần báo trước 15 ngày và có người nhận bàn giao.\n\nKhi không khỏe, hãy nhắn cho quản lý trực tiếp trước 9 giờ sáng. Nghỉ từ hai ngày liên tiếp trở lên cần nộp giấy khám của cơ sở y tế trong vòng một tuần.\n\nNhân viên nam có con mới chào đời được nghỉ 7 ngày hưởng lương, dùng trong 30 ngày đầu. Nhân viên nữ nghỉ thai sản 6 tháng theo luật.\n\nNgày phép còn dư được chuyển sang năm sau tối đa 5 ngày và phải dùng trước 31/03. Phần còn lại không quy đổi thành tiền, trừ khi nhân viên thôi việc.\n\nMỗi tuần được làm việc từ xa tối đa hai ngày. Trưởng nhóm là người duyệt lịch, và thứ Hai cả công ty có mặt tại văn phòng.\n\nKhi người thân qua đời, nhân viên được nghỉ 3 ngày hưởng lương, không cần báo trước. Phòng nhân sự sẽ hỗ trợ các thủ tục cần thiết."
+  },
+  {
+    "id": "coffee-robot",
+    "title": "Coffee robot manual",
+    "description": "Troubleshooting a fictional office machine",
+    "icon": "bot",
+    "color": "orange",
+    "questions": [
+      "Why does my drink taste burnt?",
+      "It makes a horrible noise, help!",
+      "Can it make something without caffeine?",
+      "How often do I have to wash it?"
+    ],
+    "text": "BaristaBot 3 prepares up to 60 cups an hour. Place it on a flat surface, at least 10 centimetres from the wall, and connect it to a grounded socket.\n\nBefore the first use, fill the tank with cold filtered water and run two empty cycles. The first litre may look cloudy; this is harmless mineral dust.\n\nChoose a recipe on the screen or say its name. Besides espresso and latte, the machine prepares rooibos, hot chocolate and warm milk, which are suitable for children and for late evenings.\n\nA bitter, smoky flavour means the water is too hot or the grind is too fine. Lower the temperature to 91 degrees and move the grinder dial two steps to the right.\n\nLoud rattling usually comes from a small stone or a dry bean stuck in the grinder. Switch the machine off, unplug it, empty the hopper and remove the object with the supplied brush. Never use your fingers.\n\nRinse the milk tube after every working day. Every two weeks, run the cleaning programme with one tablet. Descale the boiler every three months, or sooner in areas with hard water.\n\nIf the arm stops halfway, the safety sensor has seen a hand or a cup that is too tall. Clear the area and press Resume. The maximum cup height is 14 centimetres.\n\nThe warranty covers parts and labour for 24 months. It does not cover damage caused by flavoured beans, syrup in the tank or repairs made by an unauthorised person."
+  },
+  {
+    "id": "studio",
+    "title": "H2 Studio guide",
+    "description": "Ask about the studio, or anything else you are curious about",
+    "icon": "sparkles",
+    "color": "sky",
+    "questions": [
+      "What can this studio do?",
+      "Can it read our database safely?",
+      "Làm sao nhúng chatbot vào website?",
+      "How do I know an answer is right?"
+    ],
+    "text": "H2 Studio is a workspace for building AI agents that answer questions from your own knowledge. You add documents, create an agent, then ask it questions and check the sources behind every answer.\n\nA knowledge base holds documents. You can upload PDF, Word, Excel, text and Markdown files, or add web pages by their address. The studio extracts the text, splits it into passages and turns each passage into an embedding, a list of numbers that captures its meaning.\n\nWeb pages in a knowledge base can be synced again when the original changes. A website can also trigger the sync by itself through a webhook after each deployment.\n\nWhen you ask a question, the studio finds the passages closest in meaning and gives them to a language model. This is called retrieval-augmented generation, or RAG. It works even when the question uses different words from the document.\n\nEvery answer shows its sources. Numbered citations lead to the exact passages, with a similarity score for each one, so you can check whether the answer is right. In the studio you can also open the full prompt sent to the model.\n\nAn agent combines a language model, instructions and the sources it may read. Supported providers are Groq, Google Gemini, Anthropic Claude, OpenRouter, local models through Ollama, and any server compatible with the OpenAI API.\n\nAgents can query databases: MongoDB, PostgreSQL, MySQL and Hugging Face datasets. Access is read-only, you choose which tables an agent may use, and sensitive fields can be hidden.\n\nAgents can read documents from OneDrive and Google Drive through a link. This access is read-only too, and an administrator has to turn it on.\n\nYou can place an agent on your website with one script tag. Copy the tag, which contains a public key, from the agent's page in the studio. You choose which websites may show the chat widget and how many questions each visitor may ask per minute.\n\nThe Lab lets you try different passage lengths and compare the meaning of sentences without saving anything. The dashboard shows how fast and how reliably your agents answer.\n\nAccounts are created by the studio administrator. Guests can use the trial chat and the passage challenge without an account. Guest conversations are not saved in the studio."
+  }
+]

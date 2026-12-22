@@ -34,6 +34,9 @@ Backend cho RAG Studio: **knowledge base** (kho tài liệu) → **chunk + vecto
 | `AGENT_URL_DOCS_ALLOW_PRIVATE` | *(tắt)* | `1` = tài liệu URL được tải qua `http` và tới địa chỉ nội bộ (localhost, LAN). Chỉ bật trên máy dev |
 | `AGENT_TRUST_PROXY` | *(tắt)* | `1` khi API đứng sau reverse proxy: route public lấy IP khách từ phần tử cuối của `X-Forwarded-For` để giới hạn request. Không bật khi API lộ trực tiếp ra Internet (khách tự đặt được header) |
 | `AGENT_EMBED_KEY_RATE_PER_MIN` | `60` | Tổng số câu hỏi mỗi phút của một khoá embed (mọi IP cộng lại) |
+| `AGENT_GUEST` | *(bật)* | `0` = tắt [các trang khách](#trang-khách-trial-explorechallenge) (`403`) |
+| `AGENT_GUEST_PROVIDER`, `AGENT_GUEST_MODEL` | `groq` / model mặc định | LLM trả lời khách; khách không đổi được |
+| `AGENT_GUEST_DAILY_LIMIT` | `300` | Tổng số câu hỏi của mọi khách mỗi ngày (UTC), đếm trong RAM nên về 0 khi restart |
 | `AGENT_ONEDRIVE` | *(tắt)* | `1` = bật Drive. Tắt thì mọi endpoint `/drives` trả `403` và agent bỏ qua drive đã gắn. Chỉ bật trên server không public |
 | `ONEDRIVE_CLIENT_ID` | — | Application (client) ID mặc định cho drive không nhập riêng |
 | `AUTH_SESSION_DAYS` | `7` | Thời hạn một phiên đăng nhập (token) |
@@ -63,6 +66,12 @@ embeds           {agent_id, owner_id, key: "pk_…" (unique), name, allowed_orig
                   rate_limit_per_min, title, greeting, created_at, updated_at}
 messages         {conversation_id, role, content, status: done|error|stopped, error,
                   meta: {provider, model, retrieval, tool_calls[], prompt[], llm_ms, temperature}, created_at}
+scoring_datasets {key (unique), name, description, engine, source_url, n_cases}
+scoring_cases    {dataset_id, question_id (unique cùng dataset_id), db_id, difficulty, question, evidence, gold_sql, prompt}
+scoring_runs     {owner_id, dataset_id, agent_id, agent_name, mode: baseline|agent, provider, model,
+                  status: queued|running|paused|done|stopped|error, error, totals, metrics, resume_at, created_at, finished_at}
+scoring_results  {run_id, owner_id, case_id, status: pending|running|passed|failed|error, fail_reason, llm_sql, answer, error,
+                  pred, gold (vài dòng đầu), pred_ms, gold_ms, soft_f1, rves_reward, usage, cost_usd, llm_ms, tool_calls[], finished_at}
 ```
 
 - Index tạo tự động ở lần kết nối đầu (vd unique `(kb_id, content_hash)` để chặn upload trùng trong một kho).
@@ -94,7 +103,7 @@ Server khởi động lại giữa chừng → tài liệu `processing`/`queued`
 
 Mọi endpoint dưới `/api` cần header `Authorization: Bearer <token>`, trừ `POST /auth/login`,
 `GET /drives/oauth/google/callback` (Google chuyển trình duyệt về, đã kiểm tra bằng `state`)
-và các route [public](#public-không-cần-token) `/public/...` (embed widget, webhook sync).
+và các route [public](#public-không-cần-token) `/public/...` (guest playground, embed widget, webhook sync).
 Thiếu / sai / hết hạn token → `401` kèm `WWW-Authenticate: Bearer`.
 
 | Method | Path | Mô tả |
@@ -128,6 +137,25 @@ Thiếu / sai / hết hạn token → `401` kèm `WWW-Authenticate: Bearer`.
 | GET | `/llm-models?provider=&base_url=` | Model chat đang có: `ollama` / `custom` hỏi thẳng `GET <url>/models` (bỏ model embedding), cloud trả danh sách gợi ý. Trả `{provider, base_url, models[], error}` — lỗi kết nối nằm trong `error`, không trả 5xx |
 | GET | `/overview` | Trạng thái DB + số lượng kho / tài liệu / chunk / agent / hội thoại / tin nhắn |
 | GET | `/dashboard?days=30&model=` | Hiệu suất Q&A theo model, loại KB và loại data source; `days=0` lấy toàn bộ, `model` có dạng `provider/model` |
+
+### Scoring (`/scoring`)
+
+Chấm LLM / agent theo bộ đề; hiện có BIRD Mini-Dev (500 câu). Cần container BIRD: `docker compose -f scoring/docker-compose.yml up -d --wait`.
+Thiết kế: [docs/scoring/design.md](../../docs/scoring/design.md). Client: `/scoring` (xem), `/scoring/new` (chạy), `/scoring/:id` (một lần chạy). Run chỉ người tạo đọc được.
+
+| Method | Path | Mô tả |
+|--------|------|-------|
+| GET | `/scoring/datasets` | Các bộ đề |
+| GET | `/scoring/datasets/{id}/cases` | `{dataset, database_error, cases[]}`; `database_error` khác null = container chưa chạy |
+| GET | `/scoring/cases/{id}` | Câu hỏi, `gold_sql`, 50 lần chạy gần nhất của mình (`results[]`) |
+| GET | `/scoring/datasets/{id}/results` | Kết quả mới nhất của mỗi testcase trong bộ |
+| POST | `/scoring/runs` | `{dataset_id, case_ids[1..2000], mode, provider, model, agent_id}` → 201, chạy nền. `mode=agent` cần agent của mình; chưa hỗ trợ provider `custom`. 400 nếu có testcase không thuộc bộ đề |
+| GET | `/scoring/runs`, `/scoring/runs/{id}` | Lịch sử (100 run gần nhất); tiến độ, điểm và kết quả từng câu kèm câu hỏi (`results[].case`) |
+| GET | `/scoring/runs/{id}/report?format=xlsx\|md` | Tải báo cáo: tổng quan, theo database / độ khó, lý do sai, SQL từng câu. 400 nếu run chưa chấm câu nào |
+| POST | `/scoring/runs/{id}/stop` | Dừng sau câu đang chạy |
+| POST | `/scoring/runs/{id}/resume` | Chạy tiếp câu chưa chấm và câu `error` |
+
+`failed` = model trả lời sai; `error` = lỗi hạ tầng, không tính vào điểm.
 
 ### Dashboard hiệu suất
 
@@ -427,11 +455,29 @@ trong RAM nên chỉ đúng khi server chạy **một worker**. Sau reverse prox
 
 | Method | Path | Trả về |
 |--------|------|--------|
+| GET | `/public/playground` | `{samples: [{id, title, description, icon, color, text, questions[]}], max_text_chars, max_question_chars, n_context}` |
+| POST | `/public/playground/chunks` | Body `{text, chunk_size?, chunk_overlap?}` → `{chunks: [{index, n_chars, text, …}]}` |
+| POST | `/public/playground/ask` | Body như trên + `question` → **SSE** |
+| POST | `/public/trial/messages` | Body `{assistant_id, question, history?: [{role, content}]}` → **SSE** |
 | GET | `/public/widget.js` | Script widget (cache 5 phút) |
 | GET | `/public/embeds/{key}/config` | `{title, greeting, color, icon, description, suggestions[]}` |
 | POST | `/public/embeds/{key}/messages` | Body `{visitor_id, conversation_id?, content}` → **SSE** |
 | GET | `/public/embeds/{key}/conversations/{id}?visitor_id=` | `{id, messages: [{id, role, content, status, created_at}]}` |
 | POST | `/public/kb-sync/{secret}` | `{kb_id, n_documents, n_changed, n_errors, items: [{document_id, filename, changed, error}]}` |
+
+### Trang khách (`/trial`, `/explore/challenge`)
+
+Khách chưa đăng nhập thử RAG trên tài liệu mẫu (`src/static/guest_samples.json`). `/trial` là chat với
+trợ lý của từng tài liệu; `/explore/challenge` cho đoán đoạn chứa câu trả lời, nhận cả văn bản tự dán.
+Không đọc / ghi MongoDB, không lưu văn bản hay câu hỏi; LLM không có tool. Văn bản và câu hỏi
+được gửi tới Gemini (embedding) và LLM đã cấu hình.
+
+- `text` ≤ 4000 ký tự, `question` ≤ 300 ký tự, `chunk_size` 200–800, `chunk_overlap` 0–100 (`422`); quá 30 chunk → `400`.
+- Giới hạn → `429` kèm `Retry-After`: hỏi 6 câu mỗi phút mỗi IP, 30 câu mỗi phút tổng, `AGENT_GUEST_DAILY_LIMIT` câu mỗi ngày (tính chung chat và trò đoán); tài liệu mẫu và chia chunk 60 lần mỗi phút mỗi IP.
+- `trial/messages`: `assistant_id` là id tài liệu mẫu (sai → `404`). Trợ lý `studio` trả lời cả câu hỏi ngoài tài liệu, các trợ lý khác chỉ theo tài liệu. Server không giữ hội thoại: client gửi kèm `history` ≤ 6 tin, mỗi tin ≤ 3000 ký tự. SSE: `sources` `{title, sources: [{rank, chunk_index, score, text}]}` → `delta`… → `done` | `error`.
+- SSE của `playground/ask`: `retrieval` `{elapsed_ms, hits: [{rank, chunk_index, score, used}]}` (mọi chunk, `used` = đưa cho LLM) → `delta` `{text}`… → `done` `{llm_ms}`. LLM lỗi thì kết thúc bằng `error` `{detail}`; embedding lỗi → `502`. Thông báo lỗi luôn chung chung, chi tiết chỉ có trong log.
+
+### Embed và webhook
 
 **Route embed** — mỗi request kiểm tra:
 1. khoá tồn tại và đang bật, không thì `404`;

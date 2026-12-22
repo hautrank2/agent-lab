@@ -25,6 +25,10 @@ copy .env.example .env.local   # NEXT_PUBLIC_API_URL=http://localhost:8100
 pnpm dev
 ```
 
+Khách không cần đăng nhập xem được `/explore` (giới thiệu studio), `/trial` (chat thử, không lưu hội
+thoại) và `/explore/challenge` (đoán đoạn văn chứa câu trả lời). Các trang này không đọc dữ liệu
+trong studio; tắt phần AI cho khách bằng `AGENT_GUEST=0`.
+
 API ở `agent-lab-server/docs/api.md`, kiến trúc RAG ở `agent-lab-server/docs/rag-guide.md`.
 
 Server dùng **Gemini Embedding API** (`gemini-embedding-001`, 768 chiều) và mặc định

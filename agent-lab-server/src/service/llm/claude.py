@@ -36,6 +36,7 @@ def stream_chat(
     """
     Gọi Messages API dạng stream. Yield ("delta", {text}); khi có tool:
     ("tool_start", {tool, input}) rồi ("tool_result", call) cho mỗi lời gọi.
+    Hết mỗi lượt gọi LLM: ("usage", {input_tokens, output_tokens}).
     """
     import anthropic
 
@@ -53,7 +54,7 @@ def stream_chat(
             for t in tools
         ]
 
-    client = anthropic.Anthropic(api_key=target.api_key, timeout=120, max_retries=1)
+    client = anthropic.Anthropic(api_key=target.api_key, timeout=120, max_retries=target.max_retries)
     separate = False  # chữ của lượt trước tool ("Let me check…") cách câu trả lời một dòng
     for _ in range(max_rounds + 1):
         with client.beta.messages.stream(
@@ -69,6 +70,10 @@ def stream_chat(
                     text, separate = "\n\n" + text, False
                 yield "delta", {"text": text}
             final = stream.get_final_message()
+        yield "usage", {
+            "input_tokens": final.usage.input_tokens,
+            "output_tokens": final.usage.output_tokens,
+        }
         if final.stop_reason != "tool_use" or execute is None:
             break
         turns.append({"role": "assistant", "content": final.content})

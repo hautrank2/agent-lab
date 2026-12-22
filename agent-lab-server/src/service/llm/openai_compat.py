@@ -8,7 +8,12 @@ import json
 from collections.abc import Callable, Iterator
 from urllib.parse import urlparse
 
-from schemas import AgentLlmTargetDto, AgentLlmToolDto, AgentToolOutcomeDto
+from schemas import (
+    AgentLlmProviderEnum,
+    AgentLlmTargetDto,
+    AgentLlmToolDto,
+    AgentToolOutcomeDto,
+)
 
 
 def normalize_url(url: str) -> str:
@@ -37,11 +42,15 @@ def stream_chat(
     """
     Gọi Chat Completions dạng stream. Yield ("delta", {text}); khi có tool:
     ("tool_start", {tool, input}) rồi ("tool_result", call) cho mỗi lời gọi.
+    Hết mỗi lượt gọi LLM: ("usage", {input_tokens, output_tokens}) nếu server báo.
     """
     from openai import OpenAI
 
-    client = OpenAI(base_url=target.base_url, api_key=target.api_key, timeout=120, max_retries=1)
+    client = OpenAI(base_url=target.base_url, api_key=target.api_key, timeout=120, max_retries=target.max_retries)
     extra = {}
+    if target.provider != AgentLlmProviderEnum.custom:
+        # Server tự dựng có thể từ chối tham số lạ, nên chỉ xin số token ở provider đã biết.
+        extra["stream_options"] = {"include_usage": True}
     if tools:
         extra["tools"] = [
             {
@@ -65,7 +74,9 @@ def stream_chat(
             **extra,
         )
         text, calls = "", {}
+        usage = None
         for event in stream:
+            usage = event.usage or usage
             if not event.choices:
                 continue
             delta = event.choices[0].delta
@@ -84,6 +95,11 @@ def stream_chat(
                 if tool_call.function:
                     slot["name"] = tool_call.function.name or slot["name"]
                     slot["arguments"] += tool_call.function.arguments or ""
+        if usage:
+            yield "usage", {
+                "input_tokens": usage.prompt_tokens,
+                "output_tokens": usage.completion_tokens,
+            }
         if not calls or execute is None:
             return
 

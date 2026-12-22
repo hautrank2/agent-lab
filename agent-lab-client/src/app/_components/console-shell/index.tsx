@@ -6,6 +6,7 @@ import {
   Braces,
   Database,
   FlaskConical,
+  Gauge,
   HardDrive,
   LayoutDashboard,
   Library,
@@ -42,6 +43,7 @@ const navData: ConsoleNavItemModel[] = [
   { href: "/drives", label: "Drives", icon: HardDrive },
   { href: "/agents", label: "Agents", icon: Bot },
   { href: "/lab", label: "Lab", icon: FlaskConical },
+  { href: "/scoring", label: "Scoring", icon: Gauge },
 ];
 
 const qaNavItem: ConsoleNavItemModel = {

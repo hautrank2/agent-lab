@@ -3,6 +3,7 @@ import { streamAgUi } from "~/lib/ag-ui";
 import { getAuthToken, setAuthToken } from "~/lib/auth-token";
 import type {
   AgentChatEventType,
+  AgentChunkInfoModel,
   AgentChunkPreviewModel,
   AgentConfigModel,
   AgentConversationDetailModel,
@@ -31,6 +32,10 @@ import type {
   AgentEmbedModel,
   AgentEmbedRequestModel,
   AgentEmbedResultModel,
+  AgentGuestAskRequestModel,
+  AgentGuestChunkRequestModel,
+  AgentGuestEventType,
+  AgentGuestPlaygroundModel,
   AgentKnowledgeBaseInputModel,
   AgentKnowledgeBaseModel,
   AgentKnowledgeBaseUpdateResultModel,
@@ -47,8 +52,18 @@ import type {
   AgentProcessingDataModel,
   AgentProviderType,
   AgentRetrievalModel,
+  AgentScoringCaseDetailModel,
+  AgentScoringCaseListModel,
+  AgentScoringDatasetModel,
+  AgentScoringReportFormatType,
+  AgentScoringResultModel,
+  AgentScoringRunCreateModel,
+  AgentScoringRunDetailModel,
+  AgentScoringRunModel,
   AgentSearchRequestModel,
   AgentSyncHookModel,
+  AgentTrialEventType,
+  AgentTrialMessageModel,
   AgentUploadResultModel,
   AgentUserModel,
 } from "~/types";
@@ -157,6 +172,51 @@ export const agentDashboardApi = (
   const query = new URLSearchParams({ days, model });
   return getJson<AgentDashboardModel>(`/dashboard?${query}`, signal);
 };
+
+// ======================= Scoring =======================
+
+export const scoringDatasetListApi = (signal?: AbortSignal) =>
+  getJson<AgentScoringDatasetModel[]>("/scoring/datasets", signal);
+
+export const scoringCaseListApi = (datasetId: string, signal?: AbortSignal) =>
+  getJson<AgentScoringCaseListModel>(`/scoring/datasets/${datasetId}/cases`, signal);
+
+export const scoringCaseGetApi = (id: string, signal?: AbortSignal) =>
+  getJson<AgentScoringCaseDetailModel>(`/scoring/cases/${id}`, signal);
+
+/** Kết quả mới nhất của mỗi testcase đã chạy hoặc đang chờ trong một bộ đề. */
+export const scoringResultsApi = (datasetId: string, signal?: AbortSignal) =>
+  getJson<AgentScoringResultModel[]>(`/scoring/datasets/${datasetId}/results`, signal);
+
+export const scoringRunListApi = (signal?: AbortSignal) =>
+  getJson<AgentScoringRunModel[]>("/scoring/runs", signal);
+
+export const scoringRunGetApi = (id: string, signal?: AbortSignal) =>
+  getJson<AgentScoringRunDetailModel>(`/scoring/runs/${id}`, signal);
+
+export const scoringRunCreateApi = (body: AgentScoringRunCreateModel) =>
+  sendJson<AgentScoringRunModel>("POST", "/scoring/runs", body);
+
+/** Tải báo cáo của một run về máy. */
+export const scoringRunReportApi = async (
+  id: string,
+  format: AgentScoringReportFormatType,
+  filename: string,
+): Promise<void> => {
+  const res = await request(`/scoring/runs/${id}/report?format=${format}`);
+  const url = URL.createObjectURL(await res.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+};
+
+export const scoringRunStopApi = (id: string) =>
+  sendJson<AgentScoringRunModel>("POST", `/scoring/runs/${id}/stop`, {});
+
+export const scoringRunResumeApi = (id: string) =>
+  sendJson<AgentScoringRunModel>("POST", `/scoring/runs/${id}/resume`, {});
 
 // ======================= Knowledge base =======================
 
@@ -450,3 +510,69 @@ export const labChunkPreviewApi = async (
 
 export const labEmbedApi = (body: AgentEmbedRequestModel, signal?: AbortSignal) =>
   sendJson<AgentEmbedResultModel>("POST", "/embed", body, signal);
+
+// ======================= Guest playground (không cần đăng nhập) =======================
+
+export const guestPlaygroundApi = (signal?: AbortSignal) =>
+  getJson<AgentGuestPlaygroundModel>("/public/playground", signal);
+
+export const guestChunksApi = async (
+  body: AgentGuestChunkRequestModel,
+  signal?: AbortSignal,
+): Promise<AgentChunkInfoModel[]> => {
+  const result = await sendJson<{ chunks: AgentChunkInfoModel[] }>(
+    "POST",
+    "/public/playground/chunks",
+    body,
+    signal,
+  );
+  return result.chunks;
+};
+
+/** POST rồi đọc SSE; stream đứt trước event `done` / `error` thì ném lỗi. */
+const streamGuest = async <T extends { event: string }>(
+  path: string,
+  body: unknown,
+  onEvent: (event: T) => void,
+  signal?: AbortSignal,
+): Promise<void> => {
+  const res = await request(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal,
+  });
+  if (!res.body) throw new Error("The server sent an empty answer");
+
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  let ended = false;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += value;
+    const blocks = buffer.split("\n\n");
+    buffer = blocks.pop() ?? "";
+    for (const block of blocks) {
+      const match = /^event: (\w+)\ndata: (.*)$/.exec(block);
+      if (!match) continue;
+      ended = ended || match[1] === "done" || match[1] === "error";
+      onEvent({ event: match[1], data: JSON.parse(match[2]) } as unknown as T);
+    }
+  }
+  if (!ended) throw new Error("The answer was interrupted. Please try again.");
+};
+
+/** Hỏi trên văn bản của khách: xếp hạng chunk rồi stream câu trả lời. */
+export const guestAskApi = (
+  body: AgentGuestAskRequestModel,
+  onEvent: (event: AgentGuestEventType) => void,
+  signal?: AbortSignal,
+) => streamGuest("/public/playground/ask", body, onEvent, signal);
+
+/** Chat thử ở `/trial`; server không lưu hội thoại. */
+export const trialSendApi = (
+  body: AgentTrialMessageModel,
+  onEvent: (event: AgentTrialEventType) => void,
+  signal?: AbortSignal,
+) => streamGuest("/public/trial/messages", body, onEvent, signal);

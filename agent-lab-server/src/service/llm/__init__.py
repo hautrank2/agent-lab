@@ -186,6 +186,7 @@ def stream_chat(
     Stream câu trả lời: ("delta", {text})… `messages` theo dạng OpenAI (role system / user /
     assistant). Có `tools` + `execute` thì LLM được gọi tool: mỗi lời gọi phát
     ("tool_start", {tool, input}) rồi ("tool_result", AgentToolCallModel JSON).
+    Hết mỗi lượt gọi LLM phát ("usage", {input_tokens, output_tokens}) nếu server báo.
     """
     tools = tools or []
     if target.provider == AgentLlmProviderEnum.anthropic:

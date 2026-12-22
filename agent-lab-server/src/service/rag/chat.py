@@ -174,6 +174,8 @@ def stream_turn(prepared: AgentPreparedTurnDto) -> Iterator[tuple[str, dict]]:
                 else None
             ),
         ):
+            if event == "usage":
+                continue  # chỉ dùng khi chấm điểm, không phải event của API hội thoại
             # Kết quả đọc drive đi event riêng, không trộn với truy vấn data source.
             if event == "tool_result" and "drive_id" in data:
                 event = "drive_result"

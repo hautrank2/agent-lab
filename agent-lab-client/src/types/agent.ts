@@ -794,3 +794,83 @@ export type AgentEmbedModel = AgentEmbedInputModel & {
   created_at: string;
   updated_at: string;
 };
+
+/** Tài liệu mẫu (hư cấu) của trang khách `/explore`. */
+export type AgentGuestSampleModel = {
+  id: string;
+  title: string;
+  description: string;
+  /** Icon / màu avatar, cùng bộ tên với agent. */
+  icon: string;
+  color: string;
+  text: string;
+  questions: string[];
+};
+
+export type AgentGuestPlaygroundModel = {
+  samples: AgentGuestSampleModel[];
+  max_text_chars: number;
+  max_question_chars: number;
+  /** Số chunk điểm cao nhất được đưa cho LLM. */
+  n_context: number;
+};
+
+export type AgentGuestChunkRequestModel = {
+  text: string;
+  chunk_size: number;
+  chunk_overlap: number;
+};
+
+export type AgentGuestAskRequestModel = AgentGuestChunkRequestModel & {
+  question: string;
+};
+
+export type AgentGuestHitModel = {
+  rank: number;
+  chunk_index: number;
+  score: number;
+  /** Chunk được đưa vào prompt cho LLM. */
+  used: boolean;
+};
+
+export type AgentGuestRetrievalModel = {
+  elapsed_ms: number;
+  hits: AgentGuestHitModel[];
+};
+
+export type AgentGuestEventType =
+  | { event: "retrieval"; data: AgentGuestRetrievalModel }
+  | { event: "delta"; data: { text: string } }
+  | { event: "error"; data: { detail: string } }
+  | { event: "done"; data: { llm_ms: number } };
+
+export type AgentTrialTurnModel = {
+  role: "user" | "assistant";
+  content: string;
+};
+
+/** Câu hỏi ở trang chat thử `/trial`; lịch sử do trình duyệt giữ và gửi kèm. */
+export type AgentTrialMessageModel = {
+  assistant_id: string;
+  question: string;
+  history: AgentTrialTurnModel[];
+};
+
+/** Đoạn tài liệu đã đưa cho LLM; `rank` khớp với trích nguồn [n]. */
+export type AgentTrialSourceModel = {
+  rank: number;
+  chunk_index: number;
+  score: number;
+  text: string;
+};
+
+export type AgentTrialSourcesModel = {
+  title: string;
+  sources: AgentTrialSourceModel[];
+};
+
+export type AgentTrialEventType =
+  | { event: "sources"; data: AgentTrialSourcesModel }
+  | { event: "delta"; data: { text: string } }
+  | { event: "error"; data: { detail: string } }
+  | { event: "done"; data: { llm_ms: number } };

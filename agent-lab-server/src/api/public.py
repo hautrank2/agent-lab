@@ -1,7 +1,7 @@
-"""Endpoint public — không cần token: embed widget cho khách và webhook sync kho.
+"""Endpoint public — không cần token: guest playground, embed widget và webhook sync kho.
 
 Router này include ở api/__init__.py **không** kèm `require_session`. Mỗi endpoint tự
-kiểm tra quyền: khoá embed + header Origin + giới hạn request (xem service/embeds.py),
+kiểm tra quyền: guest playground không đọc database (xem service/guest.py), khoá embed + header Origin + giới hạn request (xem service/embeds.py),
 hoặc secret webhook (xem service/url_documents.py). Prefix /api → /api/public/...
 """
 
@@ -15,10 +15,16 @@ from schemas import (
     AgentEmbedConfigModel,
     AgentEmbedConversationModel,
     AgentEmbedMessageCreateModel,
+    AgentGuestAskRequestModel,
+    AgentGuestChunkRequestModel,
+    AgentGuestChunksModel,
+    AgentGuestPlaygroundModel,
     AgentSyncHookResultModel,
+    AgentTrialMessageModel,
 )
 from schemas.embed import VISITOR_PATTERN
 from service import embeds as agent_embeds
+from service import guest as agent_guest
 from service import rate_limit as agent_rate_limit
 from service import url_documents as agent_url_documents
 
@@ -28,12 +34,73 @@ router = APIRouter(prefix="/public", tags=["public"], responses=common.ERROR_RES
 
 
 def _caller(request: Request) -> tuple[str, str]:
-    """(Origin, IP khách) của request — dùng ở mọi endpoint embed."""
+    """(Origin, IP khách) của request — dùng ở mọi endpoint public."""
     ip = agent_rate_limit.client_ip(
         request.client.host if request.client else "",
         request.headers.get("x-forwarded-for", ""),
     )
     return request.headers.get("origin", ""), ip
+
+
+# ======================= Guest playground =======================
+
+
+@router.get("/playground", response_model=AgentGuestPlaygroundModel)
+def guest_playground_endpoint(request: Request) -> AgentGuestPlaygroundModel:
+    """Tài liệu mẫu và giới hạn của các trang khách (`/trial`, `/explore/challenge`)."""
+    _, ip = _caller(request)
+    return common.run(agent_guest.playground, ip)
+
+
+@router.post("/playground/chunks", response_model=AgentGuestChunksModel)
+def guest_chunks_endpoint(
+    body: AgentGuestChunkRequestModel, request: Request
+) -> AgentGuestChunksModel:
+    """Chia chunk thử một đoạn văn bản (tối đa 4000 ký tự), không lưu."""
+    _, ip = _caller(request)
+    return common.run(agent_guest.chunks, ip, body)
+
+
+@router.post(
+    "/playground/ask",
+    responses={
+        200: {
+            "content": {"text/event-stream": {}},
+            "description": "SSE: retrieval → delta… → done (on LLM failure: error)",
+        }
+    },
+)
+def guest_ask_endpoint(
+    body: AgentGuestAskRequestModel, request: Request
+) -> StreamingResponse:
+    """Xếp hạng các chunk theo câu hỏi rồi stream câu trả lời có trích nguồn; không lưu."""
+    _, ip = _caller(request)
+    return StreamingResponse(
+        common.managed_stream(common.run(agent_guest.ask, ip, body)),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+@router.post(
+    "/trial/messages",
+    responses={
+        200: {
+            "content": {"text/event-stream": {}},
+            "description": "SSE: sources → delta… → done (on LLM failure: error)",
+        }
+    },
+)
+def trial_message_endpoint(
+    body: AgentTrialMessageModel, request: Request
+) -> StreamingResponse:
+    """Chat thử `/trial`: lịch sử do client gửi kèm, server không lưu hội thoại."""
+    _, ip = _caller(request)
+    return StreamingResponse(
+        common.managed_stream(common.run(agent_guest.chat, ip, body)),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 # ======================= Embed widget =======================

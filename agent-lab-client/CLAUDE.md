@@ -7,7 +7,9 @@
 
 Giao diện Next.js của RAG Studio (Nimbus): tổng quan, knowledge base, data source, agent,
 Lab chunking / embedding và trang hỏi đáp `/qa`. Mọi trang nằm ở gốc `/`, dùng chung một
-console (sidebar). Gọi server FastAPI ở `../agent-lab-server` (`NEXT_PUBLIC_API_URL`, mặc định
+console (sidebar) sau đăng nhập; riêng `/explore` (landing), `/explore/challenge` và
+`/trial` (chat thử, không lưu hội thoại) là trang khách, không cần đăng nhập và chỉ gọi
+`/api/public/...` (xem `src/app/_components/studio-frame.tsx`). Gọi server FastAPI ở `../agent-lab-server` (`NEXT_PUBLIC_API_URL`, mặc định
 http://localhost:8100) dưới prefix `/api`.
 Trả lời bằng tiếng Việt. Giữ nguyên các thay đổi chưa commit không liên quan.
 

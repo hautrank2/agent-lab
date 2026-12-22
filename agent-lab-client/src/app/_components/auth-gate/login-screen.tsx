@@ -2,6 +2,7 @@ import {
   ArrowRight,
   Bot,
   CircleAlert,
+  Compass,
   Eye,
   EyeOff,
   FileText,
@@ -13,6 +14,7 @@ import {
   UserRound,
 } from "lucide-react";
 
+import { GuestCta } from "~/app/_components/guest-cta";
 import { STUDIO_NAME, StudioLogo } from "~/app/_components/studio-logo";
 import { ThemeToggle } from "~/app/_components/theme-toggle";
 import { Button } from "~/components/ui/button";
@@ -255,6 +257,18 @@ export const LoginScreen = ({
             Sign in
             {!submitting && <ArrowRight />}
           </Button>
+
+          <div className="studio-auth-guest grid gap-4">
+            <p className="flex items-center gap-3 text-xs text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
+              or
+            </p>
+            <GuestCta
+              href="/explore"
+              icon={Compass}
+              label="Come in as a guest"
+              caption="No account needed"
+            />
+          </div>
 
           <p className="border-t border-border pt-5 text-center text-xs text-muted-foreground">
             Need an account or forgot your password? Ask your studio

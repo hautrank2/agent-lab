@@ -1,0 +1,76 @@
+/*
+ * Nút mời khách (guest-cta.tsx): viền sáng chạy vòng quanh nút + vệt sáng lướt qua.
+ * Cần CSS riêng vì dùng @property để xoay góc của conic-gradient.
+ */
+@property --guest-cta-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.guest-cta {
+  --guest-cta-glow: light-dark(#0284c759, #38bdf84d);
+  position: relative;
+  isolation: isolate;
+  color: #ffffff;
+  background: linear-gradient(115deg, #087da7 0%, #0865a7 55%, #345cc4 100%);
+  box-shadow: inset 0 1px 0 #ffffff40, 0 10px 32px -6px var(--guest-cta-glow);
+  transition: transform 200ms, box-shadow 200ms;
+}
+
+/* Vòng sáng nằm ngoài mép nút, sau lưng nền gradient. */
+.guest-cta::before {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  z-index: -2;
+  border-radius: inherit;
+  background: conic-gradient(
+    from var(--guest-cta-angle),
+    #38bdf8,
+    #ffd166 18%,
+    #38bdf8 36%,
+    #6d7cf0 70%,
+    #38bdf8
+  );
+  animation: guest-cta-orbit 5s linear infinite;
+}
+
+.guest-cta::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background:
+    linear-gradient(110deg, transparent 42%, #ffffff4d 50%, transparent 58%)
+      150% 0 / 250% 100% no-repeat,
+    linear-gradient(115deg, #087da7 0%, #0865a7 55%, #345cc4 100%);
+  animation: guest-cta-sheen 5s ease-in-out infinite;
+}
+
+.guest-cta:hover {
+  transform: translateY(-2px);
+  box-shadow: inset 0 1px 0 #ffffff59, 0 16px 44px -6px var(--guest-cta-glow);
+}
+
+.guest-cta:active {
+  transform: translateY(0);
+}
+
+@keyframes guest-cta-orbit {
+  to {
+    --guest-cta-angle: 360deg;
+  }
+}
+
+@keyframes guest-cta-sheen {
+  0%,
+  55% {
+    background-position: 150% 0, 0 0;
+  }
+  90%,
+  100% {
+    background-position: -50% 0, 0 0;
+  }
+}

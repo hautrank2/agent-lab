@@ -1,0 +1,25 @@
+# PostgreSQL chứa 11 database của BIRD Mini-Dev (bản 2026-10-09), dùng để chấm điểm LLM / agent.
+# Chỉ mở ở 127.0.0.1; mật khẩu dưới đây chỉ dùng cho container này, dữ liệu là dữ liệu công khai.
+#   docker compose -f scoring/docker-compose.yml up -d --wait
+name: agent-lab-scoring
+services:
+  bird:
+    image: 3036197201/bird-mini-dev-postgresql:20261009@sha256:df7eca1543cde99ab9cf32702ef7d2b45195ba1c57d83a9546bbcb6fd4c7479d
+    container_name: agent-lab-bird
+    ports:
+      - "127.0.0.1:55433:5432"
+    environment:
+      POSTGRES_PASSWORD: bird_admin
+    volumes:
+      - bird-data:/var/lib/postgresql/data
+      # Chạy sau 10-bird-mini-dev.sh của image (nạp dump), chỉ một lần khi volume còn trống.
+      - ./readonly.sql:/docker-entrypoint-initdb.d/20-readonly.sql:ro
+    healthcheck:
+      # Lúc nạp dump, server tạm chỉ nghe Unix socket: kiểm tra qua TCP để đợi nạp xong hẳn.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 3s
+      timeout: 5s
+      retries: 200
+
+volumes:
+  bird-data:

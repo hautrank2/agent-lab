@@ -36,6 +36,7 @@ class AgentLlmTargetDto(NamedTuple):
     base_url: str
     api_key: str
     model: str
+    max_retries: int = 1  # chấm điểm chạy nền tăng số này để chờ qua giới hạn theo phút
 
 
 class AgentSectionDto(NamedTuple):

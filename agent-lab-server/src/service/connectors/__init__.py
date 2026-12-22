@@ -31,8 +31,9 @@ URI_SCHEMES: dict[AgentDataSourceTypeEnum, tuple[str, ...]] = {
 }
 
 # Field có tên thế này luôn bị ẩn, kể cả khi người cấu hình quên khai báo.
+# `salt(?!ern)`: không ẩn nhầm cột như isAlternative (is-alt-ern…).
 _ALWAYS_HIDDEN = re.compile(
-    r"pass(word|wd)?$|password|secret|token|api_?key|salt|otp", re.I
+    r"pass(word|wd)?$|password|secret|token|api_?key|salt(?!ern)|otp", re.I
 )
 _MAX_TEXT = 500  # cắt chuỗi rất dài (mô tả, log…) để kết quả gửi LLM không phình
 

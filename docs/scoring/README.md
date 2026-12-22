@@ -20,6 +20,8 @@ Thay vì dùng toàn bộ pipeline có sẵn của repo benchmark, hệ thống 
 
 ## 2. Lộ trình 2 giai đoạn
 
+> Kế hoạch triển khai Stage 1 và số liệu mới nhất: [stage-1-plan.md](stage-1-plan.md). ERD và architecture của trang Scoring: [design.md](design.md).
+
 ### Stage 1: BIRD Mini-Dev + Supabase (PostgreSQL)
 
 Mục tiêu: Dựng nhanh bộ benchmark chuẩn, quy mô vừa phải, chạy trên cloud PostgreSQL (read-only) để kiểm chứng luồng chấm điểm trong Studio.

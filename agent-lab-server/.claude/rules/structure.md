@@ -8,18 +8,19 @@ src/
 │   ├── common.py     # chuẩn hoá lỗi service, đọc upload có giới hạn
 │   ├── auth.py       # /auth: đăng nhập, đăng xuất, đổi mật khẩu + dependency require_session
 │   ├── agent.py      # mọi endpoint RAG Studio (cần token)
-│   └── public.py     # /public: embed widget cho khách, webhook sync kho (không token, tự kiểm tra quyền)
+│   └── public.py     # /public: guest playground, embed widget, webhook sync kho (không token, tự kiểm tra quyền)
 ├── service/
 │   ├── auth.py  db.py  kb.py  reader.py  profiles.py  data_sources.py  drives.py  onedrive.py  gdrive.py  lab.py  config.py
-│   ├── url_documents.py  embeds.py  rate_limit.py
+│   ├── url_documents.py  embeds.py  guest.py  rate_limit.py
 │   ├── ingestion/    # file → chunk + vector: extract.py  chunking.py  embedding.py  pipeline.py  preview.py
 │   ├── rag/          # trả lời: retrieval.py  clock.py  tools.py  drive_tools.py  chat.py
+│   ├── scoring/      # chấm text-to-SQL theo bộ đề: datasets.py  bird.py  executor.py  metrics.py  grader.py  worker.py  runs.py  report.py
 │   ├── storage/      # file gốc: __init__.py (chọn backend)  local.py  r2.py
 │   ├── llm/          # gọi LLM: __init__.py (chọn provider)  openai_compat.py  ollama.py  claude.py
 │   └── connectors/   # database ngoài (data source): __init__.py (chọn loại)  mongo.py  sql.py  huggingface.py
 ├── schemas/          # enums, dto, config, knowledge_base, document, retrieval,
-│                     # profile, conversation, data_source, drive, lab, auth, embed, common
-└── static/           # file phục vụ nguyên trạng: widget.js (embed widget)
+│                     # profile, conversation, data_source, drive, lab, auth, embed, guest, scoring, common
+└── static/           # file phục vụ nguyên trạng: widget.js (embed widget), guest_samples.json (tài liệu mẫu /trial, /explore/challenge)
 ```
 
 ## Tách file

@@ -135,7 +135,8 @@ def _fetch(
     params: tuple = (),
 ) -> AgentSqlRowsDto:
     with conn.cursor() as cur:
-        cur.execute(sql, params)
+        # Không có tham số thì truyền None: với () driver coi `%` trong LIKE '%abc%' là placeholder.
+        cur.execute(sql, params or None)
         names = [d[0] for d in cur.description or []]
         return AgentSqlRowsDto(names, list(cur.fetchall()))
 
