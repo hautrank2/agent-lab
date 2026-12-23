@@ -45,7 +45,8 @@ export const RunTable = ({ runs }: RunTableProps) => (
                   {run.provider} · {run.mode === "agent" ? `agent: ${run.agent_name}` : "baseline"}
                 </p>
               </td>
-              <td className="studio-scoring-run-status max-w-60 px-3 py-3">
+              <td className="studio-scoring-run-status max-w-60 px-3 py-3 [&_svg]:animate-none">
+                {/* Trạng thái chụp lúc tải trang, nên icon Running đứng yên. */}
                 <StatusBadge status={run.status} />
                 {run.resume_at && (
                   <p className="studio-scoring-run-resume-at mt-1 text-xs text-muted-foreground">

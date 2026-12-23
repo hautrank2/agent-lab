@@ -6,9 +6,23 @@ import {
   scoringRunResumeApi,
   scoringRunStopApi,
 } from "~/lib/agent-api";
-import type { AgentScoringReportFormatType, AgentScoringRunDetailModel } from "~/types";
+import type {
+  AgentScoringReportFormatType,
+  AgentScoringRunDetailModel,
+  AgentScoringRunStatusType,
+} from "~/types";
 
-import { errorMessage, pollInterval } from "../hook";
+import { errorMessage } from "../hook";
+
+const POLL_MS = 1500;
+/** Run tạm dừng vì hết hạn mức tự chạy tiếp ở server, nên vẫn hỏi lại nhưng thưa hơn. */
+const PAUSED_POLL_MS = 10_000;
+
+/** Nhịp hỏi lại server theo trạng thái của run; null = không còn gì thay đổi. */
+const pollInterval = (status: AgentScoringRunStatusType): number | null => {
+  if (status === "queued" || status === "running") return POLL_MS;
+  return status === "paused" ? PAUSED_POLL_MS : null;
+};
 
 export const useScoringRun = (runId: string) => {
   const [detail, setDetail] = useState<AgentScoringRunDetailModel | null>(null);
@@ -30,7 +44,7 @@ export const useScoringRun = (runId: string) => {
     return () => controller.abort();
   }, [runId, version]);
 
-  const pollMs = detail ? pollInterval([detail.run.status]) : null;
+  const pollMs = detail ? pollInterval(detail.run.status) : null;
   useEffect(() => {
     if (pollMs === null) return;
     const timer = setInterval(() => setVersion((v) => v + 1), pollMs);

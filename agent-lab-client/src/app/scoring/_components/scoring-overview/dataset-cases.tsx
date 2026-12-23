@@ -9,20 +9,20 @@ import { CaseBrowser } from "../case-browser";
 import { CaseDetailDialog } from "../case-detail-dialog";
 import { ErrorNotice } from "../error-notice";
 import { formatPercent } from "../format";
-import { useDatasetCases, useDatasets } from "../hook";
+import type { DatasetCasesProps } from "./type";
 
 /** Tab xem các bộ đề: chọn một bộ, xem testcase và kết quả mới nhất của từng câu. */
-export const DatasetCases = () => {
-  const { datasets, dataset, setDatasetId, error: datasetError, reload: reloadDatasets } =
-    useDatasets();
-  const { rows, error, reload } = useDatasetCases(dataset?.id ?? null);
+export const DatasetCases = ({ datasetList, cases }: DatasetCasesProps) => {
+  const { datasets, dataset, setDatasetId } = datasetList;
+  const { rows, error, reload } = cases;
   const [openId, setOpenId] = useState<string | null>(null);
 
   const count = (status: string) => rows?.filter((row) => row.status === status).length ?? 0;
   const passed = count("passed");
   const graded = passed + count("failed");
 
-  if (datasetError) return <ErrorNotice message={datasetError} onRetry={reloadDatasets} />;
+  if (datasetList.error)
+    return <ErrorNotice message={datasetList.error} onRetry={datasetList.reload} />;
 
   return (
     <div className="studio-scoring-datasets flex min-h-0 min-w-0 flex-col gap-4 p-0.5">

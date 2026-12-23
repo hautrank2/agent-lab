@@ -9,29 +9,19 @@ import type {
   AgentScoringCaseListModel,
   AgentScoringDatasetModel,
   AgentScoringResultModel,
-  AgentScoringRunStatusType,
 } from "~/types";
 
 import type { CaseRowModel } from "./type";
 
-const POLL_MS = 1500;
-/** Run tạm dừng vì hết hạn mức tự chạy tiếp ở server, nên vẫn hỏi lại nhưng thưa hơn. */
-const PAUSED_POLL_MS = 10_000;
-
 export const errorMessage = (err: unknown): string =>
   err instanceof Error ? err.message : "Unknown error";
-
-/** Nhịp hỏi lại server theo trạng thái các run; null = không còn gì thay đổi. */
-export const pollInterval = (statuses: AgentScoringRunStatusType[]): number | null => {
-  if (statuses.some((status) => status === "queued" || status === "running")) return POLL_MS;
-  return statuses.includes("paused") ? PAUSED_POLL_MS : null;
-};
 
 /** Các bộ đề và bộ đang chọn (mặc định là bộ đầu tiên). */
 export const useDatasets = () => {
   const [datasets, setDatasets] = useState<AgentScoringDatasetModel[] | null>(null);
   const [choice, setChoice] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [reloading, setReloading] = useState(false);
   const [version, setVersion] = useState(0);
 
   useEffect(() => {
@@ -43,6 +33,9 @@ export const useDatasets = () => {
       })
       .catch((err: unknown) => {
         if (!controller.signal.aborted) setError(errorMessage(err));
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setReloading(false);
       });
     return () => controller.abort();
   }, [version]);
@@ -52,7 +45,12 @@ export const useDatasets = () => {
     dataset: datasets?.find((item) => item.id === choice) ?? datasets?.[0] ?? null,
     setDatasetId: setChoice,
     error,
-    reload: () => setVersion((v) => v + 1),
+    /** Chỉ là lần tải lại do người dùng bấm, không tính lần tải đầu. */
+    reloading,
+    reload: () => {
+      setReloading(true);
+      setVersion((v) => v + 1);
+    },
   };
 };
 
@@ -61,6 +59,7 @@ export const useDatasetCases = (datasetId: string | null) => {
   const [listing, setListing] = useState<AgentScoringCaseListModel | null>(null);
   const [results, setResults] = useState<AgentScoringResultModel[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [reloading, setReloading] = useState(false);
   const [version, setVersion] = useState(0);
 
   useEffect(() => {
@@ -77,6 +76,9 @@ export const useDatasetCases = (datasetId: string | null) => {
       })
       .catch((err: unknown) => {
         if (!controller.signal.aborted) setError(errorMessage(err));
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setReloading(false);
       });
     return () => controller.abort();
   }, [datasetId, version]);
@@ -93,6 +95,11 @@ export const useDatasetCases = (datasetId: string | null) => {
     rows: rows ?? null,
     databaseError: current?.database_error ?? null,
     error,
-    reload: () => setVersion((v) => v + 1),
+    /** Chỉ là lần tải lại do người dùng bấm, không tính lần tải đầu. */
+    reloading,
+    reload: () => {
+      setReloading(true);
+      setVersion((v) => v + 1);
+    },
   };
 };

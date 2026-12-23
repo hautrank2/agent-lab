@@ -2,13 +2,13 @@
 
 Chạy đúng `agent-lab-server/scoring/docker-compose.yml` trên một VM ARM miễn phí của Oracle, để chấm điểm mà không cần bật Docker trên máy cá nhân. Không phải sửa code: bộ chấm vẫn nối tới `127.0.0.1:55433`, qua SSH tunnel hoặc ngay trên VM.
 
-Số liệu kiểm tra ngày 2026-12-22. Hạn mức có thể đổi, xem [Always Free Resources](https://docs.oracle.com/iaas/Content/FreeTier/resourceref.htm) trước khi làm.
+Số liệu kiểm tra ngày 2026-12-23. Hạn mức có thể đổi, xem [Always Free Resources](https://docs.oracle.com/iaas/Content/FreeTier/resourceref.htm) trước khi làm.
 
 ## 0. Cần biết trước
 
 | | |
 | :--- | :--- |
-| Hạn mức free | Ampere A1: tổng 4 OCPU / 24 GB RAM; 200 GB block volume (tính cả boot volume) |
+| Hạn mức free | Ampere A1: tổng **2 OCPU / 12 GB RAM** (1.500 OCPU giờ + 9.000 GB giờ mỗi tháng), chia tối đa 2 VM; 200 GB block volume (tính cả boot volume). Trong 30 ngày trial tạo được máy lớn hơn, nhưng hết trial mà còn vượt mức này thì mọi VM A1 bị tắt rồi xoá sau 30 ngày |
 | Image BIRD | `3036197201/bird-mini-dev-postgresql:20261009` có bản `arm64`, chạy được trên A1 |
 | Dung lượng | ~377 MB image nén; 11 DB sau khi nạp ~1,1 GB. Boot volume 50 GB mặc định là đủ |
 | Bảo mật | **Không mở cổng Postgres ra Internet.** Compose chỉ bind `127.0.0.1:55433`; truy cập bằng SSH tunnel |
@@ -127,4 +127,25 @@ Dựng DB (bước 4) trước, rồi `docker compose up -d --build` trong `agen
 
 ## 6. Xác nhận
 
-Mở `/scoring/new`: lỗi "database of this dataset is not running" phải hết, chọn dataset BIRD và chấm thử vài câu.
+Chạy trong `agent-lab-server` trên máy cá nhân (cách A: tunnel đang mở):
+
+```powershell
+.venv\Scripts\python.exe scripts\test_scoring_db.py --host <IP>
+```
+
+```powershell
+.venv\Scripts\python.exe scripts\test_scoring.py
+```
+
+Cả hai không gọi LLM và phải in `All passed`. Hãy `docker stop agent-lab-bird` trước, nếu không tunnel trùng cổng và script đang kiểm tra container local.
+
+| Kiểm tra | Script | Nếu FAIL |
+| :--- | :--- | :--- |
+| Kết nối được | `test_scoring_db.py` | Mở lại tunnel; VM bị stop thì Start lại rồi `docker compose … up -d --wait` |
+| Đủ 11 DB, đúng số bảng và số dòng | `test_scoring_db.py` | Nạp dump dở: `docker compose … down -v` trên VM rồi `up` lại |
+| Role chỉ đọc, không có quyền quản trị, kể cả khi SQL tự tắt chế độ chỉ đọc | `test_scoring_db.py` | `SCORING_PG_URI` đang dùng `postgres` thay vì `bird_ro`, hoặc `readonly.sql` chưa chạy |
+| Cổng 5432 và 55433 đóng với Internet, 22 mở | `test_scoring_db.py --host` | Xoá rule trong Security list; kiểm tra compose còn bind `127.0.0.1` |
+| Độ trễ mỗi truy vấn (chỉ báo, không tính lỗi) | `test_scoring_db.py` | Trên 5 ms thì R-VES nhiễu, dùng cách B cho số liệu chính thức |
+| Gold so với gold đạt 100% trên 500 câu | `test_scoring.py` | Xem câu bị liệt kê; thường là quá 30 giây vì VM yếu |
+
+Cuối cùng mở `/scoring/new`: lỗi "database of this dataset is not running" phải hết, chấm thử vài câu.

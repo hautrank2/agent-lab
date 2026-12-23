@@ -27,7 +27,7 @@ flowchart TB
   W -->|"lưu sau mỗi câu"| M
 ```
 
-- Mỗi lần bấm chạy tạo một **run**, dù là 1 câu hay nhiều câu. API trả về ngay, client hỏi tiến độ mỗi vài giây cho tới khi xong.
+- Mỗi lần bấm chạy tạo một **run**, dù là 1 câu hay nhiều câu. API trả về ngay, trang `/scoring/:id` hỏi tiến độ mỗi vài giây cho tới khi xong. Trang `/scoring` không tự cập nhật, bấm **Reload** để tải lại.
 - Worker theo mẫu có sẵn của `ingestion/pipeline.py`: một luồng, server khởi động lại thì xếp hàng lại câu còn dở.
 - Kết quả lưu sau **từng câu**, nên dừng giữa chừng không mất phần đã chạy.
 - Groq Free có 100 request và 200.000 token / ngày. Chạm hạn mức thì SDK thử lại vài lần theo `Retry-After`; vẫn bị chặn thì run chuyển `paused`, ghi `resume_at` rồi tự chạy tiếp.
