@@ -4,6 +4,7 @@ Mỗi loại truy vấn một tool, tham số `source_id` chọn database:
 - query_sql    PostgreSQL / MySQL — một câu SELECT
 - query_mongo  MongoDB — collection + aggregation pipeline
 - query_dataset  dataset Hugging Face — split + WHERE / ORDER BY, trả kèm tổng số dòng khớp
+Catalog sản phẩm (PostgreSQL) dùng bộ tool riêng thay cho query_sql, xem `shopping_tools.py`.
 Schema các bảng (đọc sẵn lúc lưu data source) được ghép vào system prompt để LLM viết
 truy vấn đúng tên bảng / cột mà không phải gọi thêm tool khám phá.
 """
@@ -19,6 +20,8 @@ from schemas import (
     AgentToolOutcomeDto,
 )
 from service import connectors as agent_connectors
+from service.connectors import sql as connector_sql
+from service.rag import shopping_tools as agent_shopping
 
 MAX_RESULT_CHARS = 15000  # kết quả gửi lại LLM; bảng hiện trên UI vẫn đủ row_limit dòng
 _SQL_TYPES = (
@@ -34,8 +37,9 @@ _TOOL_BY_TYPE = {
 
 def build_tools(sources: list[dict]) -> list[AgentLlmToolDto]:
     """Tool theo loại database mà agent có (không có MongoDB thì không có query_mongo…)."""
-    tools = []
-    sql_ids = [str(s["_id"]) for s in sources if s["type"] in _SQL_TYPES]
+    shops = [s for s in sources if agent_shopping.is_shop(s)]
+    tools = agent_shopping.build_tools(shops)
+    sql_ids = [str(s["_id"]) for s in sources if s["type"] in _SQL_TYPES and s not in shops]
     mongo = [s for s in sources if s["type"] == AgentDataSourceTypeEnum.mongodb.value]
     datasets = [
         s for s in sources if s["type"] == AgentDataSourceTypeEnum.huggingface.value
@@ -132,6 +136,11 @@ def build_tools(sources: list[dict]) -> list[AgentLlmToolDto]:
 
 def system_section(sources: list[dict]) -> str:
     """Mô tả các database + schema, nối vào cuối system prompt của agent."""
+    shops = [s for s in sources if agent_shopping.is_shop(s)]
+    shop_section = agent_shopping.system_section(shops) if shops else ""
+    sources = [s for s in sources if s not in shops]
+    if not sources:
+        return shop_section
     lines = [
         "## Databases",
         "You can query these read-only databases and datasets with the tools "
@@ -169,6 +178,8 @@ def system_section(sources: list[dict]) -> str:
             )
             if fields:
                 lines.append(f"  fields: {fields}")
+    if shop_section:
+        lines.append(f"\n{shop_section}")
     return "\n".join(lines)
 
 
@@ -189,15 +200,25 @@ def execute(sources: list[dict], name: str, tool_input: dict) -> AgentToolOutcom
         ok=False,
     )
     started = time.perf_counter()
+    unavailable = False
     try:
         if source is None:
             raise ValueError(f"Unknown source_id. Use one of: {', '.join(by_id)}")
-        expected = _TOOL_BY_TYPE.get(source["type"], "query_sql")
-        if name != expected:
+        is_shop = agent_shopping.is_shop(source)
+        expected = (
+            agent_shopping.TOOL_NAMES
+            if is_shop
+            else (_TOOL_BY_TYPE.get(source["type"], "query_sql"),)
+        )
+        if name not in expected:
             raise ValueError(
-                f"{source['name']} is a {source['type']} source — use {expected}"
+                f"{source['name']} is a {source['type']} source — use {', '.join(expected)}"
             )
-        result = agent_connectors.run(source, tool_input)
+        result = (
+            agent_shopping.run(source, name, tool_input)
+            if is_shop
+            else agent_connectors.run(source, tool_input)
+        )
         call = call.model_copy(
             update={
                 "query": result.query,
@@ -214,11 +235,16 @@ def execute(sources: list[dict], name: str, tool_input: dict) -> AgentToolOutcom
             "columns": result.columns,
             "rows": result.rows,
         }
+        if is_shop:
+            # Một câu mua sắm gọi tool nhiều lượt: tên cột chỉ ghi một lần cho đỡ tốn token.
+            payload["rows"] = [[row.get(c) for c in result.columns] for row in result.rows]
         if result.truncated and result.total is not None:
             payload["note"] = (
                 f"{result.total} rows match; only {len(result.rows)} are shown. Use `total` "
                 "for counts and `offset` for the next page."
             )
+        elif result.truncated and is_shop:
+            payload["note"] = "More products match; use `page` or tighter filters."
         elif result.truncated:
             payload["note"] = (
                 f"Only the first {len(result.rows)} rows are shown — there are more. "
@@ -234,7 +260,11 @@ def execute(sources: list[dict], name: str, tool_input: dict) -> AgentToolOutcom
     except ValueError as e:
         call = call.model_copy(update={"error": str(e)})
         content, is_error = json.dumps({"error": str(e)}, ensure_ascii=False), True
+        unavailable = isinstance(e, connector_sql.SqlUnavailableError)
     call.elapsed_ms = round((time.perf_counter() - started) * 1000, 1)
     return AgentToolOutcomeDto(
-        content=content, is_error=is_error, call=call.model_dump(mode="json")
+        content=content,
+        is_error=is_error,
+        call=call.model_dump(mode="json"),
+        unavailable=unavailable,
     )

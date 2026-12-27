@@ -13,7 +13,7 @@ import { cn } from "~/lib/utils";
 import { CaseBrowser } from "../case-browser";
 import { CaseDetailDialog } from "../case-detail-dialog";
 import { ErrorNotice } from "../error-notice";
-import { formatPercent, formatTokens, formatUsd } from "../format";
+import { formatPercent, formatTokens, formatUsd, modeLabel } from "../format";
 import { StatusBadge } from "../status-badge";
 import { useScoringRun } from "./hook";
 import type { ScoringRunProps } from "./type";
@@ -52,7 +52,7 @@ export const ScoringRun = ({ runId }: ScoringRunProps) => {
         className="studio-scoring-run-heading"
         back={back}
         title={run.model}
-        description={`${run.dataset_name} · ${run.mode === "agent" ? `agent: ${run.agent_name}` : "model only"} · ${formatDateTime(run.created_at)}`}
+        description={`${run.dataset_name} · ${run.mode === "agent" ? `agent: ${run.agent_name}` : modeLabel[run.dataset_kind].baseline.toLowerCase()} · ${formatDateTime(run.created_at)}`}
       >
         <div className="studio-scoring-run-actions flex flex-wrap gap-2">
           {active && (
@@ -124,9 +124,16 @@ export const ScoringRun = ({ runId }: ScoringRunProps) => {
             ["Passed", passed],
             ["Failed", failed],
             ...(error > 0 ? [["Error", error]] : []),
-            ["EX", formatPercent(run.metrics.ex)],
-            ["Soft F1", formatPercent(run.metrics.soft_f1)],
-            ["R-VES", run.metrics.r_ves?.toFixed(1) ?? "—"],
+            ...(run.dataset_kind === "shopping"
+              ? [
+                  ["Success", formatPercent(run.metrics.ex)],
+                  ["Rule score", formatPercent(run.metrics.rule_score)],
+                ]
+              : [
+                  ["EX", formatPercent(run.metrics.ex)],
+                  ["Soft F1", formatPercent(run.metrics.soft_f1)],
+                  ["R-VES", run.metrics.r_ves?.toFixed(1) ?? "—"],
+                ]),
             ["Tokens", formatTokens(run.metrics.input_tokens + run.metrics.output_tokens)],
             ["Cost", formatUsd(run.metrics.cost_usd)],
           ].map(([label, value]) => (
@@ -139,6 +146,7 @@ export const ScoringRun = ({ runId }: ScoringRunProps) => {
       </section>
 
       <CaseBrowser
+        kind={run.dataset_kind}
         rows={results.map((result) => ({ ...result.case, status: result.status, result }))}
         onOpen={(row) => row.result && setOpen({ caseId: row.id, resultId: row.result.id })}
       />

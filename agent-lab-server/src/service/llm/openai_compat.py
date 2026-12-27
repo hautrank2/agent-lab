@@ -92,6 +92,10 @@ def stream_chat(
                 index = tool_call.index if tool_call.index is not None else len(calls)
                 slot = calls.setdefault(index, {"id": "", "name": "", "arguments": ""})
                 slot["id"] = tool_call.id or slot["id"]
+                # Gemini gắn thought_signature ở đây, lượt sau không gửi lại thì báo lỗi 400.
+                extra_content = (tool_call.model_extra or {}).get("extra_content")
+                if extra_content:
+                    slot["extra_content"] = extra_content
                 if tool_call.function:
                     slot["name"] = tool_call.function.name or slot["name"]
                     slot["arguments"] += tool_call.function.arguments or ""
@@ -113,6 +117,9 @@ def stream_chat(
                     "id": slot["id"],
                     "type": "function",
                     "function": {"name": slot["name"], "arguments": slot["arguments"] or "{}"},
+                    **(
+                        {"extra_content": slot["extra_content"]} if "extra_content" in slot else {}
+                    ),
                 }
                 for slot in calls.values()
             ],

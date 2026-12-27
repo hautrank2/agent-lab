@@ -8,6 +8,7 @@ nghĩa là model trả lời sai.
 """
 
 import logging
+import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -20,6 +21,7 @@ from pymongo import ReturnDocument
 from schemas import (
     AgentDataSourceTypeEnum,
     AgentLlmProviderEnum,
+    AgentScoringDatasetKindEnum as DatasetKind,
     AgentScoringExecutionDto,
     AgentScoringMetricsModel,
     AgentScoringModeEnum,
@@ -31,10 +33,13 @@ from schemas import (
 from service import connectors as agent_connectors
 from service import db as agent_db
 from service import llm as agent_llm
+from service.rag import shopping_tools as agent_shopping
 from service.rag import tools as agent_tools
+from service.scoring import datasets as scoring_datasets
 from service.scoring import executor as scoring_executor
 from service.scoring import grader as scoring_grader
 from service.scoring import metrics as scoring_metrics
+from service.scoring import shopping as scoring_shopping
 
 logger = logging.getLogger(__name__)
 
@@ -134,7 +139,7 @@ def _summarize(run_id: ObjectId) -> None:
     db = agent_db.get_db()
     records = list(db.scoring_results.find(
         {"run_id": run_id},
-        {"status": 1, "soft_f1": 1, "rves_reward": 1, "usage": 1, "cost_usd": 1},
+        {"status": 1, "soft_f1": 1, "rves_reward": 1, "rule_score": 1, "usage": 1, "cost_usd": 1},
     ))
     count = {
         s: sum(r["status"] == s for r in records) for s in ("passed", "failed", "error")
@@ -148,8 +153,12 @@ def _summarize(run_id: ObjectId) -> None:
     )
     if graded:
         metrics.ex = 100 * count["passed"] / len(graded)
-        metrics.soft_f1 = 100 * sum(r["soft_f1"] for r in graded) / len(graded)
-        metrics.r_ves = scoring_metrics.rves_score([r["rves_reward"] or 0 for r in graded])
+        # Mỗi run chỉ thuộc một bộ đề, nên mọi câu có cùng loại điểm.
+        if graded[0].get("rule_score") is not None:
+            metrics.rule_score = 100 * sum(r["rule_score"] for r in graded) / len(graded)
+        else:
+            metrics.soft_f1 = 100 * sum(r["soft_f1"] for r in graded) / len(graded)
+            metrics.r_ves = scoring_metrics.rves_score([r["rves_reward"] or 0 for r in graded])
     totals = AgentScoringTotalsModel(total=len(records), **count)
     db.scoring_runs.update_one(
         {"_id": run_id},
@@ -170,19 +179,41 @@ def _retry_after(err: Exception) -> float | None:
     """Số giây phải chờ nếu là lỗi hết hạn mức của SDK openai / anthropic, ngược lại None."""
     if getattr(err, "status_code", None) != 429:
         return None
+    response = err.response  # type: ignore[attr-defined]
+    # Gemini không gửi header mà ghi trong body; hết hạn mức ngày thì thời gian chờ là nhiều giờ.
+    in_body = re.search(r'"retryDelay":\s*"([\d.]+)s"', response.text)
     try:
-        return float(err.response.headers.get("retry-after", ""))  # type: ignore[attr-defined]
+        return float(response.headers.get("retry-after") or (in_body[1] if in_body else ""))
     except ValueError:
         return 60.0
 
 
 def _score_case(
-    run: dict, agent: dict | None, case: dict, conn: psycopg.Connection, source: dict | None
+    run: dict,
+    agent: dict | None,
+    case: dict,
+    conn: psycopg.Connection | None,
+    source: dict | None,
 ) -> dict:
-    """Hỏi LLM, chấm, trả các field của kết quả. Lỗi LLM / database ném ra cho `_run_safe`."""
+    """
+    Hỏi LLM, chấm, trả các field của kết quả. Lỗi LLM / database ném ra cho `_run_safe`.
+    `conn` là database BIRD để chấm SQL; None = câu mua sắm, `source` là catalog.
+    """
     target = agent_llm.resolve(AgentLlmProviderEnum(run["provider"]), run["model"])
     target = target._replace(max_retries=LLM_RETRIES)
-    if agent and source:
+    max_rounds = {}
+    if conn is None:
+        system_prompt = agent["system_prompt"] if agent else scoring_shopping.SYSTEM_PROMPT
+        messages = [
+            {
+                "role": "system",
+                "content": f"{system_prompt}\n\n{agent_tools.system_section([source])}",
+            },
+            {"role": "user", "content": case["question"]},
+        ]
+        temperature = agent.get("temperature", 0.2) if agent else 0.0
+        max_rounds = {"max_rounds": agent_shopping.MAX_TOOL_ROUNDS}
+    elif agent and source:
         evidence = f"\n\nEvidence: {case['evidence']}" if case["evidence"].strip() else ""
         messages = [
             {
@@ -195,18 +226,26 @@ def _score_case(
             },
         ]
         temperature = agent.get("temperature", 0.2)
+    else:
+        messages = [{"role": "user", "content": case["prompt"]}]
+        temperature = 0.0
+    tools, execute = None, None
+    outages: list[str] = []
+    if source:
         tools = agent_tools.build_tools([source])
 
         def execute(name: str, tool_input: dict):  # noqa: ANN202
-            return agent_tools.execute([source], name, tool_input)
-    else:
-        messages = [{"role": "user", "content": case["prompt"]}]
-        temperature, tools, execute = 0.0, None, None
+            outcome = agent_tools.execute([source], name, tool_input)
+            if outcome.unavailable:
+                outages.append(outcome.call["error"])
+            return outcome
 
     answer, tool_calls = "", []
     usage = {"input_tokens": 0, "output_tokens": 0}
     started = time.perf_counter()
-    for event, data in agent_llm.stream_chat(target, messages, temperature, tools, execute):
+    for event, data in agent_llm.stream_chat(
+        target, messages, temperature, tools, execute, **max_rounds
+    ):
         if event == "delta":
             answer += data["text"]
         elif event == "tool_result":
@@ -215,23 +254,41 @@ def _score_case(
             usage = {k: usage[k] + (data[k] or 0) for k in usage}
     llm_ms = (time.perf_counter() - started) * 1000
 
-    sql = scoring_grader.extract_sql(answer)
-    grade = scoring_grader.grade(conn, sql, case["gold_sql"])
+    if conn is None:
+        grade = scoring_shopping.grade(source, case, tool_calls)
+        passed = grade.passed
+        fields = {
+            "rule_score": grade.rule_score,
+            "checks": [check.model_dump() for check in grade.checks],
+            "pred": grade.pred.model_dump(),
+            "gold": grade.gold.model_dump(),
+        }
+    else:
+        sql = scoring_grader.extract_sql(answer)
+        grade = scoring_grader.grade(conn, sql, case["gold_sql"])
+        passed = bool(grade.ex)
+        fields = {
+            "error": grade.pred.error or None,
+            "soft_f1": grade.soft_f1,
+            "rves_reward": (
+                scoring_grader.measure_rves(conn, sql, case["gold_sql"]) if passed else None
+            ),
+            "llm_sql": sql,
+            "pred": _table(grade.pred),
+            "gold": _table(grade.gold),
+            "pred_ms": round(grade.pred.elapsed_ms, 1),
+            "gold_ms": round(grade.gold.elapsed_ms, 1),
+        }
+    if outages and not passed:
+        # Tool từng hỏng vì database tắt: không biết model có trả lời đúng hay không.
+        raise ValueError(f"The database failed while the model was answering. {outages[0]}")
     price = PRICES.get(run["model"])
     return {
-        "status": (ResultStatus.passed if grade.ex else ResultStatus.failed).value,
+        "status": (ResultStatus.passed if passed else ResultStatus.failed).value,
         "fail_reason": grade.fail_reason.value if grade.fail_reason else None,
-        "error": grade.pred.error or None,
-        "soft_f1": grade.soft_f1,
-        "rves_reward": (
-            scoring_grader.measure_rves(conn, sql, case["gold_sql"]) if grade.ex else None
-        ),
-        "llm_sql": sql,
+        "error": None,
+        **fields,
         "answer": answer[:MAX_ANSWER_CHARS],
-        "pred": _table(grade.pred),
-        "gold": _table(grade.gold),
-        "pred_ms": round(grade.pred.elapsed_ms, 1),
-        "gold_ms": round(grade.gold.elapsed_ms, 1),
         "llm_ms": round(llm_ms, 1),
         "usage": usage,
         "cost_usd": (
@@ -261,6 +318,9 @@ def _run_safe(run_id: ObjectId) -> None:
                 _finish(run_id, RunStatus.error, "The agent of this run was deleted")
                 return
 
+        dataset = scoring_datasets.get_dataset_record(run["dataset_id"])
+        is_shopping = dataset["kind"] == DatasetKind.shopping.value
+        catalog: dict | None = None
         connections: dict[str, psycopg.Connection] = {}
         sources: dict[str, dict] = {}
         errors_in_a_row = 0
@@ -275,9 +335,11 @@ def _run_safe(run_id: ObjectId) -> None:
 
                 # Database tắt là lỗi của cả run: các câu giữ `pending`, bật lên rồi chạy tiếp.
                 try:
-                    if db_id not in connections or connections[db_id].broken:
+                    if is_shopping:
+                        catalog = catalog or scoring_shopping.data_source()
+                    elif db_id not in connections or connections[db_id].broken:
                         connections[db_id] = scoring_executor.connect(db_id)
-                    if agent and db_id not in sources:
+                    if agent and not is_shopping and db_id not in sources:
                         sources[db_id] = _data_source(db_id)
                 except ValueError as e:
                     _finish(run_id, RunStatus.error, str(e))
@@ -288,7 +350,7 @@ def _run_safe(run_id: ObjectId) -> None:
                 )
                 try:
                     fields = _score_case(
-                        run, agent, case, connections[db_id], sources.get(db_id)
+                        run, agent, case, connections.get(db_id), catalog or sources.get(db_id)
                     )
                     errors_in_a_row = 0
                 except Exception as e:

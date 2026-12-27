@@ -17,15 +17,18 @@ from schemas import (
     AgentScoringCaseDto,
     AgentScoringCaseListModel,
     AgentScoringCaseModel,
+    AgentScoringDatasetKindEnum as DatasetKind,
     AgentScoringDatasetModel,
 )
 from service import db as agent_db
 from service.scoring import bird as scoring_bird
 from service.scoring import executor as scoring_executor
+from service.scoring import shopping as scoring_shopping
 
 
 class _DatasetSpec(NamedTuple):
     key: str  # không đổi sau khi đã có lần chạy: bản phát hành mới là một bộ mới
+    kind: str
     name: str
     description: str
     engine: str
@@ -37,12 +40,24 @@ class _DatasetSpec(NamedTuple):
 DATASETS = [
     _DatasetSpec(
         key=scoring_bird.DATASET_KEY,
+        kind=DatasetKind.sql.value,
         name="BIRD Mini-Dev",
         description="Text-to-SQL questions over 11 real databases. Release 2026-10-28.",
         engine="PostgreSQL",
         source_url="https://huggingface.co/datasets/birdsql/bird_mini_dev",
         n_cases=500,
         load=scoring_bird.load_cases,
+    ),
+    _DatasetSpec(
+        key=scoring_shopping.DATASET_KEY,
+        kind=DatasetKind.shopping.value,
+        name="ShoppingBench",
+        description="Find products, one shop for a whole list, or a basket within a voucher "
+        "budget, in a catalog of 500,000 real products.",
+        engine="PostgreSQL",
+        source_url="https://github.com/yjwjy/ShoppingBench",
+        n_cases=scoring_shopping.N_CASES,
+        load=scoring_shopping.load_cases,
     ),
 ]
 
@@ -143,7 +158,10 @@ def list_cases(dataset_id: str) -> AgentScoringCaseListModel:
     error = None
     if cases:
         try:
-            scoring_executor.connect(cases[0].db_id).close()
+            if dataset["kind"] == DatasetKind.shopping.value:
+                scoring_shopping.data_source()
+            else:
+                scoring_executor.connect(cases[0].db_id).close()
         except ValueError as e:
             error = str(e)
     return AgentScoringCaseListModel(

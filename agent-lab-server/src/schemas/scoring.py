@@ -1,4 +1,4 @@
-"""Chấm điểm LLM / agent trên BIRD Mini-Dev: testcase, kết quả chạy SQL, điểm từng câu."""
+"""Chấm điểm LLM / agent theo bộ đề (SQL hoặc mua sắm): testcase, kết quả, điểm từng câu."""
 
 from datetime import datetime
 from enum import Enum
@@ -10,6 +10,13 @@ from schemas.data_source import AgentToolCallModel
 from schemas.enums import AgentLlmProviderEnum
 
 
+class AgentScoringDatasetKindEnum(str, Enum):
+    """Cách chấm của một bộ đề."""
+
+    sql = "sql"  # so kết quả câu SQL với gold SQL
+    shopping = "shopping"  # so sản phẩm agent chốt với yêu cầu của khách
+
+
 class AgentScoringFailReasonEnum(str, Enum):
     """Vì sao một câu bị chấm trượt."""
 
@@ -17,18 +24,25 @@ class AgentScoringFailReasonEnum(str, Enum):
     sql_error = "sql_error"
     timeout = "timeout"
     no_sql = "no_sql"  # câu trả lời không có SQL
+    # Bộ đề mua sắm
+    no_products = "no_products"  # không chốt sản phẩm nào
+    wrong_product = "wrong_product"  # thiếu món, hoặc có món không đủ yêu cầu
+    different_shops = "different_shops"
+    over_budget = "over_budget"
 
 
 class AgentScoringCaseDto(NamedTuple):
-    """Một testcase: câu hỏi, đáp án chuẩn và prompt baseline cố định của BIRD."""
+    """Một testcase: câu hỏi và đáp án (gold SQL, hoặc sản phẩm phải tìm)."""
 
     question_id: int
-    db_id: str
+    db_id: str  # nhóm: database BIRD, hoặc loại câu hỏi mua sắm
     difficulty: str
     question: str
     evidence: str
     gold_sql: str
-    prompt: str
+    prompt: str  # prompt baseline cố định của BIRD
+    answers: list[dict] | None = None  # chỉ bộ mua sắm: yêu cầu của từng món
+    voucher: dict | None = None
 
 
 class AgentScoringExecutionDto(NamedTuple):
@@ -55,7 +69,7 @@ class AgentScoringGradeDto(NamedTuple):
 
 
 class AgentScoringModeEnum(str, Enum):
-    """Đo riêng model, hay đo agent của Studio với tool query_sql."""
+    """Đo riêng model, hay đo agent của Studio với tool của bộ đề."""
 
     baseline = "baseline"
     agent = "agent"
@@ -91,6 +105,26 @@ class AgentScoringTableModel(BaseModel):
     n_rows: int
 
 
+class AgentScoringCheckModel(BaseModel):
+    """Một điều kiện khi chấm câu mua sắm."""
+
+    item: int | None = Field(None, description="Món thứ mấy; null = điều kiện của cả câu")
+    requirement: str
+    actual: str
+    ok: bool
+
+
+class AgentShoppingGradeDto(NamedTuple):
+    """Điểm một câu mua sắm."""
+
+    passed: bool
+    rule_score: float  # 0–1: trung bình phần yêu cầu đạt được của mỗi món
+    fail_reason: AgentScoringFailReasonEnum | None
+    checks: list[AgentScoringCheckModel]
+    pred: AgentScoringTableModel
+    gold: AgentScoringTableModel
+
+
 class AgentScoringCaseModel(BaseModel):
     """Một testcase trong danh sách."""
 
@@ -106,6 +140,7 @@ class AgentScoringDatasetModel(BaseModel):
 
     id: str
     key: str
+    kind: AgentScoringDatasetKindEnum
     name: str
     description: str
     engine: str
@@ -129,6 +164,7 @@ class AgentScoringResultModel(BaseModel):
     fail_reason: AgentScoringFailReasonEnum | None = None
     soft_f1: float | None = None
     rves_reward: float | None = Field(None, description="Chỉ có khi passed")
+    rule_score: float | None = Field(None, description="Chỉ bộ mua sắm, 0–1")
     llm_ms: float | None = None
     finished_at: datetime | None = None
 
@@ -147,14 +183,17 @@ class AgentScoringResultDetailModel(AgentScoringResultModel):
     gold: AgentScoringTableModel | None = None
     pred_ms: float | None = None
     gold_ms: float | None = None
+    checks: list[AgentScoringCheckModel] = Field(default_factory=list)
     usage: AgentScoringUsageModel = Field(default_factory=AgentScoringUsageModel)
     cost_usd: float | None = Field(None, description="null = chưa có giá của model")
     tool_calls: list[AgentToolCallModel] = Field(default_factory=list)
 
 
 class AgentScoringCaseDetailModel(AgentScoringCaseModel):
+    kind: AgentScoringDatasetKindEnum
     evidence: str
     gold_sql: str
+    requirements: AgentScoringTableModel | None = Field(None, description="Chỉ bộ mua sắm")
     results: list[AgentScoringResultDetailModel] = Field(
         description="Các lần chạy của user hiện tại, mới nhất trước"
     )
@@ -182,6 +221,7 @@ class AgentScoringMetricsModel(BaseModel):
     ex: float | None = Field(None, description="Phần trăm câu đúng")
     soft_f1: float | None = Field(None, description="Phần trăm")
     r_ves: float | None = None
+    rule_score: float | None = Field(None, description="Chỉ bộ mua sắm, phần trăm")
     input_tokens: int = 0
     output_tokens: int = 0
     cost_usd: float | None = None
@@ -191,6 +231,7 @@ class AgentScoringRunModel(BaseModel):
     id: str
     dataset_id: str
     dataset_name: str
+    dataset_kind: AgentScoringDatasetKindEnum
     mode: AgentScoringModeEnum
     provider: AgentLlmProviderEnum
     model: str

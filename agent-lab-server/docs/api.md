@@ -66,12 +66,14 @@ embeds           {agent_id, owner_id, key: "pk_…" (unique), name, allowed_orig
                   rate_limit_per_min, title, greeting, created_at, updated_at}
 messages         {conversation_id, role, content, status: done|error|stopped, error,
                   meta: {provider, model, retrieval, tool_calls[], prompt[], llm_ms, temperature}, created_at}
-scoring_datasets {key (unique), name, description, engine, source_url, n_cases}
-scoring_cases    {dataset_id, question_id (unique cùng dataset_id), db_id, difficulty, question, evidence, gold_sql, prompt}
+scoring_datasets {key (unique), kind: sql|shopping, name, description, engine, source_url, n_cases}
+scoring_cases    {dataset_id, question_id (unique cùng dataset_id), db_id, difficulty, question, evidence, gold_sql, prompt,
+                  answers[], voucher (chỉ bộ mua sắm)}
+shopping_cases   {_id, kind: product|shop|voucher, question, answers[], voucher, source_commit} — do scripts/import_shopping_bench.py nạp
 scoring_runs     {owner_id, dataset_id, agent_id, agent_name, mode: baseline|agent, provider, model,
                   status: queued|running|paused|done|stopped|error, error, totals, metrics, resume_at, created_at, finished_at}
 scoring_results  {run_id, owner_id, case_id, status: pending|running|passed|failed|error, fail_reason, llm_sql, answer, error,
-                  pred, gold (vài dòng đầu), pred_ms, gold_ms, soft_f1, rves_reward, usage, cost_usd, llm_ms, tool_calls[], finished_at}
+                  pred, gold (vài dòng đầu), pred_ms, gold_ms, soft_f1, rves_reward, rule_score, checks[], usage, cost_usd, llm_ms, tool_calls[], finished_at}
 ```
 
 - Index tạo tự động ở lần kết nối đầu (vd unique `(kb_id, content_hash)` để chặn upload trùng trong một kho).
@@ -140,18 +142,22 @@ Thiếu / sai / hết hạn token → `401` kèm `WWW-Authenticate: Bearer`.
 
 ### Scoring (`/scoring`)
 
-Chấm LLM / agent theo bộ đề; hiện có BIRD Mini-Dev (500 câu). Cần container BIRD: `docker compose -f scoring/docker-compose.yml up -d --wait`.
+Chấm LLM / agent theo bộ đề. `dataset.kind` cho biết cách chấm:
+
+- `sql` — BIRD Mini-Dev (500 câu). Cần container BIRD: `docker compose -f scoring/docker-compose.yml up -d --wait`.
+- `shopping` — ShoppingBench (750 câu). Cần chạy `scripts/import_shopping_bench.py`, `SHOP_PG_READER_URI` và `GEMINI_API_KEY`. Luật chấm: [docs/shop-assist/scoring.md](../../docs/shop-assist/scoring.md). `db_id` là loại câu (`product`, `shop`, `voucher`), `metrics.ex` là phần trăm câu đạt, `metrics.rule_score` là phần trăm yêu cầu đạt; `soft_f1`, `r_ves`, `gold_sql`, `llm_sql` để trống. Cả hai `mode` đều có tool mua sắm.
+
 Thiết kế: [docs/scoring/design.md](../../docs/scoring/design.md). Client: `/scoring` (xem), `/scoring/new` (chạy), `/scoring/:id` (một lần chạy). Run chỉ người tạo đọc được.
 
 | Method | Path | Mô tả |
 |--------|------|-------|
 | GET | `/scoring/datasets` | Các bộ đề |
-| GET | `/scoring/datasets/{id}/cases` | `{dataset, database_error, cases[]}`; `database_error` khác null = container chưa chạy |
-| GET | `/scoring/cases/{id}` | Câu hỏi, `gold_sql`, 50 lần chạy gần nhất của mình (`results[]`) |
+| GET | `/scoring/datasets/{id}/cases` | `{dataset, database_error, cases[]}`; `database_error` khác null = container BIRD / catalog chưa sẵn sàng. 400 nếu chưa import testcase ShoppingBench |
+| GET | `/scoring/cases/{id}` | Câu hỏi, `gold_sql` hoặc `requirements` (yêu cầu từng món), 50 lần chạy gần nhất của mình (`results[]`; câu mua sắm có `checks[] {item, requirement, actual, ok}`) |
 | GET | `/scoring/datasets/{id}/results` | Kết quả mới nhất của mỗi testcase trong bộ |
 | POST | `/scoring/runs` | `{dataset_id, case_ids[1..2000], mode, provider, model, agent_id}` → 201, chạy nền. `mode=agent` cần agent của mình; chưa hỗ trợ provider `custom`. 400 nếu có testcase không thuộc bộ đề |
 | GET | `/scoring/runs`, `/scoring/runs/{id}` | Lịch sử (100 run gần nhất); tiến độ, điểm và kết quả từng câu kèm câu hỏi (`results[].case`) |
-| GET | `/scoring/runs/{id}/report?format=xlsx\|md` | Tải báo cáo: tổng quan, theo database / độ khó, lý do sai, SQL từng câu. 400 nếu run chưa chấm câu nào |
+| GET | `/scoring/runs/{id}/report?format=xlsx\|md` | Tải báo cáo: tổng quan, theo database (hoặc loại câu) / độ khó, lý do sai, SQL hoặc sản phẩm từng câu. 400 nếu run chưa chấm câu nào |
 | POST | `/scoring/runs/{id}/stop` | Dừng sau câu đang chạy |
 | POST | `/scoring/runs/{id}/resume` | Chạy tiếp câu chưa chấm và câu `error` |
 
@@ -543,7 +549,16 @@ Trả thêm `table_schemas` (field + kiểu đọc từ database; SQL qua `infor
 | `query_mongo` | `{source_id, collection, pipeline}` | MongoDB: aggregation pipeline; ObjectId viết `{"$oid": "…"}`, ngày viết `{"$date": "…"}` |
 | `query_dataset` | `{source_id, split, where?, orderby?, offset?}` | Hugging Face: lọc / sắp xếp / phân trang (cú pháp DuckDB, không có GROUP BY). Kết quả kèm `total` = số dòng khớp, dùng cho câu hỏi "bao nhiêu" |
 
-Lỗi (truy vấn sai, bị chặn) trả lại cho LLM tự sửa; tối đa 6 lượt gọi tool mỗi câu trả lời. Mỗi lần gọi thành một `ToolCall` trong `meta.tool_calls`:
+Data source PostgreSQL có bảng `products` đủ cột của catalog ShoppingBench thì phần ghép vào prompt là `## Shop catalogs`, và `query_sql` được thay bằng bốn tool (chi tiết: `docs/shop-assist/tools.md` ở gốc repo):
+
+| Tool | Input |
+|------|-------|
+| `find_products` | `{source_id, query, shop_id?, min_price?, max_price?, services?[], sort?, page?}` |
+| `view_products` | `{source_id, product_ids[]}` |
+| `check_voucher` | `{source_id, product_ids[], budget, voucher_scope, threshold, discount_type, discount_value, discount_cap?}` |
+| `recommend_products` | `{source_id, product_ids[]}` |
+
+Lỗi (truy vấn sai, bị chặn) trả lại cho LLM tự sửa; tối đa 6 lượt gọi tool mỗi câu trả lời (16 khi agent có catalog sản phẩm). Mỗi lần gọi thành một `ToolCall` trong `meta.tool_calls`:
 `{id, tool, source_id, source_name, source_type, query, ok, error, columns[], rows[], truncated, elapsed_ms}`.
 
 **Rào chắn** (ngoài tài khoản database chỉ đọc — lớp bảo vệ chắc nhất, nên dùng):

@@ -39,6 +39,7 @@ from service import drives as agent_drives
 from service import llm as agent_llm
 from service import profiles as agent_profiles
 from service.rag import retrieval as agent_retrieval
+from service.rag import shopping_tools as agent_shopping
 from service.rag import tools as agent_tools
 
 HISTORY_CHARS = 4000
@@ -172,6 +173,11 @@ def stream_turn(prepared: AgentPreparedTurnDto) -> Iterator[tuple[str, dict]]:
                 )
                 if tools
                 else None
+            ),
+            (
+                agent_shopping.MAX_TOOL_ROUNDS
+                if any(agent_shopping.is_shop(s) for s in sources)
+                else agent_llm.MAX_TOOL_ROUNDS
             ),
         ):
             if event == "usage":

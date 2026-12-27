@@ -18,8 +18,8 @@ export const RunTable = ({ runs }: RunTableProps) => (
           <th scope="col" className="px-3 py-3 font-medium">Model</th>
           <th scope="col" className="px-3 py-3 font-medium">Status</th>
           <th scope="col" className="px-3 py-3 text-right font-medium">Passed</th>
-          <th scope="col" className="px-3 py-3 text-right font-medium">EX</th>
-          <th scope="col" className="px-3 py-3 text-right font-medium">Soft F1</th>
+          <th scope="col" className="px-3 py-3 text-right font-medium">Score</th>
+          <th scope="col" className="px-3 py-3 text-right font-medium" title="Soft F1 for SQL, rule score for shopping">Partial</th>
           <th scope="col" className="px-3 py-3 text-right font-medium">R-VES</th>
           <th scope="col" className="px-3 py-3 text-right font-medium">Tokens</th>
           <th scope="col" className="px-4 py-3 text-right font-medium">Cost</th>
@@ -68,7 +68,7 @@ export const RunTable = ({ runs }: RunTableProps) => (
                 {formatPercent(run.metrics.ex)}
               </td>
               <td className="studio-scoring-run-soft-f1 px-3 py-3 text-right tabular-nums">
-                {formatPercent(run.metrics.soft_f1)}
+                {formatPercent(run.metrics.soft_f1 ?? run.metrics.rule_score)}
               </td>
               <td className="studio-scoring-run-r-ves px-3 py-3 text-right tabular-nums">
                 {run.metrics.r_ves?.toFixed(1) ?? "—"}

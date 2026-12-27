@@ -27,7 +27,7 @@ flowchart LR
         CHAT["<b>Orchestrator</b><br/>service/rag/chat.py<br/>build context → generate → save"]
         RET["<b>Retriever</b><br/>service/rag/retrieval.py<br/>top-k chunk theo cosine"]
         EMB["<b>Embedder</b><br/>service/ingestion/embedding.py<br/>embedding câu hỏi"]
-        TOOLS["<b>Tool executor</b><br/>service/rag/tools.py + connectors/<br/>query_sql / query_mongo / query_dataset"]
+        TOOLS["<b>Tool executor</b><br/>service/rag/tools.py + connectors/<br/>query_sql / query_mongo / query_dataset<br/>shopping_tools.py (catalog sản phẩm)"]
         LLM["<b>LLM router</b><br/>service/llm/<br/>chọn provider"]
     end
 

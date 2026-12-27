@@ -25,7 +25,7 @@ export const ScoringOverview = () => {
       <PageHeading
         className="studio-scoring-heading"
         title="Scoring"
-        description="How well models and agents turn questions into SQL. A test case passes when its SQL returns the same rows as the gold SQL."
+        description="How well models and agents solve real tasks: turning questions into SQL, or finding the products a shopper asks for."
       >
         <Button asChild className="studio-scoring-new-link">
           <Link href="/scoring/new">

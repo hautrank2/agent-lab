@@ -181,6 +181,7 @@ def stream_chat(
     temperature: float,
     tools: list[AgentLlmToolDto] | None = None,
     execute: Callable[[str, dict], AgentToolOutcomeDto] | None = None,
+    max_rounds: int = MAX_TOOL_ROUNDS,
 ) -> Iterator[tuple[str, dict]]:
     """
     Stream câu trả lời: ("delta", {text})… `messages` theo dạng OpenAI (role system / user /
@@ -191,9 +192,9 @@ def stream_chat(
     tools = tools or []
     if target.provider == AgentLlmProviderEnum.anthropic:
         # Claude không dùng temperature.
-        return llm_claude.stream_chat(target, messages, tools, execute, MAX_TOOL_ROUNDS)
+        return llm_claude.stream_chat(target, messages, tools, execute, max_rounds)
     return llm_openai_compat.stream_chat(
-        target, messages, temperature, tools, execute, MAX_TOOL_ROUNDS
+        target, messages, temperature, tools, execute, max_rounds
     )
 
 

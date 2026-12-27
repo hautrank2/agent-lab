@@ -47,7 +47,7 @@ login = client.post("/api/auth/login", json={"username": "tester", "password": "
 client.headers["Authorization"] = f"Bearer {login.json()['token']}"
 
 sets = client.get("/api/scoring/datasets").json()
-check("có bộ BIRD Mini-Dev", [(d["name"], d["n_cases"]) for d in sets] == [("BIRD Mini-Dev", 500)], sets)
+check("có hai bộ đề", [(d["name"], d["kind"], d["n_cases"]) for d in sets] == [("BIRD Mini-Dev", "sql", 500), ("ShoppingBench", "shopping", 750)], sets)
 DATASET = sets[0]["id"]
 listing = client.get(f"/api/scoring/datasets/{DATASET}/cases").json()
 moved = old_db.scoring_cases.find_one({"_id": old_case})
@@ -205,7 +205,7 @@ datasets._ready = False
 sets = client.get("/api/scoring/datasets").json()
 second_id = next(d["id"] for d in sets if d["key"] == "other")
 second_cases = client.get(f"/api/scoring/datasets/{second_id}/cases").json()["cases"]
-check("bộ thứ hai có testcase riêng", len(sets) == 2 and len(second_cases) == 3 and second_cases[0]["question"].startswith("Other: "))
+check("bộ thứ hai có testcase riêng", len(sets) == 3 and len(second_cases) == 3 and second_cases[0]["question"].startswith("Other: "))
 check("không trộn testcase giữa hai bộ", client.post("/api/scoring/runs", json={"dataset_id": DATASET, "case_ids": [second_cases[0]["id"]]}).status_code == 400)
 script[:] = ["none"]
 ninth = start([second_cases[0]["id"]], dataset_id=second_id)

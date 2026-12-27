@@ -21,9 +21,10 @@ import type { AgentScoringModeType } from "~/types";
 import { CaseBrowser } from "../case-browser";
 import { CaseDetailDialog } from "../case-detail-dialog";
 import { ErrorNotice } from "../error-notice";
+import { modeLabel } from "../format";
 import { useScoringNew } from "./hook";
 
-const fieldClass = "grid min-w-0 content-start gap-1.5 text-sm font-medium";
+const fieldClass = "grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-1.5 text-sm font-medium";
 
 /** Trang `/scoring/new`: chọn bộ đề, model, testcase rồi chạy. */
 export const ScoringNew = () => {
@@ -31,6 +32,7 @@ export const ScoringNew = () => {
   const [openId, setOpenId] = useState<string | null>(null);
   const { rows, databaseError, error, reload } = s.cases;
   const nSelected = s.selected.size;
+  const kind = s.dataset?.kind ?? "sql";
 
   return (
     <>
@@ -57,7 +59,7 @@ export const ScoringNew = () => {
         aria-label="Test setup"
         className={cn(
           cardVariants(),
-          "studio-scoring-setup grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-4",
+          "studio-scoring-setup grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-4 p-5",
         )}
       >
         <div className={cn("studio-scoring-dataset", fieldClass)}>
@@ -85,8 +87,8 @@ export const ScoringNew = () => {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="baseline">Model only</SelectItem>
-              <SelectItem value="agent">Agent with database tool</SelectItem>
+              <SelectItem value="baseline">{modeLabel[kind].baseline}</SelectItem>
+              <SelectItem value="agent">{modeLabel[kind].agent}</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -131,12 +133,18 @@ export const ScoringNew = () => {
         >
           <CircleAlert className="size-5 shrink-0 text-amber-600" />
           <span className="min-w-0 flex-1 break-words">
-            The database of this dataset is not running, so test cases cannot be scored. Start
-            Docker, then run{" "}
-            <code className="studio-scoring-database-command rounded bg-[var(--studio-code)] px-1.5 py-0.5 font-mono text-xs">
-              docker compose -f scoring/docker-compose.yml up -d --wait
-            </code>{" "}
-            in agent-lab-server.
+            {kind === "shopping" ? (
+              <>The product catalog is not ready, so test cases cannot be scored. {databaseError}</>
+            ) : (
+              <>
+                The database of this dataset is not running, so test cases cannot be scored. Start
+                Docker, then run{" "}
+                <code className="studio-scoring-database-command rounded bg-[var(--studio-code)] px-1.5 py-0.5 font-mono text-xs">
+                  docker compose -f scoring/docker-compose.yml up -d --wait
+                </code>{" "}
+                in agent-lab-server.
+              </>
+            )}
           </span>
           <Button variant="secondary" onClick={reload}>
             <RefreshCw /> Check again
@@ -153,6 +161,7 @@ export const ScoringNew = () => {
       {rows && (
         <CaseBrowser
           key={s.dataset?.id}
+          kind={kind}
           rows={rows}
           selection={{
             selected: s.selected,
@@ -172,7 +181,7 @@ export const ScoringNew = () => {
         open={s.confirmIds !== null}
         onOpenChange={(open) => !open && s.cancelRun()}
         title={`Run ${s.confirmIds?.length ?? 0} test cases?`}
-        description={`Each one calls ${s.llm?.model ?? "the model"} at least once and uses your API quota. If the provider's limit is reached, the run pauses and continues by itself.`}
+        description={`Each one calls ${s.llm?.model ?? "the model"} ${kind === "shopping" ? "about 5 to 10 times" : "at least once"} and uses your API quota. If the provider's limit is reached, the run pauses and continues by itself.`}
         confirmLabel="Run"
         busy={s.starting}
         onConfirm={s.confirmRun}

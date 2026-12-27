@@ -1,3 +1,5 @@
+import type { AgentScoringDatasetKindType } from "~/types";
+
 import type { CaseRowModel } from "../type";
 
 export type StatusFilterType = "all" | "passed" | "failed" | "error" | "unscored";
@@ -12,6 +14,7 @@ export type CaseSelectionModel = {
 };
 
 export type CaseBrowserProps = {
+  kind: AgentScoringDatasetKindType;
   rows: CaseRowModel[];
   selection?: CaseSelectionModel;
   onOpen: (row: CaseRowModel) => void;

@@ -9,6 +9,15 @@ import { PromptDialog } from "./prompt-dialog";
 import { ToolCallList } from "./tool-call-list";
 import type { MessageItemProps } from "./type";
 
+/** Chữ hiện trong lúc tool chạy; tool không có ở đây là truy vấn database. */
+const RUNNING_LABELS: Record<string, string> = {
+  read_drive: "Reading the drive…",
+  find_products: "Searching products…",
+  view_products: "Checking product details…",
+  check_voucher: "Checking the voucher…",
+  recommend_products: "Preparing the recommendation…",
+};
+
 /** Một tin nhắn: câu hỏi (bong bóng bên phải) hoặc câu trả lời (chữ serif, nguồn, prompt). */
 export const MessageItem = ({ message, agent, copied, onCopy }: MessageItemProps) => {
   if (message.role === "user") {
@@ -26,8 +35,7 @@ export const MessageItem = ({ message, agent, copied, onCopy }: MessageItemProps
   const hits = retrieval?.hits ?? [];
   const toolCalls = meta?.tool_calls ?? [];
   const driveReads = meta?.drive_reads ?? [];
-  const runningLabel =
-    message.runningTool === "read_drive" ? "Reading the drive…" : "Querying the database…";
+  const runningLabel = RUNNING_LABELS[message.runningTool ?? ""] ?? "Querying the database…";
   const anchorPrefix = `src-${message.id}`;
   const multipleKbs = new Set(hits.map((hit) => hit.kb_id)).size > 1;
 

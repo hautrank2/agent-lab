@@ -12,6 +12,7 @@ import {
 } from "~/components/ui/select";
 import { cn } from "~/lib/utils";
 
+import { groupLabel } from "../format";
 import { CaseTable } from "./case-table";
 import { useCaseBrowser } from "./hook";
 import type { CaseBrowserProps, StatusFilterType } from "./type";
@@ -25,7 +26,7 @@ const statusFilterData: { value: StatusFilterType; label: string }[] = [
 ];
 
 /** Danh sách testcase có tìm, lọc và phân trang. */
-export const CaseBrowser = ({ rows, selection, onOpen }: CaseBrowserProps) => {
+export const CaseBrowser = ({ kind, rows, selection, onOpen }: CaseBrowserProps) => {
   const b = useCaseBrowser(rows);
 
   return (
@@ -46,11 +47,11 @@ export const CaseBrowser = ({ rows, selection, onOpen }: CaseBrowserProps) => {
           />
         </div>
         <Select value={b.database} onValueChange={b.setDatabase}>
-          <SelectTrigger className="studio-scoring-filter-database" aria-label="Database">
+          <SelectTrigger className="studio-scoring-filter-database" aria-label={groupLabel[kind].one}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All databases</SelectItem>
+            <SelectItem value="all">{groupLabel[kind].all}</SelectItem>
             {b.databases.map((name) => (
               <SelectItem key={name} value={name}>
                 {name}
@@ -85,6 +86,7 @@ export const CaseBrowser = ({ rows, selection, onOpen }: CaseBrowserProps) => {
       </div>
 
       <CaseTable
+        kind={kind}
         rows={b.visible}
         filteredIds={b.filtered.map((row) => row.id)}
         selection={selection}

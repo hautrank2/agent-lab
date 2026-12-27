@@ -13,8 +13,8 @@ src/
 │   ├── auth.py  db.py  kb.py  reader.py  profiles.py  data_sources.py  drives.py  onedrive.py  gdrive.py  lab.py  config.py
 │   ├── url_documents.py  embeds.py  guest.py  rate_limit.py
 │   ├── ingestion/    # file → chunk + vector: extract.py  chunking.py  embedding.py  pipeline.py  preview.py
-│   ├── rag/          # trả lời: retrieval.py  clock.py  tools.py  drive_tools.py  chat.py
-│   ├── scoring/      # chấm text-to-SQL theo bộ đề: datasets.py  bird.py  executor.py  metrics.py  grader.py  worker.py  runs.py  report.py
+│   ├── rag/          # trả lời: retrieval.py  clock.py  tools.py  drive_tools.py  shopping_tools.py  chat.py
+│   ├── scoring/      # chấm theo bộ đề (SQL, mua sắm): datasets.py  bird.py  executor.py  metrics.py  grader.py  shopping.py  worker.py  runs.py  report.py
 │   ├── storage/      # file gốc: __init__.py (chọn backend)  local.py  r2.py
 │   ├── llm/          # gọi LLM: __init__.py (chọn provider)  openai_compat.py  ollama.py  claude.py
 │   └── connectors/   # database ngoài (data source): __init__.py (chọn loại)  mongo.py  sql.py  huggingface.py

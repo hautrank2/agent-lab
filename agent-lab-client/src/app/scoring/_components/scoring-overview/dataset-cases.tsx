@@ -78,7 +78,7 @@ export const DatasetCases = ({ datasetList, cases }: DatasetCasesProps) => {
               Source <ExternalLink className="size-3.5" />
             </a>
           </div>
-          <CaseBrowser key={dataset.id} rows={rows} onOpen={(row) => setOpenId(row.id)} />
+          <CaseBrowser key={dataset.id} kind={dataset.kind} rows={rows} onOpen={(row) => setOpenId(row.id)} />
         </>
       )}
       {openId && (

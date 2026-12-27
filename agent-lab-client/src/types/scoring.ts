@@ -2,6 +2,9 @@ import type { AgentProviderType, AgentToolCallModel } from "./agent";
 
 /** Type của trang Scoring, khớp `agent-lab-server/src/schemas/scoring.py`. */
 
+/** Cách chấm: so kết quả SQL, hoặc so sản phẩm agent chốt với yêu cầu của khách. */
+export type AgentScoringDatasetKindType = "sql" | "shopping";
+
 export type AgentScoringModeType = "baseline" | "agent";
 
 export type AgentScoringRunStatusType =
@@ -24,7 +27,11 @@ export type AgentScoringFailReasonType =
   | "wrong_result"
   | "sql_error"
   | "timeout"
-  | "no_sql";
+  | "no_sql"
+  | "no_products"
+  | "wrong_product"
+  | "different_shops"
+  | "over_budget";
 
 export type AgentScoringCaseModel = {
   id: string;
@@ -38,6 +45,7 @@ export type AgentScoringCaseModel = {
 export type AgentScoringDatasetModel = {
   id: string;
   key: string;
+  kind: AgentScoringDatasetKindType;
   name: string;
   description: string;
   engine: string;
@@ -60,6 +68,8 @@ export type AgentScoringResultModel = {
   fail_reason: AgentScoringFailReasonType | null;
   soft_f1: number | null;
   rves_reward: number | null;
+  /** 0–1, chỉ bộ mua sắm. */
+  rule_score: number | null;
   llm_ms: number | null;
   finished_at: string | null;
 };
@@ -69,6 +79,14 @@ export type AgentScoringTableModel = {
   /** Chỉ vài dòng đầu; tổng số dòng ở `n_rows`. */
   rows: unknown[][];
   n_rows: number;
+};
+
+/** Một điều kiện khi chấm câu mua sắm; `item` null = điều kiện của cả câu. */
+export type AgentScoringCheckModel = {
+  item: number | null;
+  requirement: string;
+  actual: string;
+  ok: boolean;
 };
 
 export type AgentScoringResultDetailModel = AgentScoringResultModel & {
@@ -83,14 +101,18 @@ export type AgentScoringResultDetailModel = AgentScoringResultModel & {
   gold: AgentScoringTableModel | null;
   pred_ms: number | null;
   gold_ms: number | null;
+  checks: AgentScoringCheckModel[];
   usage: { input_tokens: number; output_tokens: number };
   cost_usd: number | null;
   tool_calls: AgentToolCallModel[];
 };
 
 export type AgentScoringCaseDetailModel = AgentScoringCaseModel & {
+  kind: AgentScoringDatasetKindType;
   evidence: string;
   gold_sql: string;
+  /** Yêu cầu của từng món, chỉ bộ mua sắm. */
+  requirements: AgentScoringTableModel | null;
   /** Các lần chạy của mình, mới nhất trước. */
   results: AgentScoringResultDetailModel[];
 };
@@ -108,6 +130,7 @@ export type AgentScoringRunModel = {
   id: string;
   dataset_id: string;
   dataset_name: string;
+  dataset_kind: AgentScoringDatasetKindType;
   mode: AgentScoringModeType;
   provider: AgentProviderType;
   model: string;
@@ -121,6 +144,8 @@ export type AgentScoringRunModel = {
     ex: number | null;
     soft_f1: number | null;
     r_ves: number | null;
+    /** Phần trăm, chỉ bộ mua sắm. */
+    rule_score: number | null;
     input_tokens: number;
     output_tokens: number;
     cost_usd: number | null;

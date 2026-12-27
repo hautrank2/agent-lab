@@ -98,6 +98,7 @@ class AgentToolOutcomeDto(NamedTuple):
     content: str
     is_error: bool
     call: dict  # AgentToolCallModel dạng JSON
+    unavailable: bool = False  # lỗi vì database không trả lời, không phải do LLM gọi sai
 
 
 class AgentDataSourceProbeDto(NamedTuple):

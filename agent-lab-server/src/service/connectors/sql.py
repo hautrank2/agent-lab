@@ -9,6 +9,8 @@ Câu SQL của LLM được phân tích bằng `sqlglot` trước khi chạy:
 Kết nối còn được đặt ở chế độ chỉ đọc + giới hạn thời gian ngay trong session của database.
 """
 
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from typing import TYPE_CHECKING
 from urllib import parse
 
@@ -77,6 +79,10 @@ _BLOCKED_FUNCS = {
 }
 
 
+class SqlUnavailableError(ValueError):
+    """Database không trả lời (mất kết nối, quá thời gian), không phải do truy vấn sai."""
+
+
 def _connect(
     type_: AgentDataSourceTypeEnum, uri: str, database: str, timeout_s: int
 ) -> "psycopg.Connection | pymysql.connections.Connection":
@@ -84,7 +90,7 @@ def _connect(
     Kết nối ở chế độ chỉ đọc, có giới hạn thời gian mỗi câu lệnh.
 
     Raises:
-        ValueError: không kết nối được
+        ValueError: không kết nối được (PostgreSQL: SqlUnavailableError)
     """
     if type_ == AgentDataSourceTypeEnum.postgres:
         import psycopg
@@ -99,7 +105,7 @@ def _connect(
                 "-c default_transaction_read_only=on",
             )
         except psycopg.Error as e:
-            raise ValueError(f"PostgreSQL: {e}".strip()) from e
+            raise SqlUnavailableError(f"PostgreSQL: {e}".strip()) from e
 
     import pymysql
 
@@ -139,6 +145,32 @@ def _fetch(
         cur.execute(sql, params or None)
         names = [d[0] for d in cur.description or []]
         return AgentSqlRowsDto(names, list(cur.fetchall()))
+
+
+@contextmanager
+def session(source: dict) -> Iterator[Callable[..., AgentSqlRowsDto]]:
+    """
+    Một kết nối chỉ đọc để tool có sẵn chạy SQL do code viết: `fetch(sql, params)`.
+    Không qua `check_sql` nên không được đưa SQL của LLM vào đây.
+
+    Raises:
+        SqlUnavailableError: mất kết nối PostgreSQL hoặc quá thời gian
+        ValueError: truy vấn lỗi
+    """
+    import psycopg
+
+    type_ = AgentDataSourceTypeEnum(source["type"])
+    conn = _connect(type_, source["uri"], source.get("database", ""), source.get("timeout_s", 5))
+    try:
+        yield lambda sql, params=(): _fetch(conn, sql, params)
+    except ValueError:
+        raise
+    except psycopg.OperationalError as e:
+        raise SqlUnavailableError(f"{type_.value}: {e}") from e
+    except Exception as e:
+        raise ValueError(f"{type_.value}: {e}") from e
+    finally:
+        conn.close()
 
 
 def _current_database(

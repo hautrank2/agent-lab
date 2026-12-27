@@ -3,11 +3,11 @@ import { Play } from "lucide-react";
 import { Button } from "~/components/ui/button";
 import { formatMs } from "~/lib/format";
 
-import { failReasonLabel } from "../format";
+import { failReasonLabel, groupLabel } from "../format";
 import { StatusBadge } from "../status-badge";
 import type { CaseTableProps } from "./type";
 
-export const CaseTable = ({ rows, filteredIds, selection, onOpen }: CaseTableProps) => {
+export const CaseTable = ({ kind, rows, filteredIds, selection, onOpen }: CaseTableProps) => {
   const nSelected = filteredIds.filter((id) => selection?.selected.has(id)).length;
   const allSelected = nSelected > 0 && nSelected === filteredIds.length;
 
@@ -45,7 +45,7 @@ export const CaseTable = ({ rows, filteredIds, selection, onOpen }: CaseTablePro
             )}
             <th scope="col" className="px-4 py-3 font-medium">#</th>
             <th scope="col" className="px-3 py-3 font-medium">Question</th>
-            <th scope="col" className="px-3 py-3 font-medium">Database</th>
+            <th scope="col" className="px-3 py-3 font-medium">{groupLabel[kind].one}</th>
             <th scope="col" className="px-3 py-3 font-medium">Result</th>
             <th scope="col" className="px-4 py-3 text-right font-medium">Time</th>
             {selection && (

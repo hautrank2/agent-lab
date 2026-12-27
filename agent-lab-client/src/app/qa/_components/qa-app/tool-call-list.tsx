@@ -80,8 +80,8 @@ export const ToolCallList = ({ calls, open }: ToolCallListProps) => (
                 <p className="text-muted-foreground">
                   {call.rows.length > MAX_ROWS_SHOWN && `Showing ${MAX_ROWS_SHOWN} of ${call.rows.length} rows. `}
                   {call.truncated &&
-                    // Dataset Hugging Face (và lượt search_cv cũ không có source_type) phân trang.
-                    (call.source_type === "huggingface" || !call.source_type
+                    // Dataset Hugging Face, find_products (và lượt search_cv cũ không có source_type) phân trang.
+                    (call.source_type === "huggingface" || call.tool === "find_products" || !call.source_type
                       ? "More rows match; the agent fetches them a page at a time."
                       : "The database had more rows than the row limit.")}
                 </p>

@@ -12,6 +12,7 @@ from pymongo import ASCENDING, DESCENDING
 from schemas import (
     AgentLlmProviderEnum,
     AgentScoringCaseDetailModel,
+    AgentScoringDatasetKindEnum as DatasetKind,
     AgentScoringMetricsModel,
     AgentScoringModeEnum,
     AgentScoringResultDetailModel,
@@ -29,6 +30,7 @@ from service import db as agent_db
 from service import llm as agent_llm
 from service import profiles as agent_profiles
 from service.scoring import datasets as scoring_datasets
+from service.scoring import shopping as scoring_shopping
 from service.scoring import worker as scoring_worker
 
 MAX_HISTORY = 50  # số lần chạy cũ hiện ở chi tiết một câu
@@ -36,7 +38,7 @@ MAX_RUNS = 100
 _ACTIVE = [RunStatus.queued.value, RunStatus.running.value, RunStatus.paused.value]
 _LIGHT = {
     "run_id": 1, "case_id": 1, "status": 1, "fail_reason": 1, "soft_f1": 1,
-    "rves_reward": 1, "llm_ms": 1, "finished_at": 1,
+    "rves_reward": 1, "rule_score": 1, "llm_ms": 1, "finished_at": 1,
 }
 
 
@@ -45,13 +47,14 @@ def _result_fields(record: dict) -> dict:
     return record | {k: str(v) for k, v in ids.items()}
 
 
-def _run_model(run: dict, dataset_name: str) -> AgentScoringRunModel:
+def _run_model(run: dict, dataset: dict) -> AgentScoringRunModel:
     agent_id = run.get("agent_id")
     return AgentScoringRunModel(
         **{k: v for k, v in run.items() if k not in ("_id", "agent_id", "dataset_id")},
         id=str(run["_id"]),
         dataset_id=str(run["dataset_id"]),
-        dataset_name=dataset_name,
+        dataset_name=dataset["name"],
+        dataset_kind=dataset["kind"],
         agent_id=str(agent_id) if agent_id else None,
     )
 
@@ -89,11 +92,18 @@ def get_case(case_id: str) -> AgentScoringCaseDetailModel:
         r["_id"]: r
         for r in db.scoring_runs.find({"_id": {"$in": [x["run_id"] for x in records]}})
     }
+    kind = scoring_datasets.get_dataset_record(case["dataset_id"])["kind"]
     shared = ("mode", "provider", "model", "agent_name")
     return AgentScoringCaseDetailModel(
         **scoring_datasets.case_model(case).model_dump(),
+        kind=kind,
         evidence=case["evidence"],
         gold_sql=case["gold_sql"],
+        requirements=(
+            scoring_shopping.requirements_table(case["answers"])
+            if kind == DatasetKind.shopping.value
+            else None
+        ),
         results=[
             AgentScoringResultDetailModel(
                 **_result_fields(record),
@@ -186,24 +196,24 @@ def create_run(body: AgentScoringRunCreateModel) -> AgentScoringRunModel:
     ])
     db.scoring_runs.insert_one(run)
     scoring_worker.enqueue(run["_id"])
-    return _run_model(run, dataset["name"])
+    return _run_model(run, dataset)
 
 
 def list_runs() -> list[AgentScoringRunModel]:
     """Lịch sử chạy của user hiện tại, mới nhất trước."""
     db = scoring_datasets.get_db()
-    names = {d["_id"]: d["name"] for d in db.scoring_datasets.find({}, {"name": 1})}
+    datasets = {d["_id"]: d for d in db.scoring_datasets.find()}
     runs = (
         db.scoring_runs.find({"owner_id": agent_auth.current_user_id()})
         .sort("created_at", DESCENDING)
         .limit(MAX_RUNS)
     )
-    return [_run_model(r, names[r["dataset_id"]]) for r in runs]
+    return [_run_model(r, datasets[r["dataset_id"]]) for r in runs]
 
 
 def _own_run_model(run_id: str) -> AgentScoringRunModel:
     run = own_run(run_id)
-    return _run_model(run, scoring_datasets.get_dataset_record(run["dataset_id"])["name"])
+    return _run_model(run, scoring_datasets.get_dataset_record(run["dataset_id"]))
 
 
 def get_run(run_id: str) -> AgentScoringRunDetailModel:
@@ -213,7 +223,7 @@ def get_run(run_id: str) -> AgentScoringRunDetailModel:
     query = {"run_id": agent_db.oid(run_id, "Run")}
     records = list(db.scoring_results.find(query, _LIGHT).sort("_id", ASCENDING))
     found = db.scoring_cases.find(
-        {"_id": {"$in": [r["case_id"] for r in records]}}, {"gold_sql": 0, "prompt": 0}
+        {"_id": {"$in": [r["case_id"] for r in records]}}, {"gold_sql": 0, "prompt": 0, "answers": 0}
     )
     cases = {c["_id"]: scoring_datasets.case_model(c) for c in found}
     return AgentScoringRunDetailModel(

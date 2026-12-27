@@ -164,6 +164,7 @@ from schemas.auth import (
     AgentSessionDto,
 )
 from schemas.scoring import (
+    AgentScoringDatasetKindEnum,
     AgentScoringFailReasonEnum,
     AgentScoringCaseDto,
     AgentScoringExecutionDto,
@@ -173,6 +174,8 @@ from schemas.scoring import (
     AgentScoringResultStatusEnum,
     AgentScoringUsageModel,
     AgentScoringTableModel,
+    AgentScoringCheckModel,
+    AgentShoppingGradeDto,
     AgentScoringCaseModel,
     AgentScoringDatasetModel,
     AgentScoringCaseListModel,
