@@ -1,7 +1,8 @@
 """Lần chạy và lịch sử chấm điểm: tạo run, đọc kết quả, dừng / chạy tiếp.
 
 Collections:
-- scoring_datasets, scoring_cases  bộ đề và testcase dùng chung, xem `datasets.py`
+- scoring_datasets, scoring_cases  bộ đề dựng sẵn dùng chung, xem `datasets.py`
+- evaluations, testcases           testcase tự nhập trên nguồn của Studio, xem `evaluations.py`
 - scoring_runs     một lần bấm chạy (1 hoặc nhiều câu), thuộc về người chạy
 - scoring_results  kết quả từng câu của từng run; không bao giờ ghi đè run cũ
 """
@@ -13,6 +14,7 @@ from schemas import (
     AgentLlmProviderEnum,
     AgentScoringCaseDetailModel,
     AgentScoringDatasetKindEnum as DatasetKind,
+    AgentScoringEvaluationSnapshotModel,
     AgentScoringMetricsModel,
     AgentScoringModeEnum,
     AgentScoringResultDetailModel,
@@ -30,6 +32,7 @@ from service import db as agent_db
 from service import llm as agent_llm
 from service import profiles as agent_profiles
 from service.scoring import datasets as scoring_datasets
+from service.scoring import evaluations as scoring_evaluations
 from service.scoring import shopping as scoring_shopping
 from service.scoring import worker as scoring_worker
 
@@ -76,8 +79,12 @@ def own_run(run_id: str) -> dict:
 def get_case(case_id: str) -> AgentScoringCaseDetailModel:
     """Chi tiết một câu và các lần chạy trước của user hiện tại."""
     db = scoring_datasets.get_db()
-    case = agent_db.find_or_404(
-        db.scoring_cases, agent_db.oid(case_id, "Test case"), "Test case"
+    object_id = agent_db.oid(case_id, "Test case")
+    testcase = scoring_evaluations.own_testcase(object_id)
+    case = (
+        scoring_evaluations.to_case(testcase)
+        if testcase
+        else agent_db.find_or_404(db.scoring_cases, object_id, "Test case")
     )
     records = list(
         db.scoring_results.find({
@@ -99,6 +106,8 @@ def get_case(case_id: str) -> AgentScoringCaseDetailModel:
         kind=kind,
         evidence=case["evidence"],
         gold_sql=case["gold_sql"],
+        expected=case.get("expected", ""),
+        editable=case.get("editable", False),
         requirements=(
             scoring_shopping.requirements_table(case["answers"])
             if kind == DatasetKind.shopping.value
@@ -143,7 +152,7 @@ def create_run(body: AgentScoringRunCreateModel) -> AgentScoringRunModel:
     Ghi run cùng các câu ở trạng thái `pending`, xếp hàng chạy nền rồi trả về ngay.
 
     Raises:
-        ValueError: thiếu API key, thiếu agent, hoặc có testcase không tồn tại
+        ValueError: thiếu API key, thiếu agent, nguồn chưa sẵn sàng, hoặc testcase không tồn tại
         PermissionError: agent của người khác
     """
     owner_id = agent_auth.current_user_id()
@@ -161,9 +170,23 @@ def create_run(body: AgentScoringRunCreateModel) -> AgentScoringRunModel:
     case_ids = [agent_db.oid(i, "Test case") for i in dict.fromkeys(body.case_ids)]
     dataset = scoring_datasets.get_dataset_record(body.dataset_id)
     db = scoring_datasets.get_db()
-    found = db.scoring_cases.count_documents(
-        {"_id": {"$in": case_ids}, "dataset_id": dataset["_id"]}
-    )
+    evaluation = None
+    if dataset.get("source_type"):
+        if agent is None:
+            raise ValueError("Pick an agent to score on this source")
+        source = scoring_evaluations.open_source(
+            scoring_evaluations.own_evaluation(dataset["_id"])
+        )
+        evaluation = AgentScoringEvaluationSnapshotModel(
+            **dataset, source_name=dataset["name"], tools=source.get("tools", [])
+        ).model_dump(mode="json")
+        found = db.testcases.count_documents(
+            {"_id": {"$in": case_ids}, "evaluation_id": dataset["_id"], "archived": False}
+        )
+    else:
+        found = db.scoring_cases.count_documents(
+            {"_id": {"$in": case_ids}, "dataset_id": dataset["_id"]}
+        )
     if found != len(case_ids):
         raise ValueError("Some test cases are not in this dataset — reload the page")
 
@@ -176,6 +199,10 @@ def create_run(body: AgentScoringRunCreateModel) -> AgentScoringRunModel:
         "model": target.model,
         "agent_id": agent["_id"] if agent else None,
         "agent_name": agent["name"] if agent else None,
+        "agent_config": (
+            scoring_worker.agent_config(agent, target).model_dump(mode="json") if agent else None
+        ),
+        "evaluation": evaluation,
         "status": RunStatus.queued.value,
         "error": None,
         "totals": AgentScoringTotalsModel(total=len(case_ids)).model_dump(),
@@ -202,9 +229,13 @@ def create_run(body: AgentScoringRunCreateModel) -> AgentScoringRunModel:
 def list_runs() -> list[AgentScoringRunModel]:
     """Lịch sử chạy của user hiện tại, mới nhất trước."""
     db = scoring_datasets.get_db()
-    datasets = {d["_id"]: d for d in db.scoring_datasets.find()}
+    own = scoring_evaluations.list_own(include_archived=True)
+    datasets = {
+        d["_id"]: d
+        for d in (*db.scoring_datasets.find(), *map(scoring_evaluations.as_dataset, own))
+    }
     runs = (
-        db.scoring_runs.find({"owner_id": agent_auth.current_user_id()})
+        db.scoring_runs.find({"owner_id": agent_auth.current_user_id()}, {"agent_config": 0, "evaluation": 0})
         .sort("created_at", DESCENDING)
         .limit(MAX_RUNS)
     )
@@ -218,16 +249,16 @@ def _own_run_model(run_id: str) -> AgentScoringRunModel:
 
 def get_run(run_id: str) -> AgentScoringRunDetailModel:
     """Một run và kết quả từng câu kèm nội dung câu hỏi."""
-    run = _own_run_model(run_id)
+    run = own_run(run_id)
     db = scoring_datasets.get_db()
-    query = {"run_id": agent_db.oid(run_id, "Run")}
+    query = {"run_id": run["_id"]}
     records = list(db.scoring_results.find(query, _LIGHT).sort("_id", ASCENDING))
-    found = db.scoring_cases.find(
-        {"_id": {"$in": [r["case_id"] for r in records]}}, {"gold_sql": 0, "prompt": 0, "answers": 0}
-    )
-    cases = {c["_id"]: scoring_datasets.case_model(c) for c in found}
+    found = scoring_datasets.find_cases([r["case_id"] for r in records])
+    cases = {case_id: scoring_datasets.case_model(c) for case_id, c in found.items()}
     return AgentScoringRunDetailModel(
-        run=run,
+        run=_run_model(run, scoring_datasets.get_dataset_record(run["dataset_id"])),
+        agent_config=run.get("agent_config"),
+        evaluation=run.get("evaluation"),
         results=[
             AgentScoringRunResultModel(**_result_fields(r), case=cases[r["case_id"]])
             for r in records

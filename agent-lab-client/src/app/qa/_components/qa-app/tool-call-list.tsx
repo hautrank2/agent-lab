@@ -44,6 +44,7 @@ export const ToolCallList = ({ calls, open }: ToolCallListProps) => (
               <p className="text-muted-foreground">
                 {call.source_name}
                 {call.source_type && <span className="font-mono"> · {call.source_type}</span>}
+                <span className="font-mono"> · {call.tool}</span>
               </p>
               <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded bg-[var(--studio-code)] p-2 font-mono text-[11px] leading-5">
                 {call.query}

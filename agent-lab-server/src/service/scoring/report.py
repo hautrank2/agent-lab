@@ -33,16 +33,21 @@ FAIL_LABELS = {
     "wrong_product": "Requirements not met",
     "different_shops": "Not from one shop",
     "over_budget": "Over budget",
+    "wrong_answer": "Wrong answer",
 }
 SHOP_GROUP_HEADER = ["Scored", "Passed", "Success %", "Rule score %", "Avg LLM ms"]
 SQL_GROUP_HEADER = ["Scored", "Passed", "EX %", "Soft F1 %", "R-VES", "Avg LLM ms"]
+SOURCE_SQL_GROUP_HEADER = ["Scored", "Passed", "EX %", "Soft F1 %", "Avg LLM ms"]
+ANSWER_GROUP_HEADER = ["Scored", "Passed", "Correct %", "Avg LLM ms"]
 
 
 class _Report(NamedTuple):
     title: str
-    is_shopping: bool
-    group_name: str  # "Database" hoặc "Task"
+    kind: DatasetKind
+    group_name: str  # "Database", "Task" hoặc "Group"
+    group_header: list[str]
     overview: list[tuple[str, object]]
+    system_prompt: str  # rỗng khi chấm riêng model, hoặc run cũ chưa lưu cấu hình
     notes: list[str]
     by_group: list[list]
     by_difficulty: list[list]
@@ -63,6 +68,8 @@ def _explain(result: dict) -> str:
             for check in result["checks"]
             if not check["ok"]
         )
+    if result.get("judge_reason"):
+        return result["judge_reason"]
     if result["fail_reason"] != "wrong_result":
         label = FAIL_LABELS[result["fail_reason"]]
         return f"{label}: {result['error']}" if result.get("error") else label
@@ -81,11 +88,13 @@ def _group(label: str, results: list[dict]) -> list:
     passed = sum(r["status"] == "passed" for r in results)
     if results[0].get("rule_score") is not None:
         scores = [round(100 * sum(r["rule_score"] for r in results) / n, 1)]
+    elif results[0].get("soft_f1") is not None:
+        scores = [round(100 * sum(r["soft_f1"] for r in results) / n, 1)]
+        if "rves_reward" in results[0]:
+            rewards = [r["rves_reward"] or 0 for r in results]
+            scores.append(round(scoring_metrics.rves_score(rewards), 1))
     else:
-        scores = [
-            round(100 * sum(r["soft_f1"] for r in results) / n, 1),
-            round(scoring_metrics.rves_score([r["rves_reward"] or 0 for r in results]), 1),
-        ]
+        scores = []
     return [
         label,
         n,
@@ -101,10 +110,7 @@ def _load(run_id: str) -> _Report:
     db = agent_db.get_db()
     dataset = scoring_datasets.get_dataset_record(run["dataset_id"])
     results = list(db.scoring_results.find({"run_id": run["_id"]}))
-    cases = {
-        c["_id"]: c
-        for c in db.scoring_cases.find({"_id": {"$in": [r["case_id"] for r in results]}})
-    }
+    cases = scoring_datasets.find_cases([r["case_id"] for r in results])
     rows = sorted(
         ((cases[r["case_id"]], r) for r in results), key=lambda row: row[0]["question_id"]
     )
@@ -114,8 +120,13 @@ def _load(run_id: str) -> _Report:
 
     totals, metrics = run["totals"], run["metrics"]
     is_agent = run["mode"] == AgentScoringModeEnum.agent.value
-    is_shopping = dataset["kind"] == DatasetKind.shopping.value
-    if is_shopping:
+    kind, evaluation = DatasetKind(dataset["kind"]), run.get("evaluation")
+    is_shopping = kind == DatasetKind.shopping
+    if kind == DatasetKind.answer:
+        scores = [("Correct %", round(metrics["ex"], 1))]
+        group_header = ANSWER_GROUP_HEADER
+    elif is_shopping:
+        group_header = SHOP_GROUP_HEADER
         scores = [
             ("Success %", round(metrics["ex"], 1)),
             ("Rule score %", round(metrics["rule_score"], 1)),
@@ -124,12 +135,19 @@ def _load(run_id: str) -> _Report:
         scores = [
             ("EX %", round(metrics["ex"], 1)),
             ("Soft F1 %", round(metrics["soft_f1"], 1)),
-            ("R-VES", round(metrics["r_ves"], 1)),
         ]
+        group_header = SOURCE_SQL_GROUP_HEADER
+        if metrics["r_ves"] is not None:
+            scores.append(("R-VES", round(metrics["r_ves"], 1)))
+            group_header = SQL_GROUP_HEADER
     overview: list[tuple[str, object]] = [
         ("Model", f"{run['provider']} / {run['model']}"),
         ("Mode", f"Agent: {run['agent_name']}" if is_agent else "Model only (baseline)"),
-        ("Dataset", f"{dataset['name']} ({dataset['key']})"),
+        (
+            ("Source", f"{evaluation['source_name']} ({dataset['engine']})")
+            if evaluation
+            else ("Dataset", f"{dataset['name']} ({dataset['key']})")
+        ),
         ("Started (UTC)", run["created_at"].strftime("%Y-%m-%d %H:%M")),
         ("Status", run["status"]),
         ("Test cases in run", totals["total"]),
@@ -143,7 +161,13 @@ def _load(run_id: str) -> _Report:
         ("Output tokens", metrics["output_tokens"]),
         ("Cost USD", "unknown" if metrics["cost_usd"] is None else round(metrics["cost_usd"], 4)),
     ]
-    if is_agent or is_shopping:
+    config = run.get("agent_config")
+    if config:
+        overview[2:2] = [("Temperature", config["temperature"]), ("Effort", config["effort"])]
+    if evaluation and evaluation["judge_provider"]:
+        judge = f"{evaluation['judge_provider']} / {evaluation['judge_model']}"
+        overview.insert(3, ("Judge", judge))
+    if (is_agent and kind != DatasetKind.answer) or is_shopping:
         calls = [call for _, r in graded for call in r["tool_calls"]]
         overview += [
             ("Database queries by agent", len(calls)),
@@ -151,17 +175,25 @@ def _load(run_id: str) -> _Report:
         ]
 
     notes = []
+    if is_agent and not config:
+        notes.append("This run is older than recorded agent settings, so its prompt is unknown.")
     if len(graded) < totals["total"]:
         notes.append(
             f"Incomplete: {totals['total'] - len(graded)} of {totals['total']} test cases "
             "are not scored and are left out of every score."
         )
-    if totals["total"] < dataset["n_cases"]:
+    if not evaluation and totals["total"] < dataset["n_cases"]:
         notes.append(
             f"This run covers {totals['total']} of the {dataset['n_cases']} test cases, so its "
             "scores cannot be compared with published scores for the full dataset."
         )
-    if is_shopping:
+    if kind == DatasetKind.answer:
+        notes += [
+            "Correct: share of test cases the judge model accepted. A judge can be wrong, so "
+            "check some verdicts by hand before trusting the score.",
+            "Tokens and cost cover the agent only, not the judge.",
+        ]
+    elif is_shopping:
         notes += [
             "Success: share of test cases where every item meets every requirement, plus one "
             "shop or the budget when the question asks for it.",
@@ -173,8 +205,11 @@ def _load(run_id: str) -> _Report:
         notes += [
             "EX: share of test cases whose rows equal the gold rows, ignoring row order.",
             "Soft F1 matches rows by position, so a passed test case can still score low.",
-            "R-VES rewards faster SQL. It is noisy for queries that take a few milliseconds.",
         ]
+        if metrics["r_ves"] is not None:
+            notes.append(
+                "R-VES rewards faster SQL. It is noisy for queries that take a few milliseconds."
+            )
 
     def by(field: str) -> list[list]:
         names = sorted({c[field] for c, _ in graded})
@@ -184,11 +219,13 @@ def _load(run_id: str) -> _Report:
     return _Report(
         title=f"{dataset['name']} report: {run['model']}",
         overview=overview,
+        system_prompt=config["system_prompt"] if config else "",
         notes=notes,
-        is_shopping=is_shopping,
-        group_name="Task" if is_shopping else "Database",
+        kind=kind,
+        group_name="Task" if is_shopping else "Group" if evaluation else "Database",
+        group_header=group_header,
         by_group=by("db_id"),
-        by_difficulty=by("difficulty"),
+        by_difficulty=by("difficulty") if any(c["difficulty"] for c, _ in graded) else [],
         fail_reasons=[[FAIL_LABELS[k], n] for k, n in reasons.most_common()],
         rows=rows,
     )
@@ -209,11 +246,15 @@ def _markdown(report: _Report) -> bytes:
     lines = [f"# {report.title}", "", "## Overview", ""]
     lines += _md_table(["", ""], report.overview)
     lines += [f"- {note}" for note in report.notes]
-    group_header = SHOP_GROUP_HEADER if report.is_shopping else SQL_GROUP_HEADER
+    if report.system_prompt:
+        lines += ["", "## System prompt", ""]
+        lines += [f"> {line}".rstrip() for line in report.system_prompt.splitlines()]
+    group_header = report.group_header
     lines += ["", f"## By {report.group_name.lower()}", ""]
     lines += _md_table([report.group_name, *group_header], report.by_group)
-    lines += ["## By difficulty", ""]
-    lines += _md_table(["Difficulty", *group_header], report.by_difficulty)
+    if report.by_difficulty:
+        lines += ["## By difficulty", ""]
+        lines += _md_table(["Difficulty", *group_header], report.by_difficulty)
 
     failed = [(c, r) for c, r in report.rows if r["status"] == "failed"]
     lines += [f"## Failed test cases ({len(failed)})", ""]
@@ -224,7 +265,11 @@ def _markdown(report: _Report) -> bytes:
         if case["evidence"].strip():
             lines += [f"Evidence: {case['evidence']}", ""]
         lines += [f"**Why it failed:** {re.sub(r'\s+', ' ', _explain(result))}", ""]
-        if report.is_shopping:
+        if report.kind == DatasetKind.answer:
+            lines += ["Agent answer:", "", "````text", result["answer"], "````", ""]
+            lines += ["Expected answer:", "", "````text", case["expected"], "````", ""]
+            continue
+        if report.kind == DatasetKind.shopping:
             products = [[row[0], row[2], row[3]] for row in result["pred"]["rows"]]
             lines += ["Recommended:", ""]
             lines += _md_table(["product_id", "title", "price"], products)
@@ -271,12 +316,15 @@ def _excel(report: _Report) -> bytes:
         _write(summary, row, [label, value])
         summary.cell(row, 2).alignment = Alignment(horizontal="left", wrap_text=False)
         row += 1
+    if report.system_prompt:
+        _write(summary, row, ["System prompt", report.system_prompt])
+        row += 1
     row += 1
     for note in report.notes:
         _write(summary, row, [note])
         summary.cell(row, 1).alignment = Alignment(wrap_text=False)
         row += 1
-    group_header = SHOP_GROUP_HEADER if report.is_shopping else SQL_GROUP_HEADER
+    group_header = report.group_header
     tables = [
         ([report.group_name, *group_header], report.by_group),
         (["Difficulty", *group_header], report.by_difficulty),
@@ -294,7 +342,10 @@ def _excel(report: _Report) -> bytes:
     _widths(summary, [28, 12, 12, 12, 12, 12, 14])
 
     sheet = book.create_sheet("Test cases")
-    if report.is_shopping:
+    is_shopping = report.kind == DatasetKind.shopping
+    if report.kind == DatasetKind.answer:
+        columns = ["Agent answer", "Expected answer"]
+    elif is_shopping:
         columns = ["Recommended products", "Expected products", "Rule score %"]
     else:
         columns = [
@@ -308,9 +359,11 @@ def _excel(report: _Report) -> bytes:
     _write(sheet, 1, header, bold=True)
     for index, (case, result) in enumerate(report.rows, start=2):
         usage = result.get("usage") or {}
-        score = result.get("rule_score" if report.is_shopping else "soft_f1")
+        score = result.get("rule_score" if is_shopping else "soft_f1")
         score = None if score is None else round(100 * score, 1)
-        if report.is_shopping:
+        if report.kind == DatasetKind.answer:
+            values = [result.get("answer", ""), case["expected"]]
+        elif is_shopping:
             rows = (result.get("pred") or {}).get("rows", [])
             expected = scoring_shopping.requirements_table(case["answers"]).rows
             values = [
@@ -330,7 +383,7 @@ def _excel(report: _Report) -> bytes:
         ])
         sheet.row_dimensions[index].height = 90  # SQL dài không đẩy dòng cao quá màn hình
     _widths(sheet, [
-        7, 22, 13, 10, 32, 50, *([60, 60] if report.is_shopping else [36, 60, 60]), *[12] * 9
+        7, 22, 13, 10, 32, 50, *([36, 60, 60] if report.kind == DatasetKind.sql else [60, 60]), *[12] * 9
     ])
     sheet.freeze_panes = "B2"
     sheet.auto_filter.ref = sheet.dimensions

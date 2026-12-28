@@ -1,10 +1,12 @@
 "use client";
 
 import { CircleAlert, Play, RefreshCw } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 
 import { PageHeading } from "~/app/_components/page-heading";
 import { ConfirmDialog } from "~/components/shared/confirm-dialog";
+import { LabelPicker } from "~/components/shared/label-picker";
 import { Button } from "~/components/ui/button";
 import { cardVariants } from "~/components/ui/card";
 import {
@@ -21,12 +23,12 @@ import type { AgentScoringModeType } from "~/types";
 import { CaseBrowser } from "../case-browser";
 import { CaseDetailDialog } from "../case-detail-dialog";
 import { ErrorNotice } from "../error-notice";
-import { modeLabel } from "../format";
+import { modeLabel, sourceTypeLabel } from "../format";
 import { useScoringNew } from "./hook";
 
 const fieldClass = "grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-1.5 text-sm font-medium";
 
-/** Trang `/scoring/new`: chọn bộ đề, model, testcase rồi chạy. */
+/** Trang `/scoring/new`: chọn nguồn hoặc bộ đề, agent, model, testcase rồi chạy. */
 export const ScoringNew = () => {
   const s = useScoringNew();
   const [openId, setOpenId] = useState<string | null>(null);
@@ -38,9 +40,9 @@ export const ScoringNew = () => {
     <>
       <PageHeading
         className="studio-scoring-new-heading"
-        back={{ href: "/scoring", label: "Scoring" }}
+        back={{ href: "/scoring", label: "Runs" }}
         title="New test"
-        description="Choose what to test, select the test cases, then run them. Results open on their own page."
+        description="Choose a source and an agent, select the test cases, then run them. Results open on their own page."
       >
         <Button
           className="studio-scoring-run-selected"
@@ -63,41 +65,59 @@ export const ScoringNew = () => {
         )}
       >
         <div className={cn("studio-scoring-dataset", fieldClass)}>
-          Dataset
+          Source
           <Select value={s.dataset?.id ?? ""} onValueChange={s.setDataset}>
-            <SelectTrigger aria-label="Dataset" className="w-full">
+            <SelectTrigger aria-label="Source" className="w-full">
               <SelectValue placeholder="Loading…" />
             </SelectTrigger>
             <SelectContent>
               {s.datasets.map((item) => (
                 <SelectItem key={item.id} value={item.id}>
                   {item.name}
+                  <span className="text-xs text-muted-foreground">
+                    {item.source_type ? sourceTypeLabel[item.source_type] : "Built-in"} ·{" "}
+                    {item.n_cases}
+                  </span>
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
         </div>
-        <div className={cn("studio-scoring-mode", fieldClass)}>
-          What to test
-          <Select
-            value={s.mode}
-            onValueChange={(value) => s.setMode(value as AgentScoringModeType)}
-          >
-            <SelectTrigger aria-label="What to test" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="baseline">{modeLabel[kind].baseline}</SelectItem>
-              <SelectItem value="agent">{modeLabel[kind].agent}</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
+        {!s.fromSource && (
+          <div className={cn("studio-scoring-mode", fieldClass)}>
+            What to test
+            <Select
+              value={s.mode}
+              onValueChange={(value) => s.setMode(value as AgentScoringModeType)}
+            >
+              <SelectTrigger aria-label="What to test" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="baseline">{modeLabel[kind].baseline}</SelectItem>
+                <SelectItem value="agent">{modeLabel[kind].agent}</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        )}
+        {s.mode === "agent" && s.labels.length > 0 && (
+          <div className={cn("studio-scoring-agent-labels", fieldClass)}>
+            Agent labels
+            <LabelPicker
+              className="w-full font-normal"
+              placeholder="All agents"
+              options={s.labels}
+              value={s.labelIds}
+              onChange={s.setLabelIds}
+            />
+          </div>
+        )}
         {s.mode === "agent" && (
           <div className={cn("studio-scoring-agent", fieldClass)}>
             Agent
             <Select value={s.agentId} onValueChange={s.setAgentId}>
               <SelectTrigger aria-label="Agent" className="w-full">
-                <SelectValue placeholder="No agent yet" />
+                <SelectValue placeholder="No agent found" />
               </SelectTrigger>
               <SelectContent>
                 {s.agents.map((agent) => (
@@ -123,6 +143,11 @@ export const ScoringNew = () => {
               ))}
             </SelectContent>
           </Select>
+          {s.otherLlm && (
+            <span className="studio-scoring-other-llm text-xs font-normal text-muted-foreground">
+              Not the agent&apos;s own model, so the agent&apos;s effort is not used.
+            </span>
+          )}
         </div>
       </section>
 
@@ -133,7 +158,9 @@ export const ScoringNew = () => {
         >
           <CircleAlert className="size-5 shrink-0 text-amber-600" />
           <span className="min-w-0 flex-1 break-words">
-            {kind === "shopping" ? (
+            {s.fromSource ? (
+              <>This source is not ready, so test cases cannot be scored. {databaseError}</>
+            ) : kind === "shopping" ? (
               <>The product catalog is not ready, so test cases cannot be scored. {databaseError}</>
             ) : (
               <>
@@ -158,7 +185,18 @@ export const ScoringNew = () => {
         </p>
       )}
 
-      {rows && (
+      {rows?.length === 0 && s.dataset && (
+        <p className="studio-scoring-new-empty text-sm text-muted-foreground">
+          {s.dataset.name} has no test cases yet.{" "}
+          <Link
+            href={`/dataset/${s.dataset.id}`}
+            className="font-medium text-primary hover:underline"
+          >
+            Add test cases
+          </Link>
+        </p>
+      )}
+      {rows && rows.length > 0 && (
         <CaseBrowser
           key={s.dataset?.id}
           kind={kind}
@@ -181,7 +219,7 @@ export const ScoringNew = () => {
         open={s.confirmIds !== null}
         onOpenChange={(open) => !open && s.cancelRun()}
         title={`Run ${s.confirmIds?.length ?? 0} test cases?`}
-        description={`Each one calls ${s.llm?.model ?? "the model"} ${kind === "shopping" ? "about 5 to 10 times" : "at least once"} and uses your API quota. If the provider's limit is reached, the run pauses and continues by itself.`}
+        description={`Each one calls ${s.llm?.model ?? "the model"} ${kind === "shopping" ? "about 5 to 10 times" : "at least once"}${kind === "answer" ? ", then the judge model once," : ""} and uses your API quota. If the provider's limit is reached, the run pauses and continues by itself.`}
         confirmLabel="Run"
         busy={s.starting}
         onConfirm={s.confirmRun}

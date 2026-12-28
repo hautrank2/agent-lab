@@ -8,6 +8,7 @@ sánh model và cách ra lệnh trên cùng tài liệu.
 from bson import ObjectId
 
 from schemas import (
+    AgentLabelRefModel,
     AgentOwnerScopeEnum,
     AgentLlmPromptPresetModel,
     AgentLlmProviderEnum,
@@ -17,6 +18,7 @@ from schemas import (
 )
 from service import auth as agent_auth
 from service import db as agent_db
+from service import labels as agent_labels
 from service import llm as agent_llm
 
 # Luật RAG chung — mọi mẫu prompt giữ nguyên khối này, chỉ thay vai trò và luật riêng của phòng ban.
@@ -118,6 +120,7 @@ AGENT_FIELDS = (
     "base_url",
     "system_prompt",
     "temperature",
+    "effort",
     "top_k",
     "min_score",
     "history_turns",
@@ -145,12 +148,20 @@ def _clean_suggestions(items: list[str]) -> list[str]:
     return [s.strip()[:200] for s in items if s.strip()]
 
 
-def _model(agent: dict, n_conversations: int) -> AgentProfileModel:
+def _model(
+    agent: dict,
+    n_conversations: int,
+    label_refs: dict[tuple[ObjectId, str], AgentLabelRefModel],
+) -> AgentProfileModel:
+    keys = [(agent.get("owner_id"), label_id) for label_id in agent.get("label_ids", [])]
+    labels = [label_refs[key] for key in keys if key in label_refs]
     return AgentProfileModel(
         id=str(agent["_id"]),
         knowledge_base_ids=[str(i) for i in agent.get("knowledge_base_ids", [])],
         data_source_ids=[str(i) for i in agent.get("data_source_ids", [])],
         drive_ids=[str(i) for i in agent.get("drive_ids", [])],
+        label_ids=[label.id for label in labels],
+        labels=labels,
         n_conversations=n_conversations,
         created_at=agent["created_at"],
         updated_at=agent["updated_at"],
@@ -165,21 +176,25 @@ def get_agent_record(agent_id: str) -> dict:
     return agent_db.find_or_404(db.agents, agent_db.oid(agent_id, "Agent"), "Agent")
 
 
-def list_agents(scope: AgentOwnerScopeEnum) -> list[AgentProfileModel]:
-    """Liệt kê agent (của tôi / tất cả) cùng số hội thoại."""
+def list_agents(scope: AgentOwnerScopeEnum, label_ids: list[str]) -> list[AgentProfileModel]:
+    """Liệt kê agent (của tôi / tất cả) có đủ mọi label đã chọn, cùng số hội thoại."""
     db = agent_db.get_db()
-    agents = list(db.agents.find(agent_auth.owner_query(scope)).sort("updated_at", -1))
+    query = agent_auth.owner_query(scope)
+    if label_ids:
+        query["label_ids"] = {"$all": label_ids}
+    agents = list(db.agents.find(query).sort("updated_at", -1))
     counts: dict = {}
     for conv in db.conversations.find({}, {"agent_id": 1}):
         counts[conv["agent_id"]] = counts.get(conv["agent_id"], 0) + 1
-    return [_model(agent, counts.get(agent["_id"], 0)) for agent in agents]
+    refs = agent_labels.refs_by_owner(agents)
+    return [_model(agent, counts.get(agent["_id"], 0), refs) for agent in agents]
 
 
 def get_agent(agent_id: str) -> AgentProfileModel:
     """Đọc cấu hình công khai của một agent."""
     agent = get_agent_record(agent_id)
     n = agent_db.get_db().conversations.count_documents({"agent_id": agent["_id"]})
-    return _model(agent, n)
+    return _model(agent, n, agent_labels.refs_by_owner([agent]))
 
 
 def _llm_fields(provider: str, model: str, base_url: str) -> dict:
@@ -214,6 +229,7 @@ def create_agent(body: AgentProfileCreateModel) -> AgentProfileModel:
             "data_sources", body.data_source_ids, "Data source"
         ),
         "drive_ids": _ref_ids("drives", body.drive_ids, "Drive"),
+        "label_ids": agent_labels.check_ids(body.label_ids),
         "owner_id": agent_auth.current_user_id(),
         "created_at": now,
         "updated_at": now,
@@ -237,6 +253,8 @@ def update_agent(agent_id: str, body: AgentProfileUpdateModel) -> AgentProfileMo
         )
     if "drive_ids" in changes:
         changes["drive_ids"] = _ref_ids("drives", changes["drive_ids"], "Drive")
+    if "label_ids" in changes:
+        changes["label_ids"] = agent_labels.check_ids(changes["label_ids"])
     if "suggestions" in changes:
         changes["suggestions"] = _clean_suggestions(changes["suggestions"])
     if "name" in changes:

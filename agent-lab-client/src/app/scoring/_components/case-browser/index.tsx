@@ -26,8 +26,16 @@ const statusFilterData: { value: StatusFilterType; label: string }[] = [
 ];
 
 /** Danh sách testcase có tìm, lọc và phân trang. */
-export const CaseBrowser = ({ kind, rows, selection, onOpen }: CaseBrowserProps) => {
-  const b = useCaseBrowser(rows);
+export const CaseBrowser = ({
+  kind,
+  rows,
+  selection,
+  onOpen,
+  rowHref,
+  initialFilter,
+  onFilterChange,
+}: CaseBrowserProps) => {
+  const b = useCaseBrowser({ rows, initialFilter, onFilterChange });
 
   return (
     <section
@@ -43,10 +51,10 @@ export const CaseBrowser = ({ kind, rows, selection, onOpen }: CaseBrowserProps)
             placeholder="Search question or number"
             className="pl-9"
             value={b.search}
-            onChange={(event) => b.setSearch(event.target.value)}
+            onChange={(event) => b.change({ search: event.target.value })}
           />
         </div>
-        <Select value={b.database} onValueChange={b.setDatabase}>
+        <Select value={b.database} onValueChange={(database) => b.change({ database })}>
           <SelectTrigger className="studio-scoring-filter-database" aria-label={groupLabel[kind].one}>
             <SelectValue />
           </SelectTrigger>
@@ -61,7 +69,7 @@ export const CaseBrowser = ({ kind, rows, selection, onOpen }: CaseBrowserProps)
         </Select>
         <Select
           value={b.status}
-          onValueChange={(value) => b.setStatus(value as StatusFilterType)}
+          onValueChange={(value) => b.change({ status: value as StatusFilterType })}
         >
           <SelectTrigger className="studio-scoring-filter-status" aria-label="Result">
             <SelectValue />
@@ -91,6 +99,7 @@ export const CaseBrowser = ({ kind, rows, selection, onOpen }: CaseBrowserProps)
         filteredIds={b.filtered.map((row) => row.id)}
         selection={selection}
         onOpen={onOpen}
+        rowHref={rowHref}
       />
 
       {b.nPages > 1 && (
@@ -106,7 +115,7 @@ export const CaseBrowser = ({ kind, rows, selection, onOpen }: CaseBrowserProps)
             variant="secondary"
             aria-label="Previous page"
             disabled={b.page === 0}
-            onClick={() => b.setPage(b.page - 1)}
+            onClick={() => b.change({ page: b.page - 1 })}
           >
             <ChevronLeft />
           </Button>
@@ -115,7 +124,7 @@ export const CaseBrowser = ({ kind, rows, selection, onOpen }: CaseBrowserProps)
             variant="secondary"
             aria-label="Next page"
             disabled={b.page >= b.nPages - 1}
-            onClick={() => b.setPage(b.page + 1)}
+            onClick={() => b.change({ page: b.page + 1 })}
           >
             <ChevronRight />
           </Button>

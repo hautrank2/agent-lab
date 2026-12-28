@@ -1,6 +1,7 @@
 """Chấm một câu trả lời: tách SQL, chạy cạnh gold SQL, tính điểm."""
 
 import re
+from collections.abc import Callable
 
 import psycopg
 
@@ -25,19 +26,31 @@ def extract_sql(answer: str) -> str:
     return text if re.match(r"(select|with)\b", text, re.I) else ""
 
 
-def grade(conn: psycopg.Connection, pred_sql: str, gold_sql: str) -> AgentScoringGradeDto:
+def grade(
+    conn: psycopg.Connection,
+    pred_sql: str,
+    gold_sql: str,
+    check: Callable[[str], str] = lambda sql: sql,
+) -> AgentScoringGradeDto:
     """
-    Chấm EX và Soft F1 cho một câu.
+    Chấm EX và Soft F1 cho một câu. `check` kiểm tra SQL trước khi chạy và trả câu sẽ chạy,
+    ném ValueError khi SQL không được phép.
 
     Raises:
         ValueError: gold SQL không chạy được hoặc mất kết nối — lỗi của ta, không phải của model
     """
-    gold = scoring_executor.execute(conn, gold_sql)
+    gold = scoring_executor.execute(conn, check(gold_sql))
     if gold.fail_reason:
         raise ValueError(f"Gold SQL failed: {gold.error}")
     if not pred_sql:
         reason = AgentScoringFailReasonEnum.no_sql
         pred = AgentScoringExecutionDto([], [], 0.0, reason, "The answer has no SQL")
+        return AgentScoringGradeDto(0, 0.0, reason, pred, gold)
+    try:
+        pred_sql = check(pred_sql)
+    except ValueError as e:
+        reason = AgentScoringFailReasonEnum.sql_error
+        pred = AgentScoringExecutionDto([], [], 0.0, reason, str(e))
         return AgentScoringGradeDto(0, 0.0, reason, pred, gold)
     pred = scoring_executor.execute(conn, pred_sql)
     if pred.fail_reason:

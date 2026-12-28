@@ -1,9 +1,21 @@
-import type { AgentProviderType, AgentToolCallModel } from "./agent";
+import type {
+  AgentDataSourceToolModel,
+  AgentDriveReadModel,
+  AgentLlmEffortType,
+  AgentProviderType,
+  AgentToolCallModel,
+} from "./agent";
 
 /** Type của trang Scoring, khớp `agent-lab-server/src/schemas/scoring.py`. */
 
-/** Cách chấm: so kết quả SQL, hoặc so sản phẩm agent chốt với yêu cầu của khách. */
-export type AgentScoringDatasetKindType = "sql" | "shopping";
+/**
+ * Cách chấm: so kết quả SQL, so sản phẩm agent chốt với yêu cầu của khách, hoặc LLM giám khảo
+ * so câu trả lời với đáp án.
+ */
+export type AgentScoringDatasetKindType = "sql" | "shopping" | "answer";
+
+/** Nguồn của Studio mà agent phải đọc để trả lời. */
+export type AgentScoringSourceType = "knowledge_base" | "data_source" | "drive";
 
 export type AgentScoringModeType = "baseline" | "agent";
 
@@ -31,7 +43,8 @@ export type AgentScoringFailReasonType =
   | "no_products"
   | "wrong_product"
   | "different_shops"
-  | "over_budget";
+  | "over_budget"
+  | "wrong_answer";
 
 export type AgentScoringCaseModel = {
   id: string;
@@ -41,7 +54,7 @@ export type AgentScoringCaseModel = {
   question: string;
 };
 
-/** Một bộ đề, vd BIRD Mini-Dev. */
+/** Bộ đề dựng sẵn (vd BIRD Mini-Dev), hoặc testcase tự nhập cho một nguồn của Studio. */
 export type AgentScoringDatasetModel = {
   id: string;
   key: string;
@@ -51,6 +64,30 @@ export type AgentScoringDatasetModel = {
   engine: string;
   source_url: string;
   n_cases: number;
+  /** null = bộ dựng sẵn. */
+  source_type: AgentScoringSourceType | null;
+  source_id: string | null;
+  /** Chỉ khi kind = "answer". */
+  judge_provider: AgentProviderType | null;
+  judge_model: string;
+};
+
+export type AgentScoringJudgeModel = {
+  judge_provider: AgentProviderType;
+  judge_model: string;
+};
+
+export type AgentScoringEvaluationCreateModel = Partial<AgentScoringJudgeModel> & {
+  source_type: AgentScoringSourceType;
+  source_id: string;
+  kind: AgentScoringDatasetKindType;
+};
+
+export type AgentScoringTestcaseInputModel = {
+  question: string;
+  /** Đáp án; là câu SQL đúng khi kind = "sql". */
+  expected: string;
+  group: string;
 };
 
 export type AgentScoringCaseListModel = {
@@ -89,6 +126,14 @@ export type AgentScoringCheckModel = {
   ok: boolean;
 };
 
+/** Một đoạn tài liệu đã đưa cho agent. */
+export type AgentScoringPassageModel = {
+  filename: string;
+  page: number | null;
+  score: number;
+  text: string;
+};
+
 export type AgentScoringResultDetailModel = AgentScoringResultModel & {
   mode: AgentScoringModeType;
   provider: AgentProviderType;
@@ -102,15 +147,22 @@ export type AgentScoringResultDetailModel = AgentScoringResultModel & {
   pred_ms: number | null;
   gold_ms: number | null;
   checks: AgentScoringCheckModel[];
+  judge_reason: string;
   usage: { input_tokens: number; output_tokens: number };
   cost_usd: number | null;
   tool_calls: AgentToolCallModel[];
+  drive_reads: AgentDriveReadModel[];
+  passages: AgentScoringPassageModel[];
 };
 
 export type AgentScoringCaseDetailModel = AgentScoringCaseModel & {
   kind: AgentScoringDatasetKindType;
   evidence: string;
   gold_sql: string;
+  /** Đáp án mẫu, chỉ khi kind = "answer". */
+  expected: string;
+  /** Câu tự nhập và chưa bị thay bằng bản mới. */
+  editable: boolean;
   /** Yêu cầu của từng món, chỉ bộ mua sắm. */
   requirements: AgentScoringTableModel | null;
   /** Các lần chạy của mình, mới nhất trước. */
@@ -161,7 +213,33 @@ export type AgentScoringRunResultModel = AgentScoringResultModel & {
   case: AgentScoringCaseModel;
 };
 
+/** Cấu hình agent dùng để chấm, chụp lúc tạo run. */
+export type AgentScoringAgentConfigModel = {
+  system_prompt: string;
+  temperature: number;
+  effort: AgentLlmEffortType;
+  /** null với run có trước khi lưu số này. */
+  top_k: number | null;
+  min_score: number | null;
+};
+
+/** Nguồn và cách chấm, chụp lúc tạo run. */
+export type AgentScoringEvaluationSnapshotModel = {
+  source_type: AgentScoringSourceType;
+  source_id: string;
+  source_name: string;
+  kind: AgentScoringDatasetKindType;
+  judge_provider: AgentProviderType | null;
+  judge_model: string;
+  /** Tool tự tạo của data source lúc tạo run; null với run có trước tính năng này. */
+  tools: AgentDataSourceToolModel[] | null;
+};
+
 export type AgentScoringRunDetailModel = {
   run: AgentScoringRunModel;
+  /** null khi chấm riêng model, hoặc run có trước khi lưu cấu hình. */
+  agent_config: AgentScoringAgentConfigModel | null;
+  /** null khi chấm bộ đề dựng sẵn. */
+  evaluation: AgentScoringEvaluationSnapshotModel | null;
   results: AgentScoringRunResultModel[];
 };

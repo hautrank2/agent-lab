@@ -10,6 +10,7 @@ nên một server deploy công khai không được giữ URI database của ai.
 
 import os
 import time
+import uuid
 
 from schemas import (
     AgentOwnerScopeEnum,
@@ -18,12 +19,19 @@ from schemas import (
     AgentDataSourceProbeModel,
     AgentDataSourceProbeRequestModel,
     AgentDataSourceTableSchemaModel,
+    AgentDataSourceToolInputModel,
+    AgentDataSourceToolTestModel,
     AgentDataSourceTypeEnum,
     AgentDataSourceUpdateModel,
+    AgentToolCallModel,
 )
 from service import connectors as agent_connectors
 from service import auth as agent_auth
 from service import db as agent_db
+from service.rag import custom_tools as agent_custom_tools
+from service.rag import drive_tools as agent_drive_tools
+from service.rag import shopping_tools as agent_shopping
+from service.rag import tools as agent_tools
 
 FIELDS = (
     "name",
@@ -38,6 +46,14 @@ FIELDS = (
 MAX_ALL_TABLES = (
     100  # all_tables: đọc schema tối đa chừng này bảng (prompt không phình quá)
 )
+
+
+MAX_TOOLS = 20  # mỗi data source; nhiều tool quá thì LLM chọn nhầm và tốn token
+_RESERVED_TOOLS = {
+    *agent_tools.QUERY_TOOLS,
+    *agent_shopping.TOOL_NAMES,
+    agent_drive_tools.TOOL_NAME,
+}
 
 
 def enabled() -> bool:
@@ -67,6 +83,7 @@ def _model(record: dict, n_agents: int) -> AgentDataSourceModel:
         id=str(record["_id"]),
         uri_masked=agent_connectors.mask_uri(record["uri"]),
         table_schemas=record.get("table_schemas", []),
+        tools=record.get("tools", []),
         n_agents=n_agents,
         inspected_at=record.get("inspected_at"),
         created_at=record["created_at"],
@@ -276,6 +293,80 @@ def refresh_schema(source_id: str) -> AgentDataSourceModel:
         },
     )
     return get_data_source(source_id)
+
+
+# ======================= Tool tự tạo =======================
+
+
+def _own_record(source_id: str) -> dict:
+    require_enabled()
+    record = get_record(source_id)
+    agent_auth.require_owner(record, "data source")
+    return record
+
+
+def _checked_tool(record: dict, body: AgentDataSourceToolInputModel) -> dict:
+    """
+    Raises:
+        ValueError: tên đã dùng cho tool có sẵn, hoặc câu mẫu không hợp lệ
+    """
+    if body.name in _RESERVED_TOOLS:
+        raise ValueError(f"“{body.name}” is the name of a built-in tool — pick another name")
+    tool = body.model_dump(mode="json")
+    agent_custom_tools.check(record, tool)
+    return tool
+
+
+def save_tool(
+    source_id: str, body: AgentDataSourceToolInputModel, tool_id: str | None = None
+) -> AgentDataSourceModel:
+    """
+    Thêm tool, hoặc sửa tool `tool_id`. Mọi agent dùng data source thấy ngay ở câu hỏi sau.
+
+    Raises:
+        ValueError: trùng tên, quá MAX_TOOLS tool, hoặc câu mẫu không hợp lệ
+        NotFoundError: tool không tồn tại
+    """
+    record = _own_record(source_id)
+    tools = record.get("tools", [])
+    if tool_id and all(t["id"] != tool_id for t in tools):
+        raise agent_db.NotFoundError("Tool not found")
+    if any(t["name"] == body.name and t["id"] != tool_id for t in tools):
+        raise ValueError(f"This data source already has a tool named “{body.name}”")
+    if not tool_id and len(tools) >= MAX_TOOLS:
+        raise ValueError(f"A data source can have up to {MAX_TOOLS} tools")
+    tool = {"id": tool_id or uuid.uuid4().hex, **_checked_tool(record, body)}
+    db = agent_db.get_db()
+    if tool_id:
+        db.data_sources.update_one(
+            {"_id": record["_id"], "tools.id": tool_id}, {"$set": {"tools.$": tool}}
+        )
+    else:
+        db.data_sources.update_one({"_id": record["_id"]}, {"$push": {"tools": tool}})
+    return get_data_source(source_id)
+
+
+def delete_tool(source_id: str, tool_id: str) -> AgentDataSourceModel:
+    """Xoá tool khỏi data source; run chấm điểm cũ vẫn giữ bản chụp của nó."""
+    record = _own_record(source_id)
+    agent_db.get_db().data_sources.update_one(
+        {"_id": record["_id"]}, {"$pull": {"tools": {"id": tool_id}}}
+    )
+    return get_data_source(source_id)
+
+
+def test_tool(source_id: str, body: AgentDataSourceToolTestModel) -> AgentToolCallModel:
+    """
+    Chạy thử tool trên database thật, đúng như khi agent gọi. Tham số sai hoặc database báo lỗi
+    thì nằm ở `error` của kết quả.
+
+    Raises:
+        ValueError: câu mẫu không hợp lệ
+    """
+    record = _own_record(source_id)
+    record["tools"] = [_checked_tool(record, body.tool)]
+    outcome = agent_tools.execute([record], body.tool.name, body.arguments)
+    return AgentToolCallModel(**outcome.call)
 
 
 def delete_data_source(source_id: str) -> None:

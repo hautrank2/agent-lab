@@ -9,6 +9,40 @@ Script `agent-lab-server/scripts/import_shopping_bench.py` đọc catalog thẳn
 
 Không đưa testcase vào Neon: agent đọc được đáp án thì điểm số không còn ý nghĩa.
 
+## Kiến trúc
+
+[![ShoppingBench on Neon](assets/neon-architecture.png)](assets/neon-architecture.png)
+
+<details>
+<summary>Mã nguồn Mermaid (sửa ở đây rồi xuất lại ảnh)</summary>
+
+```mermaid
+flowchart TB
+  GH["GitHub: ShoppingBench<br/>2.7M products, 750 cases"]
+  IMP["import_shopping_bench.py<br/>run once by hand"]
+  P[("Neon, PostgreSQL 18<br/>products: 500,000 rows, 802 MB")]
+  M[("MongoDB, shopping_cases<br/>questions and answers")]
+  R["Neon role shop_reader<br/>SELECT only, 15 s timeout"]
+  QA["Server: Q&A agent<br/>PostgreSQL data source"]
+  W["Server: scoring worker<br/>model or agent under test"]
+  T["Server: shopping tools<br/>find, view, voucher, pick"]
+  G["Server: shopping grader<br/>Success, Rule score"]
+  EMB["Gemini Embedding<br/>compares product titles"]
+  GH -->|catalog streamed, not saved| IMP
+  IMP -->|"owner role, SHOP_PG_URI"| P
+  IMP -->|answers stay out of Neon| M
+  P --> R
+  M --> W
+  QA --> T
+  R -->|"SHOP_PG_READER_URI"| T
+  W -->|questions only| T
+  R --->|read chosen products| G
+  W --->|final picks and answers| G
+  G --> EMB
+```
+
+</details>
+
 ## Chuẩn bị
 
 1. Tạo project trên [Neon](https://console.neon.tech), chọn khu vực gần server của Studio.

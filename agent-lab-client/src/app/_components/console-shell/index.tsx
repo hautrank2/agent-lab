@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
+import { Fragment } from "react";
 import { AccountMenu } from "~/app/_components/account-menu";
 import { apiDocsUrlData } from "~/data/api";
 import { cn } from "~/lib/utils";
@@ -43,7 +44,16 @@ const navData: ConsoleNavItemModel[] = [
   { href: "/drives", label: "Drives", icon: HardDrive },
   { href: "/agents", label: "Agents", icon: Bot },
   { href: "/lab", label: "Lab", icon: FlaskConical },
-  { href: "/scoring", label: "Scoring", icon: Gauge },
+  {
+    href: "/scoring",
+    label: "Scoring",
+    icon: Gauge,
+    alsoMatch: ["/dataset", "/testcase"],
+    subItems: [
+      { href: "/scoring", label: "Runs" },
+      { href: "/dataset", label: "Datasets", alsoMatch: ["/testcase"] },
+    ],
+  },
 ];
 
 const qaNavItem: ConsoleNavItemModel = {
@@ -177,15 +187,42 @@ export const ConsoleShell = ({ children }: ConsoleShellProps) => {
 
         <nav
           aria-label="Console"
-          className="studio-console-nav grid gap-1.5 px-3"
+          className="studio-console-nav grid min-h-0 content-start gap-1.5 overflow-y-auto px-3 pb-3"
         >
           {navData.map((item) => (
-            <ConsoleNavLink
-              key={item.href}
-              item={item}
-              active={isActive(item.href, item.exact, item.alsoMatch)}
-              collapsed={collapsed}
-            />
+            <Fragment key={item.href}>
+              <ConsoleNavLink
+                item={item}
+                active={isActive(item.href, item.exact, item.alsoMatch)}
+                collapsed={collapsed}
+              />
+              {item.subItems && (
+                <div
+                  role="group"
+                  aria-label={item.label}
+                  className={cn("studio-nav-sub-list grid pl-12", collapsed && "lg:hidden")}
+                >
+                  {item.subItems.map(({ href, label, alsoMatch }) => {
+                    const active = isActive(href, false, alsoMatch);
+                    return (
+                      <Link
+                        key={href}
+                        href={href}
+                        aria-current={active ? "page" : undefined}
+                        className={cn(
+                          "studio-nav-sub-link rounded-md py-1.5 text-sm hover:text-sidebar-foreground focus-visible:outline-2 focus-visible:outline-primary",
+                          active
+                            ? "font-bold text-sidebar-foreground"
+                            : "text-sidebar-foreground/80",
+                        )}
+                      >
+                        {label}
+                      </Link>
+                    );
+                  })}
+                </div>
+              )}
+            </Fragment>
           ))}
           <p
             className={cn(

@@ -4,7 +4,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-from schemas.enums import AgentLlmProviderEnum
+from schemas.enums import AgentLlmEffortEnum, AgentLlmProviderEnum
 from schemas.retrieval import AgentRetrievalModel
 
 
@@ -37,6 +37,7 @@ class AgentLlmTargetDto(NamedTuple):
     api_key: str
     model: str
     max_retries: int = 1  # chấm điểm chạy nền tăng số này để chờ qua giới hạn theo phút
+    effort: AgentLlmEffortEnum = AgentLlmEffortEnum.default
 
 
 class AgentSectionDto(NamedTuple):

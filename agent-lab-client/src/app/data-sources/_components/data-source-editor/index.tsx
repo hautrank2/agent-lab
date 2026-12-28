@@ -26,6 +26,7 @@ import {
 import { Spinner } from "~/components/ui/spinner";
 import { formatDateTime, formatMs } from "~/lib/format";
 import { cn } from "~/lib/utils";
+import { SourceTools } from "../source-tools";
 import { useDataSourceEditor } from "./hook";
 import { TagInput } from "./tag-input";
 import type { DataSourceEditorProps, DataSourceTypeOptionModel } from "./type";
@@ -77,6 +78,7 @@ const textareaClassName =
 export const DataSourceEditor = (props: DataSourceEditorProps) => {
   const {
     source,
+    setSource,
     draft,
     tables,
     selectedCount,
@@ -382,7 +384,7 @@ export const DataSourceEditor = (props: DataSourceEditorProps) => {
             </div>
           </form>
 
-          <aside className={cn(cardVariants(), "studio-data-source-schema grid gap-3 p-5 xl:sticky xl:top-6")}>
+          <aside className={cn(cardVariants(), "studio-data-source-schema grid gap-3 p-5 xl:sticky xl:top-6 xl:row-span-2")}>
             <div className="flex items-center justify-between gap-2">
               <h2 className="studio-display flex items-center gap-2 text-lg font-semibold">
                 <Database className="size-4 text-primary" />
@@ -442,6 +444,7 @@ export const DataSourceEditor = (props: DataSourceEditorProps) => {
               </p>
             )}
           </aside>
+          {source && <SourceTools source={source} onChanged={setSource} />}
         </div>
       )}
     </>

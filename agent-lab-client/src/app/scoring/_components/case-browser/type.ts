@@ -13,14 +13,29 @@ export type CaseSelectionModel = {
   onRun: (ids: string[]) => void;
 };
 
+export type CaseFilterModel = {
+  database: string;
+  status: StatusFilterType;
+  search: string;
+  page: number;
+};
+
 export type CaseBrowserProps = {
   kind: AgentScoringDatasetKindType;
   rows: CaseRowModel[];
   selection?: CaseSelectionModel;
+  /** Bấm câu hỏi: mở hộp thoại xem nhanh. */
   onOpen: (row: CaseRowModel) => void;
+  /** Bấm chỗ khác trên dòng: đi tới trang riêng của câu đó. */
+  rowHref?: (row: CaseRowModel) => string;
+  initialFilter?: Partial<CaseFilterModel>;
+  onFilterChange?: (filter: CaseFilterModel) => void;
 };
 
-export type CaseTableProps = CaseBrowserProps & {
+export type CaseTableProps = Pick<
+  CaseBrowserProps,
+  "kind" | "rows" | "selection" | "onOpen" | "rowHref"
+> & {
   /** Mọi câu khớp bộ lọc, kể cả ở trang khác: phạm vi của ô chọn hết. */
   filteredIds: string[];
 };

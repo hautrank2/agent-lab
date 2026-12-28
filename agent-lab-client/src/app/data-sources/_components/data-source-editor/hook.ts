@@ -212,6 +212,7 @@ export const useDataSourceEditor = ({ sourceId }: UseDataSourceEditorProps) => {
 
   return {
     source,
+    setSource,
     draft,
     tables,
     selectedCount: draft.all_tables ? tables.length : selected.length,

@@ -54,10 +54,12 @@ documents        {kb_id, filename, ext, size, content_hash, status, error, n_pag
 chunks           {kb_id, document_id, index, page, text, n_chars, embedding_model,
                   vectors: {bge_m3: [1024 số]} | {e5_small: [384 số]}}
 agents           {name, description, color, provider, model, base_url, system_prompt, temperature,
-                  knowledge_base_ids[], data_source_ids[], top_k, min_score, history_turns, suggestions[]}
+                  effort, label_ids[], knowledge_base_ids[], data_source_ids[], top_k, min_score, history_turns, suggestions[]}
+agent_labels     {owner_id, label_id (unique theo owner_id), title, created_at}
 data_sources     {name, description, type: mongodb|postgres|mysql|huggingface, uri (có mật khẩu, không trả ra API),
                   database, all_tables, tables: [{name, description, hidden_fields[]}], row_limit, timeout_s,
-                  table_schemas: [{name, fields: [{name, type}], n_rows}], inspected_at, ...}
+                  table_schemas: [{name, fields: [{name, type}], n_rows}], inspected_at,
+                  tools: [{id, name, description, parameters: [{name, type, description, required}], table, query, order_by}], ...}
 users            {username (unique), password_hash: "pbkdf2_sha256$<vòng>$<salt>$<hash>", password_changed_at, ...}
 sessions         {token_hash (SHA-256 của token, unique), user_id, created_at, expires_at (TTL index)}
 conversations    {agent_id, owner_id, title, n_messages, created_at, updated_at,
@@ -70,7 +72,12 @@ scoring_datasets {key (unique), kind: sql|shopping, name, description, engine, s
 scoring_cases    {dataset_id, question_id (unique cùng dataset_id), db_id, difficulty, question, evidence, gold_sql, prompt,
                   answers[], voucher (chỉ bộ mua sắm)}
 shopping_cases   {_id, kind: product|shop|voucher, question, answers[], voucher, source_commit} — do scripts/import_shopping_bench.py nạp
-scoring_runs     {owner_id, dataset_id, agent_id, agent_name, mode: baseline|agent, provider, model,
+evaluations      {owner_id, source_type: knowledge_base|data_source|drive, source_id, source_name, kind: sql|shopping|answer, judge_provider,
+                  judge_model, archived, created_at}
+testcases        {owner_id, evaluation_id, source_type, source_id, kind, number, group, question, expected, archived, created_at}
+scoring_runs     {owner_id, dataset_id (scoring_datasets hoặc evaluations), evaluation: {source, kind, judge} | null, agent_id, agent_name,
+                  agent_config: {system_prompt, temperature, effort, top_k, min_score} | null,
+                  mode: baseline|agent, provider, model,
                   status: queued|running|paused|done|stopped|error, error, totals, metrics, resume_at, created_at, finished_at}
 scoring_results  {run_id, owner_id, case_id, status: pending|running|passed|failed|error, fail_reason, llm_sql, answer, error,
                   pred, gold (vài dòng đầu), pred_ms, gold_ms, soft_f1, rves_reward, rule_score, checks[], usage, cost_usd, llm_ms, tool_calls[], finished_at}
@@ -145,18 +152,26 @@ Thiếu / sai / hết hạn token → `401` kèm `WWW-Authenticate: Bearer`.
 Chấm LLM / agent theo bộ đề. `dataset.kind` cho biết cách chấm:
 
 - `sql` — BIRD Mini-Dev (500 câu). Cần container BIRD: `docker compose -f scoring/docker-compose.yml up -d --wait`.
+- `answer` — testcase tự nhập, LLM giám khảo so câu trả lời với đáp án. `metrics` chỉ có `ex`; kết quả từng câu có `judge_reason`, `passages[]`, `drive_reads[]`. Token và chi phí không tính giám khảo.
 - `shopping` — ShoppingBench (750 câu). Cần chạy `scripts/import_shopping_bench.py`, `SHOP_PG_READER_URI` và `GEMINI_API_KEY`. Luật chấm: [docs/shop-assist/scoring.md](../../docs/shop-assist/scoring.md). `db_id` là loại câu (`product`, `shop`, `voucher`), `metrics.ex` là phần trăm câu đạt, `metrics.rule_score` là phần trăm yêu cầu đạt; `soft_f1`, `r_ves`, `gold_sql`, `llm_sql` để trống. Cả hai `mode` đều có tool mua sắm.
 
-Thiết kế: [docs/scoring/design.md](../../docs/scoring/design.md). Client: `/scoring` (xem), `/scoring/new` (chạy), `/scoring/:id` (một lần chạy). Run chỉ người tạo đọc được.
+Thiết kế: [docs/scoring/design.md](../../docs/scoring/design.md). Client: `/scoring` (các lần chạy), `/scoring/new` (chạy), `/scoring/:id` (một lần chạy), `/dataset` (các bộ đề), `/dataset/:id` (testcase của một bộ), `/testcase/:id` (một testcase). Run chỉ người tạo đọc được.
 
 | Method | Path | Mô tả |
 |--------|------|-------|
-| GET | `/scoring/datasets` | Các bộ đề |
+| GET | `/scoring/datasets` | Bộ testcase tự nhập của mình (`source_type`, `source_id`, `judge_*`), rồi các bộ dựng sẵn (`source_type = null`). ShoppingBench dựng sẵn bị ẩn khi đã có bộ `kind=shopping` của mình |
+| POST | `/scoring/evaluations` | `{source_type, source_id, kind, judge_provider, judge_model}` → 201, một bộ rỗng. `answer` cần giám khảo; `sql` chỉ cho data source PostgreSQL; `shopping` cần bảng catalog và chép luôn 750 câu. 400 nếu nguồn đã có bộ cùng `kind` |
+| PATCH | `/scoring/evaluations/{id}` | `{judge_provider, judge_model}`: đổi giám khảo cho run sau |
+| DELETE | `/scoring/evaluations/{id}` | Bỏ bộ testcase; nguồn và run cũ giữ nguyên |
+| POST | `/scoring/evaluations/{id}/testcases` | `{question, expected, group}` → 201. `expected` là SQL đúng khi `kind=sql`, được kiểm tra chỉ đọc và đúng bảng cho phép |
+| POST | `/scoring/evaluations/{id}/testcases/import` | Multipart `file`: CSV UTF-8 ≤ 5 MB, cột `question`, `expected`, `group` (tuỳ chọn), phân cách `,` hoặc `;`. Một dòng sai thì không thêm câu nào → `{added}` |
+| PUT | `/scoring/testcases/{id}` | Sửa câu. Câu đã có trong một run thì trả bản mới với **id mới**, bản cũ được ẩn |
+| DELETE | `/scoring/testcases/{id}` | Bỏ câu; đã có trong một run thì chỉ ẩn |
 | GET | `/scoring/datasets/{id}/cases` | `{dataset, database_error, cases[]}`; `database_error` khác null = container BIRD / catalog chưa sẵn sàng. 400 nếu chưa import testcase ShoppingBench |
 | GET | `/scoring/cases/{id}` | Câu hỏi, `gold_sql` hoặc `requirements` (yêu cầu từng món), 50 lần chạy gần nhất của mình (`results[]`; câu mua sắm có `checks[] {item, requirement, actual, ok}`) |
 | GET | `/scoring/datasets/{id}/results` | Kết quả mới nhất của mỗi testcase trong bộ |
-| POST | `/scoring/runs` | `{dataset_id, case_ids[1..2000], mode, provider, model, agent_id}` → 201, chạy nền. `mode=agent` cần agent của mình; chưa hỗ trợ provider `custom`. 400 nếu có testcase không thuộc bộ đề |
-| GET | `/scoring/runs`, `/scoring/runs/{id}` | Lịch sử (100 run gần nhất); tiến độ, điểm và kết quả từng câu kèm câu hỏi (`results[].case`) |
+| POST | `/scoring/runs` | `{dataset_id, case_ids[1..2000], mode, provider, model, agent_id}` → 201, chạy nền. `mode=agent` cần agent của mình; chưa hỗ trợ provider `custom`. Bộ có `source_type` bắt buộc `mode=agent`: agent đọc đúng nguồn đó thay cho nguồn của nó, qua cùng đường với trang Q&A. 400 nếu nguồn chưa sẵn sàng hoặc có testcase không thuộc bộ |
+| GET | `/scoring/runs`, `/scoring/runs/{id}` | Lịch sử (100 run gần nhất); tiến độ, điểm và kết quả từng câu kèm câu hỏi (`results[].case`). Chi tiết có `agent_config`: cấu hình agent chụp lúc tạo run, `null` khi `mode=baseline` hoặc run cũ chưa lưu; `evaluation`: nguồn, giám khảo và `tools` (tool tự tạo của data source lúc tạo run), `null` với bộ dựng sẵn |
 | GET | `/scoring/runs/{id}/report?format=xlsx\|md` | Tải báo cáo: tổng quan, theo database (hoặc loại câu) / độ khó, lý do sai, SQL hoặc sản phẩm từng câu. 400 nếu run chưa chấm câu nào |
 | POST | `/scoring/runs/{id}/stop` | Dừng sau câu đang chạy |
 | POST | `/scoring/runs/{id}/resume` | Chạy tiếp câu chưa chấm và câu `error` |
@@ -302,7 +317,7 @@ Tài liệu đã xử lý trước tính năng này cần reindex để có arti
 
 | Method | Path | Body | Trả về |
 |--------|------|------|--------|
-| GET | `/agents` | | `Agent[]` (kèm `n_conversations`) |
+| GET | `/agents` | `?label=<id>` lặp lại được | `Agent[]` (kèm `n_conversations`); nhiều `label` = agent có đủ mọi label |
 | POST | `/agents` | xem bảng dưới | `201 Agent` |
 | GET | `/agents/{id}` | | `Agent` |
 | PATCH | `/agents/{id}` | field muốn đổi | `Agent` |
@@ -319,6 +334,8 @@ Tài liệu đã xử lý trước tính năng này cần reindex để có arti
 | `base_url` | string ≤ 500 | `""` | Chỉ dùng với `custom` (bắt buộc, http/https). Chỉ có host thì tự thêm `/v1`. Provider khác luôn lưu `""` |
 | `system_prompt` | string | — | `/config.default_system_prompt` hoặc một mục của `/config.prompt_presets` là mẫu |
 | `temperature` | 0–1.5 | `0.2` | |
+| `effort` | `default`/`low`/`medium`/`high` | `default` | Model suy nghĩ kỹ tới đâu. `default` = provider tự quyết (Claude: `medium`). Provider khác Claude nhận qua `reasoning_effort`; model không hỗ trợ có thể trả lỗi. Không dùng khi đổi LLM cho riêng một câu hỏi |
+| `label_ids` | string[] ≤ 20 | `[]` | Id label của mình; label lạ → `400`. Response có thêm `labels: [{id, title}]` |
 | `knowledge_base_ids` | string[] | `[]` | Rỗng = chat thuần với LLM, không RAG |
 | `data_source_ids` | string[] ≤ 10 | `[]` | Database ngoài agent được truy vấn (xem [Data source](#data-source)) |
 | `top_k` | 1–20 | `5` | |
@@ -327,6 +344,19 @@ Tài liệu đã xử lý trước tính năng này cần reindex để có arti
 | `suggestions` | string[] ≤ 6 | `[]` | Câu gợi ý ở trang QA |
 
 `provider` / `model` (tuỳ chọn) trong **ask** và khi gửi tin nhắn đổi LLM cho riêng câu hỏi đó — knowledge base, prompt và Retrieval vẫn của agent; bỏ trống = LLM của agent. `custom` chỉ dùng được URL đã lưu trên agent. `meta.provider` / `meta.model` của câu trả lời ghi model thực sự đã chạy.
+
+### Label
+
+| Method | Path | Body | Trả về |
+|--------|------|------|--------|
+| GET | `/agent-labels` | | `Label[]` = `{id, title, n_agents, created_at}`, chỉ label của mình |
+| POST | `/agent-labels` | `{title}` (1–40) | `201 Label`; `400` nếu trùng id |
+| PATCH | `/agent-labels/{id}` | `{title}` | `Label`, giữ nguyên `id` |
+| DELETE | `/agent-labels/{id}` | | `204`, gỡ khỏi mọi agent của mình |
+
+`id` sinh từ `title` lúc tạo: "Used to score" → `used_to_score`, "Dùng để chấm" → `dung_de_cham`.
+
+### Ask
 
 **ask** là endpoint tích hợp: không lưu hội thoại, chờ câu trả lời đầy đủ rồi trả JSON. `400` nếu provider thiếu API key hoặc LLM bên ngoài thiếu URL / model, `502` nếu LLM báo lỗi.
 
@@ -526,6 +556,10 @@ Database ngoài (MongoDB, PostgreSQL, MySQL / MariaDB) hoặc dataset công khai
 | PATCH | `/data-sources/{id}` | field muốn đổi (`uri` bỏ trống = giữ) | `DataSource` — đổi URI / database / bảng thì đọc lại schema |
 | POST | `/data-sources/{id}/refresh-schema` | | `DataSource` |
 | DELETE | `/data-sources/{id}` | | `204` — gỡ khỏi mọi agent; database ngoài không bị đụng tới |
+| POST | `/data-sources/{id}/tools` | `Tool` (xem "Tool tự tạo") | `201 DataSource` |
+| PUT | `/data-sources/{id}/tools/{tool_id}` | `Tool` | `DataSource` |
+| DELETE | `/data-sources/{id}/tools/{tool_id}` | | `DataSource` |
+| POST | `/data-sources/{id}/tools/test` | `{tool: Tool, arguments: {}}` | `ToolCall` — chạy thử tool chưa cần lưu; lỗi truy vấn nằm ở `error` |
 
 | Field | Kiểu | Mặc định | |
 |-------|------|:--------:|---|
@@ -560,6 +594,23 @@ Data source PostgreSQL có bảng `products` đủ cột của catalog ShoppingB
 
 Lỗi (truy vấn sai, bị chặn) trả lại cho LLM tự sửa; tối đa 6 lượt gọi tool mỗi câu trả lời (16 khi agent có catalog sản phẩm). Mỗi lần gọi thành một `ToolCall` trong `meta.tool_calls`:
 `{id, tool, source_id, source_name, source_type, query, ok, error, columns[], rows[], truncated, elapsed_ms}`.
+
+### Tool tự tạo
+
+Chủ data source viết sẵn câu truy vấn có tham số `:ten`; mọi agent dùng data source đó gọi được, bên cạnh tool truy vấn chung. Tối đa 20 tool mỗi data source, 10 tham số mỗi tool.
+
+| Field | |
+|-------|---|
+| `name` | `a-z`, `0-9`, `_`, tối đa 48 ký tự; không trùng tool có sẵn. Agent có hai data source với tool trùng tên thì tool sau thêm hậu tố `_2` |
+| `description` | Khi nào nên dùng, LLM đọc để chọn tool |
+| `parameters` | `[{name, type, description, required}]`, `type`: `string`, `integer`, `number`, `boolean`, `date` (YYYY-MM-DD) |
+| `query` | PostgreSQL / MySQL: một câu `SELECT`. MongoDB: pipeline JSON. Hugging Face: điều kiện `WHERE`, được để trống |
+| `table` | MongoDB: collection. Hugging Face: split |
+| `order_by` | Chỉ dùng cho Hugging Face |
+
+- Câu mẫu qua đúng các rào chắn dưới đây, cả lúc lưu lẫn lúc chạy. Tham số khai báo và dùng trong câu phải khớp nhau.
+- **SQL và Hugging Face:** `:ten` phải đứng riêng như một giá trị, không nằm trong ngoặc nháy hay ghi chú. Driver tự escape giá trị nên LLM không sửa được câu lệnh. Tham số bỏ trống là `NULL`: viết `(:x IS NULL OR cot = :x)`.
+- **MongoDB:** `":ten"` là cả một giá trị JSON. Tham số bỏ trống thì điều kiện chứa nó được bỏ. Tham số `date` thành ngày của MongoDB lúc 0 giờ UTC.
 
 **Rào chắn** (ngoài tài khoản database chỉ đọc — lớp bảo vệ chắc nhất, nên dùng):
 

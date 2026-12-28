@@ -250,6 +250,31 @@ class ShoppingScoringTest(unittest.TestCase):
             }).inserted_id
             by_agent = start(case_ids=ids[2:], mode="agent", agent_id=str(agent_id))
 
+            # Sửa rồi xoá agent: run cũ giữ cấu hình đã đo, chạy tiếp vẫn theo cấu hình đó.
+            run_url = f"/api/scoring/runs/{by_agent['run']['id']}"
+            run_id = agent_db.oid(by_agent["run"]["id"], "Run")
+            db.agents.update_one({"_id": agent_id}, {"$set": {"system_prompt": "Changed."}})
+            db.agents.delete_one({"_id": agent_id})
+            kept = client.get(run_url).json()["agent_config"]
+
+            def resume() -> dict:
+                db.scoring_results.update_many({"run_id": run_id}, {"$set": {"status": "error"}})
+                scripted.append([1, 4])
+                client.post(f"{run_url}/resume")
+                for _ in range(100):
+                    got = client.get(run_url).json()
+                    if got["run"]["status"] in ("done", "error"):
+                        return got
+                    time.sleep(0.05)
+                raise TimeoutError(got["run"])
+
+            resumed = resume()
+            resumed_prompt = prompts[-1][0][0]["content"]
+            agent_report = client.get(f"{run_url}/report?format=md").text
+            # Run từ trước khi có bản chụp thì vẫn cần agent.
+            db.scoring_runs.update_one({"_id": run_id}, {"$unset": {"agent_config": 1}})
+            legacy = resume()
+
             # Catalog tắt giữa chừng: câu trượt thành lỗi hạ tầng, câu vẫn đạt thì giữ nguyên.
             def broken(source, name, args, real=worker.agent_shopping.run):
                 if name == "find_products":
@@ -271,6 +296,15 @@ class ShoppingScoringTest(unittest.TestCase):
                 outage = start(case_ids=ids[:2])
         self.assertEqual([r["status"] for r in outage["results"]], ["passed", "error"])
         self.assertEqual(outage["run"]["totals"]["error"], 1)
+        config = {"system_prompt": "Be brief.", "temperature": 0.1, "effort": "default",
+                  "top_k": None, "min_score": None}  # fmt: skip
+        self.assertEqual(kept, config)
+        self.assertEqual(resumed["run"]["status"], "done")
+        self.assertTrue(resumed_prompt.startswith("Be brief."))
+        self.assertIn("> Be brief.", agent_report)
+        self.assertIsNone(data["agent_config"])
+        self.assertIsNone(legacy["agent_config"])
+        self.assertIn("deleted", legacy["run"]["error"])
         self.assertEqual(
             [(r["status"], r["fail_reason"]) for r in data["results"]],
             [("passed", None), ("failed", "different_shops"), ("failed", "no_products")],

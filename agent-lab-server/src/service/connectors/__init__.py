@@ -3,6 +3,7 @@
 mongo.py        MongoDB: truy vấn là aggregation pipeline
 sql.py          PostgreSQL và MySQL / MariaDB: truy vấn là một câu SELECT
 huggingface.py  dataset công khai trên Hugging Face: lọc bằng WHERE / ORDER BY
+templates.py    điền tham số vào câu truy vấn mẫu của tool tự tạo
 
 Package này chỉ chọn connector theo loại và gom các quy tắc dùng chung (che mật khẩu,
 field luôn bị ẩn, đổi giá trị sang JSON). Mỗi connector tự chặn câu lệnh ghi; tài khoản
@@ -151,14 +152,33 @@ def inspect(
     return schemas
 
 
-def run(source: dict, tool_input: dict) -> AgentDataSourceQueryDto:
+def check(source: dict, tool_input: dict, templated: bool = False) -> None:
+    """
+    Kiểm tra truy vấn mà không chạy. `templated`: câu SQL có tham số `:ten`.
+
+    Raises:
+        ValueError: truy vấn không hợp lệ hoặc ngoài phạm vi được phép
+    """
+    type_ = AgentDataSourceTypeEnum(source["type"])
+    if templated:
+        _connector(type_).check_template(type_, source, tool_input["sql"])
+    else:
+        _connector(type_).check(source, tool_input)
+
+
+def run(
+    source: dict, tool_input: dict, values: dict | None = None
+) -> AgentDataSourceQueryDto:
     """
     Chạy truy vấn chỉ đọc, trả query, cột, dòng và trạng thái giới hạn kết quả.
+    `values` là giá trị cho tham số `:ten` của câu SQL mẫu (chỉ PostgreSQL / MySQL).
 
     Raises:
         ValueError: truy vấn không hợp lệ / bị chặn, hoặc database báo lỗi
     """
     type_ = AgentDataSourceTypeEnum(source["type"])
+    if values is not None:
+        return _connector(type_).run(type_, source, tool_input, values)
     return _connector(type_).run(type_, source, tool_input)
 
 

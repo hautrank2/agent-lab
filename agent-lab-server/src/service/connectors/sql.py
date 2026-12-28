@@ -26,6 +26,7 @@ from schemas import (
     AgentSqlRowsDto,
 )
 from service import connectors as agent_connectors
+from service.connectors import templates as connector_templates
 
 if TYPE_CHECKING:
     import psycopg
@@ -360,7 +361,10 @@ def check_sql(
     if isinstance(statement, exp.Select):
         limit = statement.args.get("limit")
         current = limit.expression if limit else None
-        if not (
+        if current is not None and not isinstance(current, exp.Literal):
+            # LIMIT là tham số hoặc biểu thức: giữ nguyên, bọc thêm một lớp giới hạn.
+            statement = exp.select("*").from_(statement.subquery("_q")).limit(cap)
+        elif not (
             isinstance(current, exp.Literal)
             and current.is_int
             and int(current.this) <= cap
@@ -371,21 +375,78 @@ def check_sql(
     return statement.sql(dialect=dialect)
 
 
+def check_template(
+    type_: AgentDataSourceTypeEnum, source: dict, sql: str
+) -> tuple[str, dict[str, str]]:
+    """
+    Kiểm tra câu SQL mẫu có tham số `:ten`. Trả câu SQL với tham số là định danh ngẫu nhiên và
+    {định danh: tên tham số}.
+
+    Raises:
+        ValueError: SQL sai, ngoài phạm vi, hoặc tham số không đứng ở vị trí một giá trị
+    """
+    marked, tokens = connector_templates.mark(sql)
+    try:
+        checked = check_sql(
+            type_,
+            marked,
+            agent_connectors.allowed_tables(source),
+            source.get("database", ""),
+            source.get("row_limit", 50),
+        )
+        connector_templates.require_values(checked, _DIALECTS[type_], tokens)
+    except ValueError as e:
+        raise ValueError(connector_templates.unmark(str(e), tokens)) from e
+    return checked, tokens
+
+
+def _bind(
+    type_: AgentDataSourceTypeEnum,
+    conn: "psycopg.Connection | pymysql.connections.Connection",
+    sql: str,
+    tokens: dict[str, str],
+    values: dict,
+) -> str:
+    """Điền giá trị vào câu SQL của `check_template`, driver tự escape theo kết nối."""
+    template = sql.replace("%", "%%")
+    for token in tokens:
+        template = template.replace(token, f"%({token})s")
+    params = {token: values[name] for token, name in tokens.items()}
+    if type_ == AgentDataSourceTypeEnum.mysql:
+        with conn.cursor() as cur:
+            return cur.mogrify(template, params)
+    import psycopg
+
+    return psycopg.ClientCursor(conn).mogrify(template, params)
+
+
 def run(
-    type_: AgentDataSourceTypeEnum, source: dict, tool_input: dict
+    type_: AgentDataSourceTypeEnum,
+    source: dict,
+    tool_input: dict,
+    values: dict | None = None,
 ) -> AgentDataSourceQueryDto:
-    """Kiểm tra và chạy truy vấn chỉ đọc trong phạm vi được phép."""
+    """
+    Kiểm tra và chạy truy vấn chỉ đọc trong phạm vi được phép. `values` là giá trị cho các
+    tham số `:ten`; None khi câu SQL không phải câu mẫu.
+    """
     sql = str(tool_input.get("sql", "")).strip()
     if not sql:
         raise ValueError("sql is required")
     row_limit = source.get("row_limit", 50)
     database = source.get("database", "")
-    final_sql = check_sql(
-        type_, sql, agent_connectors.allowed_tables(source), database, row_limit
-    )
+    tokens: dict[str, str] = {}
+    if values is None:
+        final_sql = check_sql(
+            type_, sql, agent_connectors.allowed_tables(source), database, row_limit
+        )
+    else:
+        final_sql, tokens = check_template(type_, source, sql)
 
     conn = _connect(type_, source["uri"], database, source.get("timeout_s", 5))
     try:
+        if tokens:
+            final_sql = _bind(type_, conn, final_sql, tokens, values)
         names, records = _fetch(conn, final_sql)
     except Exception as e:
         raise ValueError(f"{type_.value}: {e}") from e

@@ -6,7 +6,8 @@ from pydantic import BaseModel, Field
 from schemas.conversation import AgentChatMessageInModel
 from schemas.data_source import AgentToolCallModel
 from schemas.drive import AgentDriveReadModel
-from schemas.enums import AgentLlmProviderEnum
+from schemas.enums import AgentLlmEffortEnum, AgentLlmProviderEnum
+from schemas.label import AgentLabelRefModel
 from schemas.retrieval import AgentChunkHitModel
 
 
@@ -20,6 +21,8 @@ class AgentProfileBaseModel(BaseModel):
     base_url: str = Field("", max_length=500, description="Chỉ dùng khi provider = custom")
     system_prompt: str = Field(..., min_length=1, max_length=20000)
     temperature: float = Field(0.2, ge=0.0, le=1.5)
+    effort: AgentLlmEffortEnum = AgentLlmEffortEnum.default
+    label_ids: list[str] = Field(default_factory=list, max_length=20)
     knowledge_base_ids: list[str] = Field(default_factory=list, max_length=20)
     # Database ngoài agent được truy vấn (chỉ đọc) qua tool calling.
     data_source_ids: list[str] = Field(default_factory=list, max_length=10)
@@ -46,6 +49,8 @@ class AgentProfileUpdateModel(BaseModel):
     base_url: str | None = Field(None, max_length=500)
     system_prompt: str | None = Field(None, min_length=1, max_length=20000)
     temperature: float | None = Field(None, ge=0.0, le=1.5)
+    effort: AgentLlmEffortEnum | None = None
+    label_ids: list[str] | None = Field(None, max_length=20)
     knowledge_base_ids: list[str] | None = Field(None, max_length=20)
     data_source_ids: list[str] | None = Field(None, max_length=10)
     drive_ids: list[str] | None = Field(None, max_length=5)
@@ -57,6 +62,7 @@ class AgentProfileUpdateModel(BaseModel):
 
 class AgentProfileModel(AgentProfileBaseModel):
     id: str
+    labels: list[AgentLabelRefModel] = Field(default_factory=list, description="`label_ids` kèm title")
     n_conversations: int
     owner_id: str | None = Field(None, description="Id tài khoản sở hữu")
     is_mine: bool = Field(False, description="Thuộc tài khoản đang đăng nhập (được sửa / xoá)")

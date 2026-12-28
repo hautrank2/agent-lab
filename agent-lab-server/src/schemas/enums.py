@@ -19,6 +19,14 @@ class AgentLlmProviderEnum(str, Enum):
     custom = "custom"  # server bên ngoài tương thích OpenAI, URL lưu theo từng agent
 
 
+class AgentLlmEffortEnum(str, Enum):
+    """Model suy nghĩ kỹ tới đâu trước khi trả lời."""
+    default = "default"  # để provider tự quyết (Claude: medium)
+    low = "low"
+    medium = "medium"
+    high = "high"
+
+
 class AgentDocumentStatusEnum(str, Enum):
     """Vòng đời xử lý một tài liệu."""
     queued = "queued"          # đã lưu file, chờ tới lượt
@@ -51,6 +59,15 @@ class AgentDataSourceTypeEnum(str, Enum):
     postgres = "postgres"
     mysql = "mysql"  # cả MariaDB
     huggingface = "huggingface"  # dataset công khai trên Hugging Face
+
+
+class AgentDataSourceToolParamTypeEnum(str, Enum):
+    """Kiểu tham số của tool tự tạo trên data source."""
+    string = "string"
+    integer = "integer"
+    number = "number"
+    boolean = "boolean"
+    date = "date"
 
 
 class AgentOwnerScopeEnum(str, Enum):

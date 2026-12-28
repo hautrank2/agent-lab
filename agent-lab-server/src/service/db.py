@@ -136,6 +136,10 @@ def get_db() -> Database:
         db.chunks.create_index([("kb_id", ASCENDING), ("embedding_model", ASCENDING)])
         db.chunks.create_index([("document_id", ASCENDING), ("index", ASCENDING)])
         db.agents.create_index([("updated_at", DESCENDING)])
+        db.agents.create_index([("owner_id", ASCENDING), ("label_ids", ASCENDING)])
+        db.agent_labels.create_index(
+            [("owner_id", ASCENDING), ("label_id", ASCENDING)], unique=True
+        )
         db.conversations.create_index(
             [("agent_id", ASCENDING), ("updated_at", DESCENDING)]
         )

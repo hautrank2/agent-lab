@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { ScoringOverview } from "./_components/scoring-overview";
 
 export const metadata: Metadata = {
-  title: "Scoring",
+  title: "Runs",
 };
 
 const ScoringPage = () => (

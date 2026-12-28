@@ -87,6 +87,8 @@ export const AgentEditor = (props: AgentEditorProps) => {
     knowledgeBases,
     dataSources,
     drives,
+    labels,
+    createLabel,
     error,
     ready,
     defaultValues,
@@ -151,6 +153,8 @@ export const AgentEditor = (props: AgentEditorProps) => {
             knowledgeBases={knowledgeBases}
             dataSources={dataSources}
             drives={drives}
+            labels={labels}
+            onCreateLabel={createLabel}
             onSubmit={submit}
           />
           <aside className="studio-agent-aside grid gap-4 xl:sticky xl:top-6 xl:max-h-[calc(100vh-3rem)] xl:overflow-y-auto">

@@ -2,7 +2,7 @@
 
 Chuyển 11 database BIRD từ Docker local lên [Neon](https://neon.com) (PostgreSQL có sẵn, gói Free, không cần thẻ), để chấm điểm mà không phải bật Docker. Thay cho [oracle-vm.md](oracle-vm.md) khi không tạo được tài khoản Oracle.
 
-**Trạng thái: chưa làm.** Số liệu kiểm tra ngày 2026-12-24.
+**Trạng thái: chưa làm.** Số liệu Neon kiểm tra ngày 2026-12-24; đối chiếu lại với code ngày 2026-12-28, sau khi có ShoppingBench.
 
 ## 1. Có vừa gói Free không
 
@@ -17,9 +17,11 @@ Chuyển 11 database BIRD từ Docker local lên [Neon](https://neon.com) (Postg
 | `bird-1` | 9 database còn lại | ~550 MB | 438 |
 | `bird-2` | `codebase_community`, `european_football_2` | ~553 MB | 62 |
 
+**Không dùng chung project với ShoppingBench**: project đó đã chiếm 802 MB / 1 GB và chạy PostgreSQL 18 (xem [import.md](../shop-assist/import.md)). Tổng cộng 3 project khoảng 1,9 GB, dưới mức 20 GB của cả tài khoản.
+
 ## 2. Việc của bạn
 
-1. Đăng ký tại https://console.neon.tech.
+1. Đăng nhập https://console.neon.tech, dùng lại tài khoản đang chứa ShoppingBench.
 2. Tạo project `bird-1` và `bird-2`: **Postgres 14**, region **AWS Singapore** (`aws-ap-southeast-1`). Nếu không còn chọn được bản 14 thì dừng lại và báo, vì đổi phiên bản có thể làm kết quả lệch với đáp án BIRD.
 3. Ở mỗi project, bấm **Connect**, **tắt Connection pooling**, copy chuỗi kết nối rồi tự dán vào `agent-lab-server/.env`. Không gửi vào chat, không commit:
 
@@ -29,7 +31,8 @@ Chuyển 11 database BIRD từ Docker local lên [Neon](https://neon.com) (Postg
    SCORING_NEON_ADMIN_2=postgresql://…
    ```
 
-4. Để container `agent-lab-bird` chạy: đó là nguồn dữ liệu để chép.
+4. Bật Docker Desktop và container `agent-lab-bird`: đó là nguồn dữ liệu để chép.
+5. Chỉ bật server trên **một máy** khi đang chấm hoặc đang chuyển, nếu nhiều máy dùng chung MongoDB (xem mục 5).
 
 ## 3. Các bước triển khai
 
@@ -38,9 +41,9 @@ Mỗi bước phải đạt mới sang bước sau.
 | # | Việc | Đạt khi |
 | :--- | :--- | :--- |
 | 1 | **Thử với `superhero` (10 MB)**: nạp, tạo role chỉ đọc, nối bằng `executor.connect` | Neon nhận `statement_timeout` và `default_transaction_read_only` lúc kết nối; role mới đọc được nhưng không ghi được |
-| 2 | **Sửa code** (mục 4) | `test_scoring.py` và `test_scoring_api.py` vẫn `All passed` với Docker local |
+| 2 | **Sửa code** (mục 4) | `test_scoring.py`, `test_scoring_api.py` (Docker local) và `test_scoring_shopping.py` đều đạt. Chạy cả ba **trước** khi sửa để có mốc so sánh |
 | 3 | **Nạp 10 database còn lại** bằng `scripts/load_scoring_neon.py` | Mỗi project dưới 1 GB trong Neon Console |
-| 4 | **Bạn đổi `.env`** sang URI của `bird_ro`, xoá hai dòng `SCORING_NEON_ADMIN_*`, khởi động lại server | — |
+| 4 | **Bạn xoá** hai dòng `SCORING_NEON_ADMIN_*` trong `.env` rồi khởi động lại server (script đã ghi sẵn URI chỉ đọc) | `.env` chỉ còn URI của `bird_ro` |
 | 5 | **Kiểm tra dữ liệu và quyền**: `test_scoring_db.py` | Đủ bảng, đủ dòng, chỉ đọc, đã ANALYZE, đúng bản 14 |
 | 6 | **Kiểm tra bộ chấm**: `test_scoring.py` | Gold so với gold đạt 100% trên 500 câu |
 | 7 | **Chấm thử** ở `/scoring/new`: 11 câu, mỗi database một câu, khi đã tắt container local | Không có câu `error` |
@@ -51,9 +54,10 @@ Bước 1–6 không gọi LLM. Bước 7–8 cần 12 câu, nên chạy bằng 
 ## 4. Thay đổi code
 
 - **`executor.py`**: `uri()` thành `uri(db_id)`. Thứ tự ưu tiên: `SCORING_PG_URI_<TÊN_DB>`, `SCORING_PG_URI`, rồi Docker local. Không đặt biến nào thì mọi thứ chạy như hiện nay. Thông báo lỗi kết nối không còn chỉ nói về Docker.
-- **`worker.py`**: `_data_source` dùng `uri(db_id)`. Sau khi LLM trả lời, kiểm tra lại kết nối và nối lại nếu đã đứt: LLM chậm hơn 5 phút thì Neon có thể đã ngủ, nếu không sửa câu đó sẽ thành `error`.
-- **`scripts/load_scoring_neon.py`** (mới): dùng `pg_dump` / `pg_restore` 14 có sẵn trong container, tạo `bird_ro` với mật khẩu ngẫu nhiên, thu quyền ghi, `ANALYZE`. Database đích đã có bảng thì dừng, không ghi đè. Script ghi URI của `bird_ro` ra một file nằm ngoài git, không in ra màn hình.
-- **`.env.example`**, `test_scoring_db.py` và `docs/api.md` (nếu thông báo lỗi có trong đó): cập nhật theo.
+- **`worker.py`**: file này giờ chấm cả ShoppingBench, chỉ sửa nhánh BIRD (`conn` khác `None`). `_data_source` dùng `uri(db_id)`. Sau khi LLM trả lời, kiểm tra lại kết nối và nối lại nếu đã đứt: LLM chậm hơn 5 phút thì Neon có thể đã ngủ, nếu không sửa câu đó sẽ thành `error`.
+- **`scripts/load_scoring_neon.py`** (mới): dùng `pg_dump` / `pg_restore` 14 có sẵn trong container, tạo `bird_ro` với mật khẩu ngẫu nhiên, thu quyền ghi, `ANALYZE`. Database đích đã có bảng thì dừng, không ghi đè. Script tự ghi URI của `bird_ro` vào `.env` như `import_shopping_bench.py` đang làm, không in ra màn hình.
+- **Client `scoring-new/index.tsx`**: với bộ BIRD, cảnh báo luôn bảo "Start Docker". Đổi thành hiện lý do server trả về (`databaseError`) như bộ mua sắm đang làm.
+- **Tài liệu**: `.env.example`, mô tả đầu file `test_scoring_db.py`, và trong `agent-lab-server`: `docs/api.md`, `.claude/rules/structure.md`.
 
 `.env` sau khi xong:
 
@@ -67,7 +71,8 @@ SCORING_PG_URI_EUROPEAN_FOOTBALL_2=postgresql://bird_ro:…@<bird-2>
 
 | Rủi ro | Xử lý |
 | :--- | :--- |
-| Tài liệu Neon không nói rõ có nhận tham số lúc kết nối, và có cho cấp `pg_read_all_data` hay không | Bước 1 thử trước. Dự phòng: `ALTER ROLE … SET` và `GRANT SELECT` từng database |
+| Neon không nhận tham số lúc kết nối, hoặc không cho cấp `pg_read_all_data` | Tham số: rủi ro thấp, vì connector của Studio dùng cùng kiểu tham số và đã đọc được catalog trên Neon. Quyền: dự phòng bằng `GRANT SELECT` từng database, như role `shop_reader`. Bước 1 thử cả hai |
+| Hai server dùng chung MongoDB: server vừa khởi động xếp hàng lại run máy kia đang chấm, một câu có thể bị chấm hai lần hoặc run báo lỗi vì máy đó không nối được BIRD | Tạm thời chỉ bật một server. Sửa hẳn cần cơ chế khoá run theo máy, nằm ngoài kế hoạch này |
 | Database mở ra Internet, khác Docker local | Role chỉ đọc, mật khẩu ngẫu nhiên (Neon từ chối mật khẩu yếu như `bird_ro`), bắt buộc SSL. Dữ liệu là dữ liệu công khai |
 | R-VES nhiễu do đo cả thời gian mạng | Trên Neon chỉ dùng **EX và Soft F1**. R-VES chính thức đo bằng Docker local |
 | Model viết SQL trả rất nhiều dòng (trần hiện tại 1 triệu), tốn lượt truyền; hết 5 GB thì project bị tắt tới kỳ sau | Theo dõi Usage trong Console; nếu tăng nhanh thì hạ `MAX_ROWS` |

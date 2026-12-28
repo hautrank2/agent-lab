@@ -1,4 +1,4 @@
-"""Chấm điểm LLM / agent theo bộ đề (SQL hoặc mua sắm): testcase, kết quả, điểm từng câu."""
+"""Chấm điểm LLM / agent: bộ đề dựng sẵn, testcase trên nguồn của Studio, run và kết quả."""
 
 from datetime import datetime
 from enum import Enum
@@ -6,8 +6,9 @@ from typing import NamedTuple
 
 from pydantic import BaseModel, Field
 
-from schemas.data_source import AgentToolCallModel
-from schemas.enums import AgentLlmProviderEnum
+from schemas.data_source import AgentDataSourceToolModel, AgentToolCallModel
+from schemas.drive import AgentDriveReadModel
+from schemas.enums import AgentLlmEffortEnum, AgentLlmProviderEnum
 
 
 class AgentScoringDatasetKindEnum(str, Enum):
@@ -15,6 +16,15 @@ class AgentScoringDatasetKindEnum(str, Enum):
 
     sql = "sql"  # so kết quả câu SQL với gold SQL
     shopping = "shopping"  # so sản phẩm agent chốt với yêu cầu của khách
+    answer = "answer"  # LLM giám khảo so câu trả lời với đáp án
+
+
+class AgentScoringSourceTypeEnum(str, Enum):
+    """Nguồn của Studio mà agent phải đọc để trả lời."""
+
+    knowledge_base = "knowledge_base"
+    data_source = "data_source"
+    drive = "drive"
 
 
 class AgentScoringFailReasonEnum(str, Enum):
@@ -29,6 +39,8 @@ class AgentScoringFailReasonEnum(str, Enum):
     wrong_product = "wrong_product"  # thiếu món, hoặc có món không đủ yêu cầu
     different_shops = "different_shops"
     over_budget = "over_budget"
+    # LLM giám khảo
+    wrong_answer = "wrong_answer"
 
 
 class AgentScoringCaseDto(NamedTuple):
@@ -63,6 +75,13 @@ class AgentScoringGradeDto(NamedTuple):
     fail_reason: AgentScoringFailReasonEnum | None
     pred: AgentScoringExecutionDto
     gold: AgentScoringExecutionDto
+
+
+class AgentScoringVerdictDto(NamedTuple):
+    """Kết luận của LLM giám khảo."""
+
+    passed: bool
+    reason: str
 
 
 # ======================= API =======================
@@ -136,7 +155,7 @@ class AgentScoringCaseModel(BaseModel):
 
 
 class AgentScoringDatasetModel(BaseModel):
-    """Một bộ đề, vd BIRD Mini-Dev."""
+    """Bộ đề dựng sẵn (vd BIRD Mini-Dev), hoặc testcase tự nhập cho một nguồn của Studio."""
 
     id: str
     key: str
@@ -146,6 +165,35 @@ class AgentScoringDatasetModel(BaseModel):
     engine: str
     source_url: str
     n_cases: int
+    source_type: AgentScoringSourceTypeEnum | None = Field(None, description="null = dựng sẵn")
+    source_id: str | None = None
+    judge_provider: AgentLlmProviderEnum | None = Field(None, description="Chỉ khi kind = answer")
+    judge_model: str = ""
+
+
+class AgentScoringEvaluationUpdateModel(BaseModel):
+    """LLM giám khảo, chỉ dùng khi kind = answer."""
+
+    judge_provider: AgentLlmProviderEnum | None = None
+    judge_model: str = Field("", max_length=200, description="Rỗng = model mặc định")
+
+
+class AgentScoringEvaluationCreateModel(AgentScoringEvaluationUpdateModel):
+    source_type: AgentScoringSourceTypeEnum
+    source_id: str
+    kind: AgentScoringDatasetKindEnum
+
+
+class AgentScoringTestcaseInputModel(BaseModel):
+    question: str = Field(..., max_length=8000)
+    expected: str = Field(
+        ..., max_length=20_000, description="Đáp án; là câu SQL đúng khi kind = sql"
+    )
+    group: str = Field("", max_length=100, description="Rỗng = General")
+
+
+class AgentScoringTestcaseImportModel(BaseModel):
+    added: int
 
 
 class AgentScoringCaseListModel(BaseModel):
@@ -169,6 +217,15 @@ class AgentScoringResultModel(BaseModel):
     finished_at: datetime | None = None
 
 
+class AgentScoringPassageModel(BaseModel):
+    """Một đoạn tài liệu Retrieval đã đưa cho agent."""
+
+    filename: str
+    page: int | None = None
+    score: float
+    text: str
+
+
 class AgentScoringResultDetailModel(AgentScoringResultModel):
     """Kết quả kèm SQL, hai bảng kết quả và thông tin lần chạy."""
 
@@ -184,15 +241,20 @@ class AgentScoringResultDetailModel(AgentScoringResultModel):
     pred_ms: float | None = None
     gold_ms: float | None = None
     checks: list[AgentScoringCheckModel] = Field(default_factory=list)
+    judge_reason: str = Field("", description="Lý do của LLM giám khảo")
     usage: AgentScoringUsageModel = Field(default_factory=AgentScoringUsageModel)
     cost_usd: float | None = Field(None, description="null = chưa có giá của model")
     tool_calls: list[AgentToolCallModel] = Field(default_factory=list)
+    drive_reads: list[AgentDriveReadModel] = Field(default_factory=list)
+    passages: list[AgentScoringPassageModel] = Field(default_factory=list)
 
 
 class AgentScoringCaseDetailModel(AgentScoringCaseModel):
     kind: AgentScoringDatasetKindEnum
     evidence: str
     gold_sql: str
+    expected: str = Field("", description="Đáp án mẫu, chỉ khi kind = answer")
+    editable: bool = Field(False, description="Câu tự nhập và chưa bị thay bằng bản mới")
     requirements: AgentScoringTableModel | None = Field(None, description="Chỉ bộ mua sắm")
     results: list[AgentScoringResultDetailModel] = Field(
         description="Các lần chạy của user hiện tại, mới nhất trước"
@@ -227,6 +289,32 @@ class AgentScoringMetricsModel(BaseModel):
     cost_usd: float | None = None
 
 
+class AgentScoringAgentConfigModel(BaseModel):
+    """Phần cấu hình agent dùng để chấm, chụp lúc tạo run. Model nằm ở chính run."""
+
+    system_prompt: str
+    temperature: float
+    effort: AgentLlmEffortEnum = Field(
+        description="`default` khi run dùng model khác LLM của agent"
+    )
+    top_k: int | None = Field(None, description="null với run có trước khi lưu số này")
+    min_score: float | None = None
+
+
+class AgentScoringEvaluationSnapshotModel(BaseModel):
+    """Nguồn và cách chấm, chụp lúc tạo run."""
+
+    source_type: AgentScoringSourceTypeEnum
+    source_id: str
+    source_name: str
+    kind: AgentScoringDatasetKindEnum
+    judge_provider: AgentLlmProviderEnum | None = None
+    judge_model: str = ""
+    tools: list[AgentDataSourceToolModel] | None = Field(
+        None, description="Tool tự tạo của data source; null với run có trước tính năng này"
+    )
+
+
 class AgentScoringRunModel(BaseModel):
     id: str
     dataset_id: str
@@ -254,6 +342,12 @@ class AgentScoringRunResultModel(AgentScoringResultModel):
 
 class AgentScoringRunDetailModel(BaseModel):
     run: AgentScoringRunModel
+    agent_config: AgentScoringAgentConfigModel | None = Field(
+        None, description="null khi mode = baseline, hoặc run có trước khi lưu cấu hình"
+    )
+    evaluation: AgentScoringEvaluationSnapshotModel | None = Field(
+        None, description="null khi chấm bộ đề dựng sẵn"
+    )
     results: list[AgentScoringRunResultModel]
 
 

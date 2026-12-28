@@ -1,8 +1,8 @@
-"""Chạy SQL trên container BIRD và trả giá trị gốc để so sánh.
+"""Chạy SQL trên container BIRD hoặc data source PostgreSQL và trả giá trị gốc để so sánh.
 
 Không dùng `connectors/sql.py`: connector đó cắt số dòng, cắt chuỗi dài và ẩn cột cho LLM đọc,
-so sánh trên kết quả đã cắt sẽ sai. An toàn dựa vào quyền của role `bird_ro` (chỉ SELECT),
-timeout và trần số dòng.
+so sánh trên kết quả đã cắt sẽ sai. An toàn dựa vào phiên chỉ đọc, timeout, trần số dòng và
+quyền của role `bird_ro`; với data source, SQL phải qua `evaluations.check_sql` trước.
 """
 
 import os
@@ -45,6 +45,26 @@ def connect(db_id: str) -> psycopg.Connection:
         ) from e
 
 
+def connect_source(source: dict) -> psycopg.Connection:
+    """
+    Kết nối một data source PostgreSQL ở chế độ chỉ đọc.
+
+    Raises:
+        ValueError: không kết nối được
+    """
+    try:
+        return psycopg.connect(
+            source["uri"].replace("postgres://", "postgresql://", 1),
+            **({"dbname": source["database"]} if source.get("database") else {}),
+            autocommit=True,
+            connect_timeout=10,
+            options=f"-c statement_timeout={TIMEOUT_S * 1000} "
+            "-c default_transaction_read_only=on",
+        )
+    except psycopg.Error as e:
+        raise ValueError(f"Cannot connect to data source “{source['name']}”: {e}") from e
+
+
 def execute(conn: psycopg.Connection, sql: str) -> AgentScoringExecutionDto:
     """
     Chạy một câu SQL. SQL sai hoặc quá giờ là kết quả chấm (`fail_reason`), không phải exception.
@@ -67,7 +87,7 @@ def execute(conn: psycopg.Connection, sql: str) -> AgentScoringExecutionDto:
         reason, error = AgentScoringFailReasonEnum.timeout, f"Over {TIMEOUT_S}s"
     except (psycopg.Error, OverflowError, ValueError) as e:
         if conn.broken or conn.closed:
-            raise ValueError(f"Lost connection to the BIRD database: {e}") from e
+            raise ValueError(f"Lost connection to the database: {e}") from e
         reason, error = AgentScoringFailReasonEnum.sql_error, str(e).strip()
     elapsed_ms = (time.perf_counter() - started) * 1000
     return AgentScoringExecutionDto(

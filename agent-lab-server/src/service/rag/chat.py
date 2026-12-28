@@ -6,7 +6,7 @@ Một lượt trả lời:
    Drive thì thêm mô tả drive và bật tool đọc tài liệu.
    Lỗi cấu hình (thiếu API key…) ném ValueError trước khi ghi gì vào DB.
 2. `stream_turn`: gọi LLM dạng stream, phát event context → (delta | tool_start | tool_result |
-   drive_result)… → done | error.
+   drive_result)… → done | error. Bọc `run_turn`, phần gọi LLM ném lỗi gốc mà khi chấm điểm dùng.
 3. `send_message` bọc 2 bước trên: lưu câu hỏi, stream Server-Sent Events về client,
    rồi lưu câu trả lời kèm nguồn + prompt + thời gian (kể cả khi lỗi / bị dừng).
 `ask` dùng cùng lõi nhưng không lưu gì — để tích hợp agent vào ứng dụng khác.
@@ -24,11 +24,13 @@ from schemas import (
     AgentConversationCreateModel,
     AgentConversationDetailModel,
     AgentConversationModel,
+    AgentLlmEffortEnum,
     AgentLlmProviderEnum,
     AgentMessageMetaModel,
     AgentMessageModel,
     AgentPreparedTurnDto,
     AgentRetrievalModel,
+    AgentToolOutcomeDto,
 )
 from service.rag import clock as agent_clock
 from service.rag import drive_tools as agent_drive_tools
@@ -59,21 +61,27 @@ def prepare_turn(
     history: list[dict],
     provider: AgentLlmProviderEnum | None = None,
     model: str = "",
+    source_tools: list[dict] | None = None,
 ) -> AgentPreparedTurnDto:
     """
     Chọn LLM, chạy Retrieval trên các kho của agent và ghép prompt hoàn chỉnh.
     `provider` / `model` đổi LLM cho riêng lượt này (so sánh model trên cùng agent);
-    knowledge base, prompt và tham số Retrieval vẫn là của agent.
+    knowledge base, prompt và tham số Retrieval vẫn là của agent. `source_tools` thay cho tool
+    tự tạo hiện có của data source: khi chấm điểm, mọi câu của một run dùng cùng một bản tool.
 
     Raises:
         ValueError: provider chưa có API key, LLM ngoài thiếu URL / model
     """
+    overridden = provider is not None
     if provider is None:
         provider, model = AgentLlmProviderEnum(agent["provider"]), agent.get(
             "model", ""
         )
     # LLM ngoài chỉ dùng được URL đã lưu trên agent — client không gửi URL tuỳ ý theo từng câu.
     target = agent_llm.resolve(provider, model, agent.get("base_url", ""))
+    if not overridden:
+        # LLM đổi cho riêng một lượt có thể không hỗ trợ effort của agent.
+        target = target._replace(effort=AgentLlmEffortEnum(agent.get("effort", "default")))
 
     db = agent_db.get_db()
     retrieval = None
@@ -107,6 +115,8 @@ def prepare_turn(
         if source_ids and agent_data_sources.enabled()
         else []
     )
+    if source_tools is not None:
+        data_sources = [{**s, "tools": source_tools} for s in data_sources]
     system = agent["system_prompt"]
     if data_sources:
         system += "\n\n" + agent_tools.system_section(data_sources)
@@ -139,6 +149,45 @@ def prepare_turn(
     )
 
 
+def run_turn(
+    prepared: AgentPreparedTurnDto, outages: list[str] | None = None
+) -> Iterator[tuple[str, dict]]:
+    """
+    Gọi LLM kèm tool, phát (delta | tool_start | tool_result | drive_result | usage)… Lỗi của LLM
+    được ném nguyên. `outages` nhận lỗi của những lần database không trả lời tool.
+    """
+    sources, drives = prepared.data_sources, prepared.drives
+    tools = agent_tools.build_tools(sources) if sources else []
+    drive_tool = agent_drive_tools.build_tool(drives, prepared.drive_links) if drives else None
+    if drive_tool:
+        tools.append(drive_tool)
+
+    def execute(name: str, tool_input: dict) -> AgentToolOutcomeDto:
+        if name == agent_drive_tools.TOOL_NAME:
+            return agent_drive_tools.execute(drives, prepared.drive_links, tool_input)
+        outcome = agent_tools.execute(sources, name, tool_input)
+        if outcome.unavailable and outages is not None:
+            outages.append(outcome.call["error"])
+        return outcome
+
+    for event, data in agent_llm.stream_chat(
+        prepared.target,
+        prepared.messages,
+        prepared.temperature,
+        tools or None,
+        execute if tools else None,
+        (
+            agent_shopping.MAX_TOOL_ROUNDS
+            if any(agent_shopping.is_shop(s) for s in sources)
+            else agent_llm.MAX_TOOL_ROUNDS
+        ),
+    ):
+        # Kết quả đọc drive đi event riêng, không trộn với truy vấn data source.
+        if event == "tool_result" and "drive_id" in data:
+            event = "drive_result"
+        yield event, data
+
+
 def stream_turn(prepared: AgentPreparedTurnDto) -> Iterator[tuple[str, dict]]:
     """Phát (event, data): context → (delta | tool_start | tool_result)… → done | error."""
     yield "context", {
@@ -151,41 +200,9 @@ def stream_turn(prepared: AgentPreparedTurnDto) -> Iterator[tuple[str, dict]]:
     }
     started = time.perf_counter()
     try:
-        sources, drives = prepared.data_sources, prepared.drives
-        tools = agent_tools.build_tools(sources) if sources else []
-        drive_tool = (
-            agent_drive_tools.build_tool(drives, prepared.drive_links) if drives else None
-        )
-        if drive_tool:
-            tools.append(drive_tool)
-        for event, data in agent_llm.stream_chat(
-            prepared.target,
-            prepared.messages,
-            prepared.temperature,
-            tools or None,
-            (
-                (
-                    lambda name, tool_input: (
-                        agent_drive_tools.execute(drives, prepared.drive_links, tool_input)
-                        if name == agent_drive_tools.TOOL_NAME
-                        else agent_tools.execute(sources, name, tool_input)
-                    )
-                )
-                if tools
-                else None
-            ),
-            (
-                agent_shopping.MAX_TOOL_ROUNDS
-                if any(agent_shopping.is_shop(s) for s in sources)
-                else agent_llm.MAX_TOOL_ROUNDS
-            ),
-        ):
-            if event == "usage":
-                continue  # chỉ dùng khi chấm điểm, không phải event của API hội thoại
-            # Kết quả đọc drive đi event riêng, không trộn với truy vấn data source.
-            if event == "tool_result" and "drive_id" in data:
-                event = "drive_result"
-            yield event, data
+        for event, data in run_turn(prepared):
+            if event != "usage":  # chỉ dùng khi chấm điểm, không phải event của API hội thoại
+                yield event, data
     except Exception as e:
         yield "error", {"detail": agent_llm.describe_error(e, prepared.target)}
         return

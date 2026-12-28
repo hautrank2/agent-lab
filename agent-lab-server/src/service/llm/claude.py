@@ -13,14 +13,14 @@ Key đọc từ ANTHROPIC_API_KEY. Khác các provider kiểu OpenAI ở vài đ
 """
 from collections.abc import Callable, Iterator
 
-from schemas import AgentLlmTargetDto, AgentLlmToolDto, AgentToolOutcomeDto
+from schemas import AgentLlmEffortEnum, AgentLlmTargetDto, AgentLlmToolDto, AgentToolOutcomeDto
 
 BASE_URL = "https://api.anthropic.com"
 DEFAULT_MODEL = "claude-opus-5-5"
 MODELS = ("claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5")
 MAX_TOKENS = 16000
 # RAG chỉ cần đọc vài đoạn context rồi trả lời — medium đủ chính xác mà nhanh hơn high.
-EFFORT = "medium"
+DEFAULT_EFFORT = "medium"
 # Model hỗ trợ fallback "default" (Haiku không có server-side fallback).
 _FALLBACK_MODELS = {"claude-opus-5-5", "claude-sonnet-5-5", "claude-opus-5", "claude-fable-5-2"}
 _FALLBACK_BETA = "server-side-fallback-2026-07-01"
@@ -54,6 +54,8 @@ def stream_chat(
             for t in tools
         ]
 
+    is_default = target.effort == AgentLlmEffortEnum.default
+    effort = DEFAULT_EFFORT if is_default else target.effort.value
     client = anthropic.Anthropic(api_key=target.api_key, timeout=120, max_retries=target.max_retries)
     separate = False  # chữ của lượt trước tool ("Let me check…") cách câu trả lời một dòng
     for _ in range(max_rounds + 1):
@@ -62,7 +64,7 @@ def stream_chat(
             max_tokens=MAX_TOKENS,
             system=system,
             messages=turns,
-            output_config={"effort": EFFORT},
+            output_config={"effort": effort},
             **extra,
         ) as stream:
             for text in stream.text_stream:

@@ -22,8 +22,10 @@ from schemas.dashboard import (
 from schemas.enums import (
     AgentEmbeddingModelEnum,
     AgentLlmProviderEnum,
+    AgentLlmEffortEnum,
     AgentDocumentStatusEnum,
     AgentVectorSearchModeEnum,
+    AgentDataSourceToolParamTypeEnum,
     AgentDataSourceTypeEnum,
     AgentDriveAccountEnum,
     AgentDriveProviderEnum,
@@ -96,6 +98,7 @@ from schemas.retrieval import (
     AgentChunkHitModel,
     AgentRetrievalModel,
 )
+from schemas.label import AgentLabelInputModel, AgentLabelModel, AgentLabelRefModel
 from schemas.profile import (
     AgentProfileBaseModel,
     AgentProfileCreateModel,
@@ -122,6 +125,10 @@ from schemas.data_source import (
     AgentDataSourceCreateModel,
     AgentDataSourceUpdateModel,
     AgentDataSourceModel,
+    AgentDataSourceToolParamModel,
+    AgentDataSourceToolInputModel,
+    AgentDataSourceToolModel,
+    AgentDataSourceToolTestModel,
     AgentDataSourceProbeRequestModel,
     AgentDataSourceProbeModel,
     AgentToolCallModel,
@@ -164,6 +171,15 @@ from schemas.auth import (
     AgentSessionDto,
 )
 from schemas.scoring import (
+    AgentScoringAgentConfigModel,
+    AgentScoringEvaluationCreateModel,
+    AgentScoringEvaluationSnapshotModel,
+    AgentScoringEvaluationUpdateModel,
+    AgentScoringPassageModel,
+    AgentScoringSourceTypeEnum,
+    AgentScoringTestcaseImportModel,
+    AgentScoringTestcaseInputModel,
+    AgentScoringVerdictDto,
     AgentScoringDatasetKindEnum,
     AgentScoringFailReasonEnum,
     AgentScoringCaseDto,

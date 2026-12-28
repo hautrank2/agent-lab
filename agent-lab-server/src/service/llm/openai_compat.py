@@ -9,6 +9,7 @@ from collections.abc import Callable, Iterator
 from urllib.parse import urlparse
 
 from schemas import (
+    AgentLlmEffortEnum,
     AgentLlmProviderEnum,
     AgentLlmTargetDto,
     AgentLlmToolDto,
@@ -51,6 +52,9 @@ def stream_chat(
     if target.provider != AgentLlmProviderEnum.custom:
         # Server tự dựng có thể từ chối tham số lạ, nên chỉ xin số token ở provider đã biết.
         extra["stream_options"] = {"include_usage": True}
+    if target.effort != AgentLlmEffortEnum.default:
+        # Model không biết suy nghĩ có thể trả 400; lỗi hiện nguyên văn để người dùng đổi lại.
+        extra["reasoning_effort"] = target.effort.value
     if tools:
         extra["tools"] = [
             {

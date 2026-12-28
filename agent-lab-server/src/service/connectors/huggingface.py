@@ -182,10 +182,13 @@ def _check_clause(clause: str, keyword: str, known: set[str], hidden: set[str]) 
     return " ".join(clause.split())
 
 
-def run(
-    type_: AgentDataSourceTypeEnum, source: dict, tool_input: dict
-) -> AgentDataSourceQueryDto:
-    """Lọc / sắp xếp / phân trang một split; trả các dòng và `total` số dòng khớp."""
+def check(source: dict, tool_input: dict) -> tuple[str, str, str]:
+    """
+    Trả (split, WHERE, ORDER BY) đã kiểm tra.
+
+    Raises:
+        ValueError: split không được phép, mệnh đề sai hoặc nhắc tới cột ẩn
+    """
     split = str(tool_input.get("split", "")).strip()
     allowed = {t["name"] for t in agent_connectors.allowed_tables(source)}
     if split not in allowed:
@@ -197,6 +200,15 @@ def run(
     hidden = agent_connectors.hidden_set(source["tables"])
     where = _check_clause(str(tool_input.get("where") or ""), "WHERE", known, hidden)
     orderby = _check_clause(str(tool_input.get("orderby") or ""), "ORDER BY", known, hidden)
+    return split, where, orderby
+
+
+def run(
+    type_: AgentDataSourceTypeEnum, source: dict, tool_input: dict
+) -> AgentDataSourceQueryDto:
+    """Lọc / sắp xếp / phân trang một split; trả các dòng và `total` số dòng khớp."""
+    split, where, orderby = check(source, tool_input)
+    hidden = agent_connectors.hidden_set(source["tables"])
     try:
         offset = max(int(tool_input.get("offset") or 0), 0)
     except (TypeError, ValueError) as e:

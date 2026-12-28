@@ -20,24 +20,34 @@ from pymongo import ReturnDocument
 
 from schemas import (
     AgentDataSourceTypeEnum,
+    AgentLlmEffortEnum,
     AgentLlmProviderEnum,
+    AgentLlmTargetDto,
+    AgentPreparedTurnDto,
+    AgentScoringAgentConfigModel,
     AgentScoringDatasetKindEnum as DatasetKind,
     AgentScoringExecutionDto,
+    AgentScoringFailReasonEnum as FailReason,
     AgentScoringMetricsModel,
     AgentScoringModeEnum,
     AgentScoringResultStatusEnum as ResultStatus,
     AgentScoringRunStatusEnum as RunStatus,
+    AgentScoringSourceTypeEnum as SourceType,
     AgentScoringTableModel,
     AgentScoringTotalsModel,
 )
 from service import connectors as agent_connectors
 from service import db as agent_db
 from service import llm as agent_llm
+from service.ingestion import embedding as agent_embedding
+from service.rag import chat as agent_chat
 from service.rag import shopping_tools as agent_shopping
 from service.rag import tools as agent_tools
 from service.scoring import datasets as scoring_datasets
+from service.scoring import evaluations as scoring_evaluations
 from service.scoring import executor as scoring_executor
 from service.scoring import grader as scoring_grader
+from service.scoring import judge as scoring_judge
 from service.scoring import metrics as scoring_metrics
 from service.scoring import shopping as scoring_shopping
 
@@ -156,8 +166,10 @@ def _summarize(run_id: ObjectId) -> None:
         # Mỗi run chỉ thuộc một bộ đề, nên mọi câu có cùng loại điểm.
         if graded[0].get("rule_score") is not None:
             metrics.rule_score = 100 * sum(r["rule_score"] for r in graded) / len(graded)
-        else:
+        elif graded[0].get("soft_f1") is not None:
             metrics.soft_f1 = 100 * sum(r["soft_f1"] for r in graded) / len(graded)
+        # Chỉ bộ dựng sẵn đo tốc độ SQL; run của nguồn không có field này.
+        if "rves_reward" in graded[0]:
             metrics.r_ves = scoring_metrics.rves_score([r["rves_reward"] or 0 for r in graded])
     totals = AgentScoringTotalsModel(total=len(records), **count)
     db.scoring_runs.update_one(
@@ -166,10 +178,15 @@ def _summarize(run_id: ObjectId) -> None:
     )
 
 
-def _table(execution: AgentScoringExecutionDto) -> dict | None:
+def _table(execution: AgentScoringExecutionDto, source: dict | None = None) -> dict | None:
+    """Vài dòng đầu để hiện; cột bị ẩn của `source` (vẫn có trong `SELECT *`) bị che."""
     if execution.fail_reason:
         return None
     rows = [agent_connectors.to_json(row, set()) for row in execution.rows[:PREVIEW_ROWS]]
+    if source:
+        hidden = agent_connectors.hidden_set(source["tables"])
+        masked = [agent_connectors.is_hidden(c, hidden) for c in execution.columns]
+        rows = [["(hidden)" if m else v for v, m in zip(row, masked)] for row in rows]
     return AgentScoringTableModel(
         columns=execution.columns, rows=rows, n_rows=len(execution.rows)
     ).model_dump()
@@ -188,22 +205,108 @@ def _retry_after(err: Exception) -> float | None:
         return 60.0
 
 
+def agent_config(agent: dict, target: AgentLlmTargetDto) -> AgentScoringAgentConfigModel:
+    """
+    Cấu hình agent dùng để chấm với `target`. Model khác LLM của agent có thể không hỗ trợ
+    effort, nên khi đó dùng `default`.
+    """
+    same_llm = agent.get("provider") == target.provider.value and target.model == (
+        agent.get("model") or agent_llm.resolve(target.provider).model
+    )
+    return AgentScoringAgentConfigModel(
+        system_prompt=agent["system_prompt"],
+        temperature=agent.get("temperature", 0.2),
+        effort=agent.get("effort", "default") if same_llm else AgentLlmEffortEnum.default,
+        top_k=agent.get("top_k"),
+        min_score=agent.get("min_score"),
+    )
+
+
+def _run_config(run: dict) -> AgentScoringAgentConfigModel | None:
+    """
+    Bản chụp cấu hình của run; None khi chấm riêng model. Run có trước khi lưu cấu hình thì
+    đọc agent hiện tại.
+
+    Raises:
+        ValueError: run cũ mà agent đã bị xoá
+    """
+    if run["mode"] != AgentScoringModeEnum.agent.value:
+        return None
+    if run.get("agent_config"):
+        return AgentScoringAgentConfigModel(**run["agent_config"])
+    agent = agent_db.get_db().agents.find_one({"_id": run["agent_id"]})
+    if agent is None:
+        raise ValueError("The agent of this run was deleted")
+    target = agent_llm.resolve(AgentLlmProviderEnum(run["provider"]), run["model"])
+    return agent_config(agent, target)
+
+
+def _answer_from_source(
+    run: dict, config: AgentScoringAgentConfigModel, case: dict
+) -> AgentPreparedTurnDto:
+    """
+    Lượt trả lời giống hệt trang Q&A, chỉ thay nguồn của agent bằng nguồn đang chấm.
+
+    Raises:
+        ValueError: Retrieval lỗi (thiếu key, Gemini không trả lời…)
+    """
+    evaluation = run["evaluation"]
+    source_ids = {type_: [] for type_ in SourceType}
+    source_ids[SourceType(evaluation["source_type"])] = [ObjectId(evaluation["source_id"])]
+    agent = {
+        **config.model_dump(mode="json"),
+        "provider": run["provider"],
+        "model": run["model"],
+        "history_turns": 0,
+        "knowledge_base_ids": source_ids[SourceType.knowledge_base],
+        "data_source_ids": source_ids[SourceType.data_source],
+        "drive_ids": source_ids[SourceType.drive],
+    }
+    question = case["question"]
+    if evaluation["kind"] == DatasetKind.sql.value:
+        question = _AGENT_QUESTION.format(question=question, evidence="")
+    try:
+        prepared = agent_chat.prepare_turn(
+            agent, question, [], source_tools=evaluation.get("tools")
+        )
+    except (
+        agent_embedding.EmbeddingCallError, agent_embedding.EmbeddingNotConfiguredError
+    ) as e:
+        raise ValueError(f"Document search failed: {e}") from e
+    return prepared._replace(target=prepared.target._replace(max_retries=LLM_RETRIES))
+
+
 def _score_case(
     run: dict,
-    agent: dict | None,
+    config: AgentScoringAgentConfigModel | None,
     case: dict,
     conn: psycopg.Connection | None,
     source: dict | None,
 ) -> dict:
     """
     Hỏi LLM, chấm, trả các field của kết quả. Lỗi LLM / database ném ra cho `_run_safe`.
-    `conn` là database BIRD để chấm SQL; None = câu mua sắm, `source` là catalog.
+    `conn` là database để chấm SQL, None khi không chấm bằng SQL. `source` là data source agent
+    truy vấn (catalog với câu mua sắm), hoặc nguồn của Studio khi run có `evaluation`.
     """
+    evaluation = run.get("evaluation")
+    kind = evaluation["kind"] if evaluation else (
+        DatasetKind.shopping.value if conn is None else DatasetKind.sql.value
+    )
     target = agent_llm.resolve(AgentLlmProviderEnum(run["provider"]), run["model"])
     target = target._replace(max_retries=LLM_RETRIES)
-    max_rounds = {}
-    if conn is None:
-        system_prompt = agent["system_prompt"] if agent else scoring_shopping.SYSTEM_PROMPT
+    if config:
+        target = target._replace(effort=config.effort)
+    temperature = config.temperature if config else 0.0
+    max_rounds, messages, passages = {}, [], []
+    if evaluation:
+        prepared = _answer_from_source(run, config, case)
+        hits = prepared.retrieval.hits if prepared.retrieval else []
+        passages = [
+            {"filename": h.filename, "page": h.page, "score": h.score, "text": h.text}
+            for h in hits
+        ]
+    elif conn is None:
+        system_prompt = config.system_prompt if config else scoring_shopping.SYSTEM_PROMPT
         messages = [
             {
                 "role": "system",
@@ -211,27 +314,24 @@ def _score_case(
             },
             {"role": "user", "content": case["question"]},
         ]
-        temperature = agent.get("temperature", 0.2) if agent else 0.0
         max_rounds = {"max_rounds": agent_shopping.MAX_TOOL_ROUNDS}
-    elif agent and source:
+    elif config and source:
         evidence = f"\n\nEvidence: {case['evidence']}" if case["evidence"].strip() else ""
         messages = [
             {
                 "role": "system",
-                "content": f"{agent['system_prompt']}\n\n{agent_tools.system_section([source])}",
+                "content": f"{config.system_prompt}\n\n{agent_tools.system_section([source])}",
             },
             {
                 "role": "user",
                 "content": _AGENT_QUESTION.format(question=case["question"], evidence=evidence),
             },
         ]
-        temperature = agent.get("temperature", 0.2)
     else:
         messages = [{"role": "user", "content": case["prompt"]}]
-        temperature = 0.0
     tools, execute = None, None
     outages: list[str] = []
-    if source:
+    if source and not evaluation:
         tools = agent_tools.build_tools([source])
 
         def execute(name: str, tool_input: dict):  # noqa: ANN202
@@ -240,23 +340,42 @@ def _score_case(
                 outages.append(outcome.call["error"])
             return outcome
 
-    answer, tool_calls = "", []
+    answer, tool_calls, drive_reads = "", [], []
     usage = {"input_tokens": 0, "output_tokens": 0}
     started = time.perf_counter()
-    for event, data in agent_llm.stream_chat(
-        target, messages, temperature, tools, execute, **max_rounds
-    ):
+    events = (
+        agent_chat.run_turn(prepared, outages)
+        if evaluation
+        else agent_llm.stream_chat(target, messages, temperature, tools, execute, **max_rounds)
+    )
+    for event, data in events:
         if event == "delta":
             answer += data["text"]
         elif event == "tool_result":
             tool_calls.append(data)
+        elif event == "drive_result":
+            drive_reads.append(data)
         elif event == "usage":
             usage = {k: usage[k] + (data[k] or 0) for k in usage}
     llm_ms = (time.perf_counter() - started) * 1000
 
-    if conn is None:
+    if drive_reads and not any(read["ok"] for read in drive_reads):
+        raise ValueError(f"The agent could not open the drive. {drive_reads[-1]['error']}")
+    if kind == DatasetKind.answer.value:
+        verdict = scoring_judge.grade(
+            AgentLlmProviderEnum(evaluation["judge_provider"]),
+            evaluation["judge_model"],
+            case["question"],
+            case["expected"],
+            answer,
+            LLM_RETRIES,
+        )
+        passed = verdict.passed
+        fail_reason = None if passed else FailReason.wrong_answer
+        fields = {"judge_reason": verdict.reason}
+    elif kind == DatasetKind.shopping.value:
         grade = scoring_shopping.grade(source, case, tool_calls)
-        passed = grade.passed
+        passed, fail_reason = grade.passed, grade.fail_reason
         fields = {
             "rule_score": grade.rule_score,
             "checks": [check.model_dump() for check in grade.checks],
@@ -265,27 +384,35 @@ def _score_case(
         }
     else:
         sql = scoring_grader.extract_sql(answer)
-        grade = scoring_grader.grade(conn, sql, case["gold_sql"])
-        passed = bool(grade.ex)
+        # SQL chạy trên database của người dùng phải qua cùng bước kiểm tra với tool truy vấn.
+        check = (
+            {"check": lambda text: scoring_evaluations.check_sql(source, text)}
+            if evaluation
+            else {}
+        )
+        grade = scoring_grader.grade(conn, sql, case["gold_sql"], **check)
+        passed, fail_reason = bool(grade.ex), grade.fail_reason
+        shown_source = source if evaluation else None
         fields = {
             "error": grade.pred.error or None,
             "soft_f1": grade.soft_f1,
-            "rves_reward": (
-                scoring_grader.measure_rves(conn, sql, case["gold_sql"]) if passed else None
-            ),
             "llm_sql": sql,
-            "pred": _table(grade.pred),
-            "gold": _table(grade.gold),
+            "pred": _table(grade.pred, shown_source),
+            "gold": _table(grade.gold, shown_source),
             "pred_ms": round(grade.pred.elapsed_ms, 1),
             "gold_ms": round(grade.gold.elapsed_ms, 1),
         }
+        if not evaluation:  # đo tốc độ chạy lại SQL nhiều lần, không làm trên database người dùng
+            fields["rves_reward"] = (
+                scoring_grader.measure_rves(conn, sql, case["gold_sql"]) if passed else None
+            )
     if outages and not passed:
         # Tool từng hỏng vì database tắt: không biết model có trả lời đúng hay không.
         raise ValueError(f"The database failed while the model was answering. {outages[0]}")
     price = PRICES.get(run["model"])
     return {
         "status": (ResultStatus.passed if passed else ResultStatus.failed).value,
-        "fail_reason": grade.fail_reason.value if grade.fail_reason else None,
+        "fail_reason": fail_reason.value if fail_reason else None,
         "error": None,
         **fields,
         "answer": answer[:MAX_ANSWER_CHARS],
@@ -297,6 +424,8 @@ def _score_case(
             else None
         ),
         "tool_calls": tool_calls,
+        "drive_reads": drive_reads,
+        "passages": passages,
     }
 
 
@@ -311,15 +440,20 @@ def _run_safe(run_id: ObjectId) -> None:
         )
         if run is None:
             return
-        agent = None
-        if run["mode"] == AgentScoringModeEnum.agent.value:
-            agent = db.agents.find_one({"_id": run["agent_id"]})
-            if agent is None:
-                _finish(run_id, RunStatus.error, "The agent of this run was deleted")
-                return
+        evaluation, studio_source = run.get("evaluation"), None
+        try:
+            config = _run_config(run)
+            if evaluation:
+                evaluation = evaluation | {"source_id": ObjectId(evaluation["source_id"])}
+                studio_source = scoring_evaluations.open_source(evaluation)
+        except ValueError as e:
+            _finish(run_id, RunStatus.error, str(e))
+            return
 
-        dataset = scoring_datasets.get_dataset_record(run["dataset_id"])
-        is_shopping = dataset["kind"] == DatasetKind.shopping.value
+        is_shopping = not evaluation and (
+            scoring_datasets.get_dataset_record(run["dataset_id"])["kind"]
+            == DatasetKind.shopping.value
+        )
         catalog: dict | None = None
         connections: dict[str, psycopg.Connection] = {}
         sources: dict[str, dict] = {}
@@ -330,16 +464,23 @@ def _run_safe(run_id: ObjectId) -> None:
                 current = db.scoring_runs.find_one({"_id": run_id}, {"status": 1})
                 if current is None or current["status"] != RunStatus.running.value:
                     return  # người dùng đã dừng
-                case = db.scoring_cases.find_one({"_id": result["case_id"]})
+                case = scoring_datasets.find_cases([result["case_id"]])[result["case_id"]]
                 db_id = case["db_id"]
 
                 # Database tắt là lỗi của cả run: các câu giữ `pending`, bật lên rồi chạy tiếp.
                 try:
-                    if is_shopping:
+                    if evaluation:
+                        # Một nguồn dùng chung một kết nối, không chia theo nhóm câu hỏi.
+                        db_id = ""
+                        if evaluation["kind"] == DatasetKind.sql.value and (
+                            db_id not in connections or connections[db_id].broken
+                        ):
+                            connections[db_id] = scoring_executor.connect_source(studio_source)
+                    elif is_shopping:
                         catalog = catalog or scoring_shopping.data_source()
                     elif db_id not in connections or connections[db_id].broken:
                         connections[db_id] = scoring_executor.connect(db_id)
-                    if agent and not is_shopping and db_id not in sources:
+                    if config and not evaluation and not is_shopping and db_id not in sources:
                         sources[db_id] = _data_source(db_id)
                 except ValueError as e:
                     _finish(run_id, RunStatus.error, str(e))
@@ -350,11 +491,20 @@ def _run_safe(run_id: ObjectId) -> None:
                 )
                 try:
                     fields = _score_case(
-                        run, agent, case, connections.get(db_id), catalog or sources.get(db_id)
+                        run,
+                        config,
+                        case,
+                        connections.get(db_id),
+                        studio_source or catalog or sources.get(db_id),
                     )
                     errors_in_a_row = 0
                 except Exception as e:
-                    target = agent_llm.resolve(AgentLlmProviderEnum(run["provider"]), run["model"])
+                    if isinstance(e, scoring_judge.JudgeCallError):
+                        e, target = e.error, e.target
+                    else:
+                        target = agent_llm.resolve(
+                            AgentLlmProviderEnum(run["provider"]), run["model"]
+                        )
                     wait = _retry_after(e)
                     if wait is not None:
                         db.scoring_results.update_one(

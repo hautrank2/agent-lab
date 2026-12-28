@@ -1,15 +1,23 @@
 import { useState } from "react";
 
 import type { CaseRowModel } from "../type";
-import type { StatusFilterType } from "./type";
+import type { CaseBrowserProps, CaseFilterModel } from "./type";
 
 const PAGE_SIZE = 50;
 
-export const useCaseBrowser = (rows: CaseRowModel[]) => {
-  const [database, setDatabase] = useState("all");
-  const [status, setStatus] = useState<StatusFilterType>("all");
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(0);
+export const useCaseBrowser = ({
+  rows,
+  initialFilter,
+  onFilterChange,
+}: Pick<CaseBrowserProps, "rows" | "initialFilter" | "onFilterChange">) => {
+  const [filter, setFilter] = useState<CaseFilterModel>({
+    database: "all",
+    status: "all",
+    search: "",
+    page: 0,
+    ...initialFilter,
+  });
+  const { database, status, search, page } = filter;
 
   const keyword = search.trim().toLowerCase();
   const matchesStatus = (row: CaseRowModel) => {
@@ -29,25 +37,21 @@ export const useCaseBrowser = (rows: CaseRowModel[]) => {
   const currentPage = Math.min(page, nPages - 1);
 
   /** Đổi bộ lọc luôn về trang đầu, nếu không có thể rơi vào trang giữa danh sách mới. */
-  const withFirstPage =
-    <T,>(setter: (value: T) => void) =>
-    (value: T) => {
-      setter(value);
-      setPage(0);
-    };
+  const change = (part: Partial<CaseFilterModel>) => {
+    const next = { ...filter, page: 0, ...part };
+    setFilter(next);
+    onFilterChange?.(next);
+  };
 
   return {
     databases: [...new Set(rows.map((row) => row.db_id))].sort(),
     database,
-    setDatabase: withFirstPage(setDatabase),
     status,
-    setStatus: withFirstPage(setStatus),
     search,
-    setSearch: withFirstPage(setSearch),
     filtered,
     visible: filtered.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE),
     page: currentPage,
     nPages,
-    setPage,
+    change,
   };
 };

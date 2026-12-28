@@ -456,6 +456,20 @@ export type AgentRetrievalModel = {
 
 // ======================= Agent =======================
 
+/** default = để provider tự quyết. */
+export type AgentLlmEffortType = "default" | "low" | "medium" | "high";
+
+export type AgentLabelRefModel = {
+  /** Đọc được, sinh từ title lúc tạo rồi giữ nguyên. */
+  id: string;
+  title: string;
+};
+
+export type AgentLabelModel = AgentLabelRefModel & {
+  n_agents: number;
+  created_at: string;
+};
+
 export type AgentProfileInputModel = {
   name: string;
   description: string;
@@ -468,6 +482,9 @@ export type AgentProfileInputModel = {
   base_url: string;
   system_prompt: string;
   temperature: number;
+  effort: AgentLlmEffortType;
+  /** Id label của chủ agent, vd "used_to_score". */
+  label_ids: string[];
   knowledge_base_ids: string[];
   /** Database ngoài agent được truy vấn (chỉ đọc). */
   data_source_ids: string[];
@@ -485,6 +502,7 @@ export type AgentProfileModel = AgentProfileInputModel & {
   owner_id: string | null;
   /** Thuộc tài khoản đang đăng nhập (được sửa / xoá). */
   is_mine: boolean;
+  labels: AgentLabelRefModel[];
   n_conversations: number;
   created_at: string;
   updated_at: string;
@@ -523,6 +541,35 @@ export type AgentDataSourceInputModel = {
   uri?: string;
 };
 
+export type AgentDataSourceToolParamType = "string" | "integer" | "number" | "boolean" | "date";
+
+export type AgentDataSourceToolParamModel = {
+  name: string;
+  type: AgentDataSourceToolParamType;
+  description: string;
+  required: boolean;
+};
+
+/** Tool tự tạo: câu truy vấn mẫu có tham số `:ten` do agent điền. */
+export type AgentDataSourceToolInputModel = {
+  name: string;
+  description: string;
+  parameters: AgentDataSourceToolParamModel[];
+  /** Collection (MongoDB) hoặc split (Hugging Face); rỗng với SQL. */
+  table: string;
+  /** Câu SELECT, pipeline JSON, hoặc điều kiện WHERE (Hugging Face). */
+  query: string;
+  /** Chỉ dùng cho Hugging Face. */
+  order_by: string;
+};
+
+export type AgentDataSourceToolModel = AgentDataSourceToolInputModel & { id: string };
+
+export type AgentDataSourceToolTestModel = {
+  tool: AgentDataSourceToolInputModel;
+  arguments: Record<string, unknown>;
+};
+
 export type AgentDataSourceModel = Omit<AgentDataSourceInputModel, "uri"> & {
   id: string;
   /** Id tài khoản sở hữu; null với dữ liệu chưa gán chủ. */
@@ -532,6 +579,7 @@ export type AgentDataSourceModel = Omit<AgentDataSourceInputModel, "uri"> & {
   /** URI đã che mật khẩu — server không bao giờ trả URI thật. */
   uri_masked: string;
   table_schemas: AgentDataSourceTableSchemaModel[];
+  tools: AgentDataSourceToolModel[];
   n_agents: number;
   inspected_at: string | null;
   created_at: string;

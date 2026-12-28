@@ -7,23 +7,33 @@ import {
   Library,
   MessagesSquare,
   Plus,
+  Tags,
 } from "lucide-react";
 import Link from "next/link";
 
 import { AgentAvatar } from "~/app/_components/agent-avatar";
 import { DatabaseBanner } from "~/app/_components/database-banner";
 import { PageHeading } from "~/app/_components/page-heading";
+import { LabelBadges, LabelPicker } from "~/components/shared/label-picker";
 import { OwnerScopeFilter, SharedBadge } from "~/components/shared/owner-scope";
 import { ViewModeToggle } from "~/components/shared/view-mode-toggle";
 import { Button } from "~/components/ui/button";
 import { cardVariants } from "~/components/ui/card";
 import { Spinner } from "~/components/ui/spinner";
 import { cn } from "~/lib/utils";
+import { LabelManager } from "../label-manager";
 import { useAgentList } from "./hook";
 
 export const AgentList = () => {
   const {
     agents,
+    visibleAgents,
+    labels,
+    labelIds,
+    setLabelIds,
+    managingLabels,
+    setManagingLabels,
+    reload,
     error,
     kbNames,
     duplicate,
@@ -50,7 +60,22 @@ export const AgentList = () => {
       </PageHeading>
       <DatabaseBanner />
       <div className="studio-agent-toolbar flex flex-wrap items-center justify-between gap-2">
-        <OwnerScopeFilter value={scope} onChange={changeScope} />
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <OwnerScopeFilter value={scope} onChange={changeScope} />
+          {labels.length > 0 && (
+            <LabelPicker
+              className="studio-agent-label-filter"
+              placeholder="Filter by label"
+              options={labels}
+              value={labelIds}
+              onChange={setLabelIds}
+            />
+          )}
+          <Button variant="ghost" size="sm" onClick={() => setManagingLabels(true)}>
+            <Tags />
+            Manage labels
+          </Button>
+        </div>
         <ViewModeToggle value={viewMode} onChange={setViewMode} />
       </div>
       {duplicatedAgent && (
@@ -97,7 +122,13 @@ export const AgentList = () => {
         </div>
       )}
 
-      {agents && agents.length > 0 && viewMode === "table" && (
+      {agents && agents.length > 0 && visibleAgents.length === 0 && (
+        <p className="studio-agent-no-match text-sm text-muted-foreground">
+          No agent has all the selected labels.
+        </p>
+      )}
+
+      {visibleAgents.length > 0 && viewMode === "table" && (
         <div
           className={cn(cardVariants(), "studio-agent-list overflow-x-auto")}
         >
@@ -122,7 +153,7 @@ export const AgentList = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-border/50">
-              {agents.map((agent) => {
+              {visibleAgents.map((agent) => {
                 const names = kbNames(agent.knowledge_base_ids);
                 return (
                   <tr
@@ -130,7 +161,7 @@ export const AgentList = () => {
                     data-agent-id={agent.id}
                     className="hover:bg-muted/30"
                   >
-                    <td className="max-w-xs px-4 py-3">
+                    <td className="min-w-60 max-w-xs px-4 py-3">
                       <Link
                         href={`/agents/${agent.id}`}
                         className="flex min-w-0 items-start gap-2.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
@@ -151,6 +182,7 @@ export const AgentList = () => {
                           <span className="truncate text-xs text-muted-foreground">
                             {agent.description || "No description"}
                           </span>
+                          <LabelBadges labels={agent.labels} className="mt-1" />
                         </span>
                       </Link>
                     </td>
@@ -170,6 +202,7 @@ export const AgentList = () => {
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground tabular-nums">
                       top_k {agent.top_k} · T {agent.temperature}
+                      <span className="block">effort {agent.effort ?? "default"}</span>
                     </td>
                     <td className="whitespace-nowrap px-4 py-3">
                       <div className="flex justify-end gap-1.5">
@@ -210,9 +243,9 @@ export const AgentList = () => {
         </div>
       )}
 
-      {agents && agents.length > 0 && viewMode === "grid" && (
+      {visibleAgents.length > 0 && viewMode === "grid" && (
         <ul className="studio-agent-list grid gap-3 md:grid-cols-2">
-          {agents.map((agent) => {
+          {visibleAgents.map((agent) => {
             const names = kbNames(agent.knowledge_base_ids);
             return (
               <li
@@ -239,6 +272,7 @@ export const AgentList = () => {
                     <span className="line-clamp-2 text-sm text-muted-foreground">
                       {agent.description || "No description"}
                     </span>
+                    <LabelBadges labels={agent.labels} className="mt-1" />
                   </span>
                 </Link>
                 <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
@@ -250,7 +284,8 @@ export const AgentList = () => {
                     {names.length > 0 ? names.join(", ") : "no knowledge base"}
                   </span>
                   <span>
-                    top_k {agent.top_k} · T {agent.temperature}
+                    top_k {agent.top_k} · T {agent.temperature} · effort{" "}
+                    {agent.effort ?? "default"}
                   </span>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -285,6 +320,10 @@ export const AgentList = () => {
             );
           })}
         </ul>
+      )}
+
+      {managingLabels && (
+        <LabelManager onClose={() => setManagingLabels(false)} onChanged={reload} />
       )}
     </>
   );

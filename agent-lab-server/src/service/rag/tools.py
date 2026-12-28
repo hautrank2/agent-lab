@@ -5,6 +5,7 @@ Mỗi loại truy vấn một tool, tham số `source_id` chọn database:
 - query_mongo  MongoDB — collection + aggregation pipeline
 - query_dataset  dataset Hugging Face — split + WHERE / ORDER BY, trả kèm tổng số dòng khớp
 Catalog sản phẩm (PostgreSQL) dùng bộ tool riêng thay cho query_sql, xem `shopping_tools.py`.
+Tool người dùng tự tạo trên data source được thêm vào sau, xem `custom_tools.py`.
 Schema các bảng (đọc sẵn lúc lưu data source) được ghép vào system prompt để LLM viết
 truy vấn đúng tên bảng / cột mà không phải gọi thêm tool khám phá.
 """
@@ -21,6 +22,7 @@ from schemas import (
 )
 from service import connectors as agent_connectors
 from service.connectors import sql as connector_sql
+from service.rag import custom_tools as agent_custom_tools
 from service.rag import shopping_tools as agent_shopping
 
 MAX_RESULT_CHARS = 15000  # kết quả gửi lại LLM; bảng hiện trên UI vẫn đủ row_limit dòng
@@ -33,10 +35,11 @@ _TOOL_BY_TYPE = {
     AgentDataSourceTypeEnum.mongodb.value: "query_mongo",
     AgentDataSourceTypeEnum.huggingface.value: "query_dataset",
 }
+QUERY_TOOLS = ("query_sql", *_TOOL_BY_TYPE.values())
 
 
 def build_tools(sources: list[dict]) -> list[AgentLlmToolDto]:
-    """Tool theo loại database mà agent có (không có MongoDB thì không có query_mongo…)."""
+    """Tool theo loại database mà agent có, rồi các tool tự tạo trên những database đó."""
     shops = [s for s in sources if agent_shopping.is_shop(s)]
     tools = agent_shopping.build_tools(shops)
     sql_ids = [str(s["_id"]) for s in sources if s["type"] in _SQL_TYPES and s not in shops]
@@ -131,16 +134,23 @@ def build_tools(sources: list[dict]) -> list[AgentLlmToolDto]:
                 },
             )
         )
-    return tools
+    return tools + agent_custom_tools.build_tools(sources)
 
 
 def system_section(sources: list[dict]) -> str:
     """Mô tả các database + schema, nối vào cuối system prompt của agent."""
+    custom = ", ".join(agent_custom_tools.index(sources))
+    prepared = (
+        f"\n\nThese tools run a prepared query on one data source: {custom}. When one of them "
+        "fits the question, use it instead of writing your own query."
+        if custom
+        else ""
+    )
     shops = [s for s in sources if agent_shopping.is_shop(s)]
     shop_section = agent_shopping.system_section(shops) if shops else ""
     sources = [s for s in sources if s not in shops]
     if not sources:
-        return shop_section
+        return shop_section + prepared
     lines = [
         "## Databases",
         "You can query these read-only databases and datasets with the tools "
@@ -180,13 +190,14 @@ def system_section(sources: list[dict]) -> str:
                 lines.append(f"  fields: {fields}")
     if shop_section:
         lines.append(f"\n{shop_section}")
-    return "\n".join(lines)
+    return "\n".join(lines) + prepared
 
 
 def execute(sources: list[dict], name: str, tool_input: dict) -> AgentToolOutcomeDto:
     """Chạy một lời gọi tool của LLM. Lỗi (truy vấn sai, bị chặn…) trả về cho LLM tự sửa."""
     by_id = {str(s["_id"]): s for s in sources}
-    source = by_id.get(str(tool_input.get("source_id", "")))
+    custom_source, custom_tool = agent_custom_tools.index(sources).get(name, (None, None))
+    source = custom_source or by_id.get(str(tool_input.get("source_id", "")))
     call = AgentToolCallModel(
         id=uuid.uuid4().hex[:12],
         tool=name,
@@ -204,21 +215,23 @@ def execute(sources: list[dict], name: str, tool_input: dict) -> AgentToolOutcom
     try:
         if source is None:
             raise ValueError(f"Unknown source_id. Use one of: {', '.join(by_id)}")
-        is_shop = agent_shopping.is_shop(source)
-        expected = (
-            agent_shopping.TOOL_NAMES
-            if is_shop
-            else (_TOOL_BY_TYPE.get(source["type"], "query_sql"),)
-        )
+        is_shop = custom_tool is None and agent_shopping.is_shop(source)
+        if custom_tool:
+            expected = (name,)
+        elif is_shop:
+            expected = agent_shopping.TOOL_NAMES
+        else:
+            expected = (_TOOL_BY_TYPE.get(source["type"], "query_sql"),)
         if name not in expected:
             raise ValueError(
                 f"{source['name']} is a {source['type']} source — use {', '.join(expected)}"
             )
-        result = (
-            agent_shopping.run(source, name, tool_input)
-            if is_shop
-            else agent_connectors.run(source, tool_input)
-        )
+        if custom_tool:
+            result = agent_custom_tools.run(source, custom_tool, tool_input)
+        elif is_shop:
+            result = agent_shopping.run(source, name, tool_input)
+        else:
+            result = agent_connectors.run(source, tool_input)
         call = call.model_copy(
             update={
                 "query": result.query,
@@ -238,7 +251,12 @@ def execute(sources: list[dict], name: str, tool_input: dict) -> AgentToolOutcom
         if is_shop:
             # Một câu mua sắm gọi tool nhiều lượt: tên cột chỉ ghi một lần cho đỡ tốn token.
             payload["rows"] = [[row.get(c) for c in result.columns] for row in result.rows]
-        if result.truncated and result.total is not None:
+        if result.truncated and custom_tool:
+            payload["note"] = (
+                f"Only the first {len(result.rows)} rows are shown — there are more. "
+                "Narrow the parameters if this tool allows it."
+            )
+        elif result.truncated and result.total is not None:
             payload["note"] = (
                 f"{result.total} rows match; only {len(result.rows)} are shown. Use `total` "
                 "for counts and `offset` for the next page."

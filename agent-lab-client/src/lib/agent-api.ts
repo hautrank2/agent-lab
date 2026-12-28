@@ -13,6 +13,9 @@ import type {
   AgentDataSourceModel,
   AgentDataSourceProbeModel,
   AgentDataSourceProbeRequestModel,
+  AgentDataSourceToolInputModel,
+  AgentDataSourceToolTestModel,
+  AgentToolCallModel,
   AgentDocumentChunksModel,
   AgentDocumentPreviewModel,
   AgentDocumentReaderModel,
@@ -38,6 +41,7 @@ import type {
   AgentGuestPlaygroundModel,
   AgentKnowledgeBaseInputModel,
   AgentKnowledgeBaseModel,
+  AgentLabelModel,
   AgentKnowledgeBaseUpdateResultModel,
   AgentLlmModelsModel,
   AgentLlmOverrideModel,
@@ -54,12 +58,16 @@ import type {
   AgentRetrievalModel,
   AgentScoringCaseDetailModel,
   AgentScoringCaseListModel,
+  AgentScoringCaseModel,
   AgentScoringDatasetModel,
+  AgentScoringEvaluationCreateModel,
+  AgentScoringJudgeModel,
   AgentScoringReportFormatType,
   AgentScoringResultModel,
   AgentScoringRunCreateModel,
   AgentScoringRunDetailModel,
   AgentScoringRunModel,
+  AgentScoringTestcaseInputModel,
   AgentSearchRequestModel,
   AgentSyncHookModel,
   AgentTrialEventType,
@@ -115,7 +123,7 @@ const getJson = async <T>(path: string, signal?: AbortSignal): Promise<T> =>
   (await (await request(path, { signal })).json()) as T;
 
 const sendJson = async <T>(
-  method: "POST" | "PATCH",
+  method: "POST" | "PATCH" | "PUT",
   path: string,
   body: unknown,
   signal?: AbortSignal
@@ -177,6 +185,44 @@ export const agentDashboardApi = (
 
 export const scoringDatasetListApi = (signal?: AbortSignal) =>
   getJson<AgentScoringDatasetModel[]>("/scoring/datasets", signal);
+
+export const scoringEvaluationCreateApi = (body: AgentScoringEvaluationCreateModel) =>
+  sendJson<AgentScoringDatasetModel>("POST", "/scoring/evaluations", body);
+
+export const scoringEvaluationUpdateApi = (id: string, body: AgentScoringJudgeModel) =>
+  sendJson<AgentScoringDatasetModel>("PATCH", `/scoring/evaluations/${id}`, body);
+
+export const scoringEvaluationDeleteApi = (id: string) => remove(`/scoring/evaluations/${id}`);
+
+export const scoringTestcaseCreateApi = (
+  evaluationId: string,
+  body: AgentScoringTestcaseInputModel,
+) =>
+  sendJson<AgentScoringCaseModel>(
+    "POST",
+    `/scoring/evaluations/${evaluationId}/testcases`,
+    body,
+  );
+
+/** CSV có cột `question`, `expected` và (không bắt buộc) `group`. */
+export const scoringTestcaseImportApi = async (
+  evaluationId: string,
+  file: File,
+): Promise<{ added: number }> => {
+  const fd = new FormData();
+  fd.append("file", file);
+  const res = await request(`/scoring/evaluations/${evaluationId}/testcases/import`, {
+    method: "POST",
+    body: fd,
+  });
+  return (await res.json()) as { added: number };
+};
+
+/** Câu đã có trong một run thì thành bản mới, id trả về khác id cũ. */
+export const scoringTestcaseUpdateApi = (id: string, body: AgentScoringTestcaseInputModel) =>
+  sendJson<AgentScoringCaseModel>("PUT", `/scoring/testcases/${id}`, body);
+
+export const scoringTestcaseDeleteApi = (id: string) => remove(`/scoring/testcases/${id}`);
 
 export const scoringCaseListApi = (datasetId: string, signal?: AbortSignal) =>
   getJson<AgentScoringCaseListModel>(`/scoring/datasets/${datasetId}/cases`, signal);
@@ -380,6 +426,17 @@ export const agentUpdateApi = (id: string, body: Partial<AgentProfileInputModel>
 
 export const agentDeleteApi = (id: string) => remove(`/agents/${id}`);
 
+export const labelListApi = (signal?: AbortSignal) =>
+  getJson<AgentLabelModel[]>("/agent-labels", signal);
+
+export const labelCreateApi = (title: string) =>
+  sendJson<AgentLabelModel>("POST", "/agent-labels", { title });
+
+export const labelRenameApi = (id: string, title: string) =>
+  sendJson<AgentLabelModel>("PATCH", `/agent-labels/${id}`, { title });
+
+export const labelDeleteApi = (id: string) => remove(`/agent-labels/${id}`);
+
 /** URL đầy đủ của endpoint ask — hiện trong phần "Tích hợp" của agent. */
 export const agentAskUrl = (id: string) => `${BASE}/agents/${id}/ask`;
 
@@ -421,6 +478,24 @@ export const dataSourceRefreshSchemaApi = (id: string) =>
   sendJson<AgentDataSourceModel>("POST", `/data-sources/${id}/refresh-schema`, {});
 
 export const dataSourceDeleteApi = (id: string) => remove(`/data-sources/${id}`);
+
+export const dataSourceToolCreateApi = (id: string, body: AgentDataSourceToolInputModel) =>
+  sendJson<AgentDataSourceModel>("POST", `/data-sources/${id}/tools`, body);
+
+export const dataSourceToolUpdateApi = (
+  id: string,
+  toolId: string,
+  body: AgentDataSourceToolInputModel
+) => sendJson<AgentDataSourceModel>("PUT", `/data-sources/${id}/tools/${toolId}`, body);
+
+export const dataSourceToolDeleteApi = async (id: string, toolId: string) => {
+  const res = await request(`/data-sources/${id}/tools/${toolId}`, { method: "DELETE" });
+  return (await res.json()) as AgentDataSourceModel;
+};
+
+/** Chạy thử tool chưa lưu; lỗi truy vấn nằm ở `error` của kết quả. */
+export const dataSourceToolTestApi = (id: string, body: AgentDataSourceToolTestModel) =>
+  sendJson<AgentToolCallModel>("POST", `/data-sources/${id}/tools/test`, body);
 
 // ======================= Drive =======================
 

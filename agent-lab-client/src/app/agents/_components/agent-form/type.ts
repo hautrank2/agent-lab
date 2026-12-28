@@ -4,6 +4,7 @@ import type {
   AgentDataSourceModel,
   AgentDriveModel,
   AgentKnowledgeBaseModel,
+  AgentLabelRefModel,
 } from "~/types";
 
 export const agentFormSchema = z
@@ -18,6 +19,8 @@ export const agentFormSchema = z
     base_url: z.string().trim().max(500),
     system_prompt: z.string().trim().min(1, "Required").max(20000),
     temperature: z.number().min(0).max(1.5),
+    effort: z.enum(["default", "low", "medium", "high"]),
+    label_ids: z.array(z.string()).max(20, "Up to 20 labels"),
     knowledge_base_ids: z.array(z.string()),
     data_source_ids: z.array(z.string()),
     drive_ids: z.array(z.string()),
@@ -48,6 +51,8 @@ export type AgentFormProps = {
   defaultValues: AgentFormValues;
   config: AgentConfigModel | null;
   knowledgeBases: AgentKnowledgeBaseModel[];
+  labels: AgentLabelRefModel[];
+  onCreateLabel: (title: string) => Promise<AgentLabelRefModel>;
   /** Rỗng khi server tắt data source. */
   dataSources: AgentDataSourceModel[];
   /** Rỗng khi server tắt Drive. */

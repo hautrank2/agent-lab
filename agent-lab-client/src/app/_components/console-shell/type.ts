@@ -12,6 +12,8 @@ export type ConsoleNavItemModel = {
   exact?: boolean;
   /** Các path khác cũng thuộc mục này (vd trang tài liệu `/document/:id` thuộc Knowledge base). */
   alsoMatch?: string[];
+  /** Các trang con: chỉ có chữ, nằm dưới mục này; ẩn khi sidebar thu nhỏ. */
+  subItems?: Pick<ConsoleNavItemModel, "href" | "label" | "alsoMatch">[];
 };
 
 export type ConsoleNavLinkProps = {

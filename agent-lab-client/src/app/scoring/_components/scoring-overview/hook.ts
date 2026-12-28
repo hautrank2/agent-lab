@@ -3,9 +3,10 @@ import { useEffect, useState } from "react";
 import { scoringRunListApi } from "~/lib/agent-api";
 import type { AgentScoringRunModel } from "~/types";
 
-import { errorMessage, useDatasetCases, useDatasets } from "../hook";
+import { errorMessage } from "../hook";
 
-const useRunList = () => {
+/** Lịch sử chạy. Trang chỉ xem nên không tự hỏi lại server; nút Reload tải lại. */
+export const useRunList = () => {
   const [runs, setRuns] = useState<AgentScoringRunModel[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reloading, setReloading] = useState(false);
@@ -35,31 +36,6 @@ const useRunList = () => {
     reload: () => {
       setReloading(true);
       setVersion((v) => v + 1);
-    },
-  };
-};
-
-/** Dữ liệu của cả hai tab. Trang chỉ xem nên không tự hỏi lại server; nút Reload tải lại tab đang mở. */
-export const useScoringOverview = () => {
-  const [tab, setTab] = useState("runs");
-  const runList = useRunList();
-  const datasetList = useDatasets();
-  const cases = useDatasetCases(
-    tab === "datasets" ? (datasetList.dataset?.id ?? null) : null,
-  );
-
-  const onRuns = tab === "runs";
-  return {
-    tab,
-    setTab,
-    runList,
-    datasetList,
-    cases,
-    reloading: onRuns ? runList.reloading : datasetList.reloading || cases.reloading,
-    reload: () => {
-      if (onRuns) return runList.reload();
-      datasetList.reload();
-      if (datasetList.dataset) cases.reload();
     },
   };
 };

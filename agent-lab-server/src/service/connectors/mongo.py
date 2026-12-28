@@ -173,10 +173,13 @@ def _check(node: object, allowed: set[str], hidden: set[str]) -> None:
         _check_field(node, hidden)
 
 
-def run(
-    type_: AgentDataSourceTypeEnum, source: dict, tool_input: dict
-) -> AgentDataSourceQueryDto:
-    """Kiểm tra và chạy truy vấn chỉ đọc trong phạm vi được phép."""
+def check(source: dict, tool_input: dict) -> tuple[str, list[dict]]:
+    """
+    Trả (collection, pipeline) đã kiểm tra.
+
+    Raises:
+        ValueError: pipeline sai dạng, có lệnh ghi, hoặc ngoài phạm vi được phép
+    """
     collection = str(tool_input.get("collection", "")).strip()
     allowed = {t["name"] for t in agent_connectors.allowed_tables(source)}
     if collection not in allowed:
@@ -198,9 +201,17 @@ def run(
         for stage in pipeline
     ):
         raise ValueError('pipeline must be a list of stages, e.g. [{"$match": {...}}]')
+    _check(pipeline, allowed, agent_connectors.hidden_set(source["tables"]))
+    return collection, pipeline
+
+
+def run(
+    type_: AgentDataSourceTypeEnum, source: dict, tool_input: dict
+) -> AgentDataSourceQueryDto:
+    """Kiểm tra và chạy truy vấn chỉ đọc trong phạm vi được phép."""
+    collection, pipeline = check(source, tool_input)
     query = f"db.{collection}.aggregate({json.dumps(pipeline, ensure_ascii=False, default=str)})"
     hidden = agent_connectors.hidden_set(source["tables"])
-    _check(pipeline, allowed, hidden)
     # Extended JSON: {"$oid": "..."} → ObjectId, {"$date": "..."} → datetime — JSON thuần
     # không biểu diễn được hai kiểu này, mà lọc theo _id / ngày là chuyện thường ngày.
     try:

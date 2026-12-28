@@ -16,10 +16,10 @@ import type { CaseRowModel } from "./type";
 export const errorMessage = (err: unknown): string =>
   err instanceof Error ? err.message : "Unknown error";
 
-/** Các bộ đề và bộ đang chọn (mặc định là bộ đầu tiên). */
-export const useDatasets = () => {
+/** Các bộ đề và bộ đang chọn, mặc định là `initialId` hoặc bộ đầu tiên. */
+export const useDatasets = (initialId = "") => {
   const [datasets, setDatasets] = useState<AgentScoringDatasetModel[] | null>(null);
-  const [choice, setChoice] = useState("");
+  const [choice, setChoice] = useState(initialId);
   const [error, setError] = useState<string | null>(null);
   const [reloading, setReloading] = useState(false);
   const [version, setVersion] = useState(0);
@@ -92,6 +92,7 @@ export const useDatasetCases = (datasetId: string | null) => {
   });
 
   return {
+    dataset: current?.dataset ?? null,
     rows: rows ?? null,
     databaseError: current?.database_error ?? null,
     error,

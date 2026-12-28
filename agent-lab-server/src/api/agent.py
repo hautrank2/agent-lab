@@ -38,6 +38,9 @@ from schemas import (
     AgentDriveUpdateModel,
     AgentDataSourceCreateModel,
     AgentDataSourceModel,
+    AgentDataSourceToolInputModel,
+    AgentDataSourceToolTestModel,
+    AgentToolCallModel,
     AgentDataSourceProbeModel,
     AgentDataSourceProbeRequestModel,
     AgentDataSourceUpdateModel,
@@ -53,6 +56,8 @@ from schemas import (
     AgentEmbedResultModel,
     AgentKnowledgeBaseCreateModel,
     AgentKnowledgeBaseModel,
+    AgentLabelInputModel,
+    AgentLabelModel,
     AgentKnowledgeBaseUpdateModel,
     AgentKnowledgeBaseUpdateResultModel,
     AgentLlmModelsModel,
@@ -85,6 +90,7 @@ from service import drives as agent_drives
 from service import kb as agent_kb
 from service import reader as agent_reader
 from service import lab as agent_lab
+from service import labels as agent_labels
 from service import llm as agent_llm
 from service import profiles as agent_profiles
 from service import processing as agent_processing
@@ -370,14 +376,40 @@ def delete_document_endpoint(document_id: str) -> Response:
 # ======================= Agent =======================
 
 
+@router.get("/agent-labels", response_model=list[AgentLabelModel])
+def list_labels_endpoint() -> list[AgentLabelModel]:
+    """Label của tôi kèm số agent đang gắn."""
+    return common.run(agent_labels.list_labels)
+
+
+@router.post("/agent-labels", response_model=AgentLabelModel, status_code=201)
+def create_label_endpoint(body: AgentLabelInputModel) -> AgentLabelModel:
+    """Tạo label; id sinh từ title, vd "Used to score" → `used_to_score`."""
+    return common.run(agent_labels.create_label, body)
+
+
+@router.patch("/agent-labels/{label_id}", response_model=AgentLabelModel)
+def rename_label_endpoint(label_id: str, body: AgentLabelInputModel) -> AgentLabelModel:
+    """Đổi title, giữ nguyên id."""
+    return common.run(agent_labels.rename_label, label_id, body)
+
+
+@router.delete("/agent-labels/{label_id}", status_code=204)
+def delete_label_endpoint(label_id: str) -> Response:
+    """Xoá label và gỡ khỏi các agent đang gắn."""
+    common.run(agent_labels.delete_label, label_id)
+    return Response(status_code=204)
+
+
 @router.get("/agents", response_model=list[AgentProfileModel])
 def list_agents_endpoint(
     scope: AgentOwnerScopeEnum = Query(
         AgentOwnerScopeEnum.mine, description="mine = của tôi (mặc định), all = của mọi người"
     ),
+    label: list[str] = Query([], description="Id label; nhiều label = agent phải có đủ"),
 ) -> list[AgentProfileModel]:
     """Liệt kê các agent đã cấu hình."""
-    return common.run(agent_profiles.list_agents, scope)
+    return common.run(agent_profiles.list_agents, scope, label)
 
 
 @router.post("/agents", response_model=AgentProfileModel, status_code=201)
@@ -503,6 +535,38 @@ def delete_data_source_endpoint(source_id: str) -> Response:
     """Xoá data source và gỡ khỏi các agent đang dùng (database ngoài không bị đụng tới)."""
     common.run(agent_data_sources.delete_data_source, source_id)
     return Response(status_code=204)
+
+
+@router.post(
+    "/data-sources/{source_id}/tools", response_model=AgentDataSourceModel, status_code=201
+)
+def create_data_source_tool_endpoint(
+    source_id: str, body: AgentDataSourceToolInputModel
+) -> AgentDataSourceModel:
+    """Thêm tool tự tạo (câu truy vấn mẫu chỉ đọc) cho mọi agent dùng data source này."""
+    return common.run(agent_data_sources.save_tool, source_id, body)
+
+
+@router.post("/data-sources/{source_id}/tools/test", response_model=AgentToolCallModel)
+def test_data_source_tool_endpoint(
+    source_id: str, body: AgentDataSourceToolTestModel
+) -> AgentToolCallModel:
+    """Chạy thử tool chưa lưu trên database thật; lỗi truy vấn nằm ở `error`."""
+    return common.run(agent_data_sources.test_tool, source_id, body)
+
+
+@router.put("/data-sources/{source_id}/tools/{tool_id}", response_model=AgentDataSourceModel)
+def update_data_source_tool_endpoint(
+    source_id: str, tool_id: str, body: AgentDataSourceToolInputModel
+) -> AgentDataSourceModel:
+    """Sửa tool tự tạo."""
+    return common.run(agent_data_sources.save_tool, source_id, body, tool_id)
+
+
+@router.delete("/data-sources/{source_id}/tools/{tool_id}", response_model=AgentDataSourceModel)
+def delete_data_source_tool_endpoint(source_id: str, tool_id: str) -> AgentDataSourceModel:
+    """Xoá tool tự tạo."""
+    return common.run(agent_data_sources.delete_tool, source_id, tool_id)
 
 
 # ======================= Drive =======================

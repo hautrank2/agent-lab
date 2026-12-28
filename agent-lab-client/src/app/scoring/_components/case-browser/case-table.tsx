@@ -1,4 +1,5 @@
 import { Play } from "lucide-react";
+import Link from "next/link";
 
 import { Button } from "~/components/ui/button";
 import { formatMs } from "~/lib/format";
@@ -7,7 +8,14 @@ import { failReasonLabel, groupLabel } from "../format";
 import { StatusBadge } from "../status-badge";
 import type { CaseTableProps } from "./type";
 
-export const CaseTable = ({ kind, rows, filteredIds, selection, onOpen }: CaseTableProps) => {
+export const CaseTable = ({
+  kind,
+  rows,
+  filteredIds,
+  selection,
+  onOpen,
+  rowHref,
+}: CaseTableProps) => {
   const nSelected = filteredIds.filter((id) => selection?.selected.has(id)).length;
   const allSelected = nSelected > 0 && nSelected === filteredIds.length;
 
@@ -57,7 +65,7 @@ export const CaseTable = ({ kind, rows, filteredIds, selection, onOpen }: CaseTa
         </thead>
         <tbody className="divide-y divide-border/50">
           {rows.map((row) => (
-            <tr key={row.id} data-question-id={row.question_id} className="studio-scoring-case-row hover:bg-muted/30">
+            <tr key={row.id} data-question-id={row.question_id} className="studio-scoring-case-row relative hover:bg-muted/30">
               {selection && (
                 <td className="py-3 pl-4 align-top">
                   <input
@@ -70,20 +78,34 @@ export const CaseTable = ({ kind, rows, filteredIds, selection, onOpen }: CaseTa
                 </td>
               )}
               <td className="studio-scoring-case-number px-4 py-3 align-top font-mono text-xs leading-5 text-muted-foreground tabular-nums">
-                {row.question_id}
+                {rowHref ? (
+                  // after:inset-0 phủ link lên cả dòng; nút câu hỏi nằm trên lớp phủ này.
+                  <Link
+                    href={rowHref(row)}
+                    prefetch={false}
+                    aria-label={`Open question ${row.question_id}`}
+                    className="studio-scoring-case-link after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  >
+                    {row.question_id}
+                  </Link>
+                ) : (
+                  row.question_id
+                )}
               </td>
               <td className="max-w-xl px-3 py-3 align-top">
                 <button
                   type="button"
                   onClick={() => onOpen(row)}
-                  className="studio-scoring-case-question line-clamp-2 cursor-pointer text-left leading-5 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  className="studio-scoring-case-question relative z-1 line-clamp-2 cursor-pointer text-left leading-5 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 >
                   {row.question}
                 </button>
               </td>
               <td className="studio-scoring-case-database px-3 py-3 align-top">
                 <p className="font-mono text-xs leading-5">{row.db_id}</p>
-                <p className="text-xs text-muted-foreground">{row.difficulty}</p>
+                {row.difficulty && (
+                  <p className="text-xs text-muted-foreground">{row.difficulty}</p>
+                )}
               </td>
               <td className="studio-scoring-case-result px-3 py-3 align-top">
                 <StatusBadge status={row.status} />

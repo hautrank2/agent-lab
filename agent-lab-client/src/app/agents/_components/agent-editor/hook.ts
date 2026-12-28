@@ -11,11 +11,14 @@ import {
   dataSourceListApi,
   driveListApi,
   kbListApi,
+  labelCreateApi,
+  labelListApi,
 } from "~/lib/agent-api";
 import type {
   AgentDataSourceModel,
   AgentDriveModel,
   AgentKnowledgeBaseModel,
+  AgentLabelRefModel,
   AgentProfileInputModel,
   AgentProfileModel,
 } from "~/types";
@@ -45,6 +48,8 @@ const toValues = (agent: AgentProfileModel): AgentFormValues => ({
   base_url: agent.base_url ?? "",
   system_prompt: agent.system_prompt,
   temperature: agent.temperature,
+  effort: agent.effort ?? "default",
+  label_ids: agent.label_ids ?? [],
   knowledge_base_ids: agent.knowledge_base_ids,
   data_source_ids: agent.data_source_ids ?? [],
   drive_ids: agent.drive_ids ?? [],
@@ -93,6 +98,7 @@ export const useAgentEditor = ({ agentId }: UseAgentEditorProps) => {
   const [agent, setAgent] = useState<AgentProfileModel | null>(null);
   const [knowledgeBases, setKnowledgeBases] = useState<AgentKnowledgeBaseModel[] | null>(null);
   const [dataSources, setDataSources] = useState<AgentDataSourceModel[]>([]);
+  const [labels, setLabels] = useState<AgentLabelRefModel[]>([]);
   const [drives, setDrives] = useState<AgentDriveModel[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [language, setLanguage] = useState<SnippetLanguageType>("curl");
@@ -115,6 +121,22 @@ export const useAgentEditor = ({ agentId }: UseAgentEditorProps) => {
       });
     return () => controller.abort();
   }, [agentId]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    labelListApi(controller.signal)
+      .then(setLabels)
+      .catch((err: unknown) => {
+        if (!controller.signal.aborted) setError(err instanceof Error ? err.message : "Unknown error");
+      });
+    return () => controller.abort();
+  }, []);
+
+  const createLabel = async (title: string) => {
+    const label = await labelCreateApi(title);
+    setLabels((prev) => [...prev, label].sort((a, b) => a.title.localeCompare(b.title)));
+    return label;
+  };
 
   const dataSourcesEnabled = config?.data_sources_enabled ?? false;
   useEffect(() => {
@@ -158,6 +180,8 @@ export const useAgentEditor = ({ agentId }: UseAgentEditorProps) => {
           base_url: "",
           system_prompt: config.default_system_prompt,
           temperature: 0.2,
+          effort: "default",
+          label_ids: [],
           // Agent mới: gắn sẵn mọi kho đã có tài liệu, người dùng bỏ bớt nếu muốn.
           knowledge_base_ids: knowledgeBases.filter((kb) => kb.n_chunks > 0).map((kb) => kb.id),
           data_source_ids: [],
@@ -210,6 +234,9 @@ export const useAgentEditor = ({ agentId }: UseAgentEditorProps) => {
     knowledgeBases: knowledgeBases ?? [],
     dataSources,
     drives,
+    // Agent của người khác: label là của họ, không nằm trong danh sách của tôi.
+    labels: agent && !agent.is_mine ? (agent.labels ?? []) : labels,
+    createLabel,
     error,
     ready,
     defaultValues,

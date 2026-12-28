@@ -1,6 +1,9 @@
-"""Quản lý các bộ đề (collection `scoring_datasets`) và testcase của từng bộ.
+"""Các bộ câu hỏi để chấm và testcase của từng bộ, gồm hai loại:
 
-Thêm bộ mới: viết module đọc testcase như `bird.py` rồi khai báo ở `DATASETS`. Bộ đề tự có
+- bộ đề dựng sẵn, dùng chung: collections `scoring_datasets`, `scoring_cases`
+- testcase tự nhập cho một nguồn của Studio, riêng từng người: xem `evaluations.py`
+
+Thêm bộ dựng sẵn mới: viết module đọc testcase như `bird.py` rồi khai báo ở `DATASETS`. Bộ đề tự có
 trong database ở lần gọi đầu; testcase chỉ nạp khi có người mở bộ đó.
 """
 
@@ -19,9 +22,13 @@ from schemas import (
     AgentScoringCaseModel,
     AgentScoringDatasetKindEnum as DatasetKind,
     AgentScoringDatasetModel,
+    AgentScoringEvaluationCreateModel,
+    AgentScoringEvaluationUpdateModel,
+    AgentScoringTestcaseInputModel,
 )
 from service import db as agent_db
 from service.scoring import bird as scoring_bird
+from service.scoring import evaluations as scoring_evaluations
 from service.scoring import executor as scoring_executor
 from service.scoring import shopping as scoring_shopping
 
@@ -99,6 +106,8 @@ def get_db() -> Database:
         db.scoring_runs.create_index([("owner_id", ASCENDING), ("created_at", DESCENDING)])
         db.scoring_results.create_index([("run_id", ASCENDING)])
         db.scoring_results.create_index([("owner_id", ASCENDING), ("case_id", ASCENDING)])
+        db.evaluations.create_index([("owner_id", ASCENDING), ("source_id", ASCENDING)])
+        db.testcases.create_index([("evaluation_id", ASCENDING), ("number", ASCENDING)])
         _ready = True
     return db
 
@@ -124,19 +133,41 @@ def _load_missing_cases(db: Database, dataset: dict) -> None:
 
 
 def get_dataset_record(dataset_id: str | ObjectId) -> dict:
-    """Đọc bản ghi bộ đề hoặc báo không tìm thấy."""
+    """Đọc một bộ dựng sẵn, hoặc bộ của user hiện tại, hoặc báo không tìm thấy."""
     if isinstance(dataset_id, str):
         dataset_id = agent_db.oid(dataset_id, "Dataset")
-    return agent_db.find_or_404(get_db().scoring_datasets, dataset_id, "Dataset")
+    built_in = get_db().scoring_datasets.find_one({"_id": dataset_id})
+    return built_in or scoring_evaluations.as_dataset(
+        scoring_evaluations.own_evaluation(dataset_id)
+    )
 
 
-def _dataset_model(dataset: dict) -> AgentScoringDatasetModel:
+def find_cases(case_ids: list[ObjectId]) -> dict[ObjectId, dict]:
+    """Testcase của cả hai loại bộ theo id, kể cả bản đã ẩn, cùng một dạng."""
+    db, query = get_db(), {"_id": {"$in": case_ids}}
+    cases = {c["_id"]: c for c in db.scoring_cases.find(query)}
+    return cases | {
+        c["_id"]: scoring_evaluations.to_case(c) for c in db.testcases.find(query)
+    }
+
+
+def dataset_model(dataset: dict) -> AgentScoringDatasetModel:
     return AgentScoringDatasetModel(id=str(dataset["_id"]), **dataset)
 
 
 def list_datasets() -> list[AgentScoringDatasetModel]:
-    """Mọi bộ đề, theo tên."""
-    return [_dataset_model(d) for d in get_db().scoring_datasets.find().sort("name", ASCENDING)]
+    """Bộ của user hiện tại rồi tới bộ dựng sẵn, theo tên."""
+    db = get_db()
+    own = [scoring_evaluations.as_dataset(e) for e in scoring_evaluations.list_own()]
+    built_in = list(db.scoring_datasets.find())
+    # ShoppingBench đã gắn vào data source của nó thì không hiện thêm bản dựng sẵn.
+    if any(d["kind"] == DatasetKind.shopping.value for d in own):
+        built_in = [d for d in built_in if d["key"] != scoring_shopping.DATASET_KEY]
+    return [
+        dataset_model(d)
+        for group in (own, built_in)
+        for d in sorted(group, key=lambda d: d["name"].casefold())
+    ]
 
 
 def case_model(case: dict) -> AgentScoringCaseModel:
@@ -149,6 +180,20 @@ def list_cases(dataset_id: str) -> AgentScoringCaseListModel:
     """Testcase của một bộ, kèm lý do nếu database của bộ đó chưa sẵn sàng."""
     dataset = get_dataset_record(dataset_id)
     db = get_db()
+    if dataset.get("source_type"):
+        evaluation = scoring_evaluations.own_evaluation(dataset["_id"])
+        query = {"evaluation_id": dataset["_id"], "archived": False}
+        testcases = db.testcases.find(query, {"answers": 0, "voucher": 0}).sort("number", ASCENDING)
+        error = None
+        try:
+            scoring_evaluations.open_source(evaluation)
+        except ValueError as e:
+            error = str(e)
+        return AgentScoringCaseListModel(
+            dataset=dataset_model(dataset),
+            database_error=error,
+            cases=[case_model(scoring_evaluations.to_case(c)) for c in testcases],
+        )
     _load_missing_cases(db, dataset)
     records = db.scoring_cases.find(
         {"dataset_id": dataset["_id"]},
@@ -165,5 +210,37 @@ def list_cases(dataset_id: str) -> AgentScoringCaseListModel:
         except ValueError as e:
             error = str(e)
     return AgentScoringCaseListModel(
-        dataset=_dataset_model(dataset), database_error=error, cases=cases
+        dataset=dataset_model(dataset), database_error=error, cases=cases
     )
+
+
+# ======================= Testcase trên nguồn của Studio =======================
+
+
+def create_evaluation(body: AgentScoringEvaluationCreateModel) -> AgentScoringDatasetModel:
+    """Xem `evaluations.create_evaluation`."""
+    get_db()
+    evaluation = scoring_evaluations.create_evaluation(body)
+    return dataset_model(scoring_evaluations.as_dataset(evaluation))
+
+
+def update_evaluation(
+    evaluation_id: str, body: AgentScoringEvaluationUpdateModel
+) -> AgentScoringDatasetModel:
+    """Xem `evaluations.update_evaluation`."""
+    evaluation = scoring_evaluations.update_evaluation(evaluation_id, body)
+    return dataset_model(scoring_evaluations.as_dataset(evaluation))
+
+
+def create_testcase(
+    evaluation_id: str, body: AgentScoringTestcaseInputModel
+) -> AgentScoringCaseModel:
+    """Xem `evaluations.create_testcase`."""
+    return case_model(scoring_evaluations.create_testcase(evaluation_id, body))
+
+
+def update_testcase(
+    testcase_id: str, body: AgentScoringTestcaseInputModel
+) -> AgentScoringCaseModel:
+    """Xem `evaluations.update_testcase`."""
+    return case_model(scoring_evaluations.update_testcase(testcase_id, body))

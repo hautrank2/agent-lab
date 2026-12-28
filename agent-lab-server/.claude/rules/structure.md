@@ -10,16 +10,16 @@ src/
 │   ├── agent.py      # mọi endpoint RAG Studio (cần token)
 │   └── public.py     # /public: guest playground, embed widget, webhook sync kho (không token, tự kiểm tra quyền)
 ├── service/
-│   ├── auth.py  db.py  kb.py  reader.py  profiles.py  data_sources.py  drives.py  onedrive.py  gdrive.py  lab.py  config.py
+│   ├── auth.py  db.py  kb.py  reader.py  profiles.py  labels.py  data_sources.py  drives.py  onedrive.py  gdrive.py  lab.py  config.py
 │   ├── url_documents.py  embeds.py  guest.py  rate_limit.py
 │   ├── ingestion/    # file → chunk + vector: extract.py  chunking.py  embedding.py  pipeline.py  preview.py
-│   ├── rag/          # trả lời: retrieval.py  clock.py  tools.py  drive_tools.py  shopping_tools.py  chat.py
-│   ├── scoring/      # chấm theo bộ đề (SQL, mua sắm): datasets.py  bird.py  executor.py  metrics.py  grader.py  shopping.py  worker.py  runs.py  report.py
+│   ├── rag/          # trả lời: retrieval.py  clock.py  tools.py  drive_tools.py  shopping_tools.py  custom_tools.py (tool tự tạo)  chat.py
+│   ├── scoring/      # chấm điểm: datasets.py  evaluations.py (testcase trên nguồn của Studio)  bird.py  executor.py  metrics.py  grader.py  judge.py  shopping.py  worker.py  runs.py  report.py
 │   ├── storage/      # file gốc: __init__.py (chọn backend)  local.py  r2.py
 │   ├── llm/          # gọi LLM: __init__.py (chọn provider)  openai_compat.py  ollama.py  claude.py
-│   └── connectors/   # database ngoài (data source): __init__.py (chọn loại)  mongo.py  sql.py  huggingface.py
+│   └── connectors/   # database ngoài (data source): __init__.py (chọn loại)  mongo.py  sql.py  huggingface.py  templates.py
 ├── schemas/          # enums, dto, config, knowledge_base, document, retrieval,
-│                     # profile, conversation, data_source, drive, lab, auth, embed, guest, scoring, common
+│                     # profile, label, conversation, data_source, drive, lab, auth, embed, guest, scoring, common
 └── static/           # file phục vụ nguyên trạng: widget.js (embed widget), guest_samples.json (tài liệu mẫu /trial, /explore/challenge)
 ```
 

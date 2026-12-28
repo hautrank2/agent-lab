@@ -14,6 +14,7 @@ import {
 import Link from "next/link";
 import { AgentAvatar, agentColorsData, agentIconsData } from "~/app/_components/agent-avatar";
 import { RangeField } from "~/app/_components/range-field";
+import { LabelPicker } from "~/components/shared/label-picker";
 import { Button } from "~/components/ui/button";
 import { cardVariants } from "~/components/ui/card";
 import { Input } from "~/components/ui/input";
@@ -27,7 +28,14 @@ import {
 import { Spinner } from "~/components/ui/spinner";
 import { cn } from "~/lib/utils";
 import { CUSTOM_LLM_VALUE, useAgentForm } from "./hook";
-import type { AgentFormProps, FormSectionProps } from "./type";
+import type { AgentFormProps, AgentFormValues, FormSectionProps } from "./type";
+
+const effortsData: { value: AgentFormValues["effort"]; label: string }[] = [
+  { value: "default", label: "Default" },
+  { value: "low", label: "Low" },
+  { value: "medium", label: "Medium" },
+  { value: "high", label: "High" },
+];
 
 const textareaClassName =
   "w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm leading-6 outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20";
@@ -43,7 +51,7 @@ const FormSection = ({ title, desc, children }: FormSectionProps) => (
 );
 
 export const AgentForm = (props: AgentFormProps) => {
-  const { isEdit, config, knowledgeBases, dataSources, drives } = props;
+  const { isEdit, config, knowledgeBases, dataSources, drives, labels, onCreateLabel } = props;
   const {
     form,
     values,
@@ -96,6 +104,21 @@ export const AgentForm = (props: AgentFormProps) => {
                 {...register("description")}
               />
             </label>
+            <div className="studio-agent-labels grid gap-1.5 text-sm">
+              <span className="font-medium">Labels</span>
+              <LabelPicker
+                placeholder="Add labels"
+                options={labels}
+                value={values.label_ids}
+                onChange={(ids) =>
+                  setValue("label_ids", ids, { shouldDirty: true, shouldValidate: true })
+                }
+                onCreate={onCreateLabel}
+              />
+              {errors.label_ids && (
+                <span className="text-xs text-destructive">{errors.label_ids.message}</span>
+              )}
+            </div>
             <div className="flex flex-wrap items-center gap-2 text-sm" role="group" aria-label="Agent icon">
               <span className="font-medium">Icon</span>
               <button type="button" aria-label="Use initial" aria-pressed={!values.icon}
@@ -244,6 +267,30 @@ export const AgentForm = (props: AgentFormProps) => {
               : "Low = sticks to the documents. 0–0.3 suits RAG."
           }
         />
+        <div className="studio-agent-effort grid gap-1.5 text-sm">
+          <span className="font-medium">Effort</span>
+          <Select
+            value={values.effort}
+            onValueChange={(value) =>
+              setValue("effort", value as AgentFormValues["effort"], { shouldDirty: true })
+            }
+          >
+            <SelectTrigger aria-label="Effort" className="w-full bg-background sm:w-48">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {effortsData.map((effort) => (
+                <SelectItem key={effort.value} value={effort.value}>
+                  {effort.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <span className="text-xs text-muted-foreground">
+            How long the model thinks before it answers. Higher is slower and uses more tokens.
+            Keep Default for models that cannot reason, because they may reject this setting.
+          </span>
+        </div>
       </FormSection>
 
       <FormSection

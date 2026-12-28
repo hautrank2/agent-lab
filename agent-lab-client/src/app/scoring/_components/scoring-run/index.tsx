@@ -15,10 +15,11 @@ import { CaseDetailDialog } from "../case-detail-dialog";
 import { ErrorNotice } from "../error-notice";
 import { formatPercent, formatTokens, formatUsd, modeLabel } from "../format";
 import { StatusBadge } from "../status-badge";
+import { AgentSettings } from "./agent-settings";
 import { useScoringRun } from "./hook";
 import type { ScoringRunProps } from "./type";
 
-const back = { href: "/scoring", label: "Scoring" };
+const back = { href: "/scoring", label: "Runs" };
 
 /** Trang `/scoring/:id`: tiến độ, điểm và kết quả từng câu của một lần chạy. */
 export const ScoringRun = ({ runId }: ScoringRunProps) => {
@@ -40,7 +41,7 @@ export const ScoringRun = ({ runId }: ScoringRunProps) => {
     );
   }
 
-  const { run, results } = s.detail;
+  const { run, results, agent_config: agentConfig, evaluation } = s.detail;
   const { total, passed, failed, error } = run.totals;
   const graded = passed + failed;
   const active = ["queued", "running", "paused"].includes(run.status);
@@ -129,11 +130,14 @@ export const ScoringRun = ({ runId }: ScoringRunProps) => {
                   ["Success", formatPercent(run.metrics.ex)],
                   ["Rule score", formatPercent(run.metrics.rule_score)],
                 ]
-              : [
-                  ["EX", formatPercent(run.metrics.ex)],
-                  ["Soft F1", formatPercent(run.metrics.soft_f1)],
-                  ["R-VES", run.metrics.r_ves?.toFixed(1) ?? "—"],
-                ]),
+              : run.dataset_kind === "answer"
+                ? [["Correct", formatPercent(run.metrics.ex)]]
+                : [
+                    ["EX", formatPercent(run.metrics.ex)],
+                    ["Soft F1", formatPercent(run.metrics.soft_f1)],
+                    // Không đo tốc độ SQL trên database của người dùng.
+                    ...(evaluation ? [] : [["R-VES", run.metrics.r_ves?.toFixed(1) ?? "—"]]),
+                  ]),
             ["Tokens", formatTokens(run.metrics.input_tokens + run.metrics.output_tokens)],
             ["Cost", formatUsd(run.metrics.cost_usd)],
           ].map(([label, value]) => (
@@ -144,6 +148,14 @@ export const ScoringRun = ({ runId }: ScoringRunProps) => {
           ))}
         </dl>
       </section>
+
+      {run.mode === "agent" && (
+        <AgentSettings
+          config={agentConfig ?? null}
+          evaluation={evaluation ?? null}
+          provider={run.provider}
+        />
+      )}
 
       <CaseBrowser
         kind={run.dataset_kind}

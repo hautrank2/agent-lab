@@ -3,7 +3,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field, model_validator
 
-from schemas.enums import AgentDataSourceTypeEnum
+from schemas.enums import AgentDataSourceToolParamTypeEnum, AgentDataSourceTypeEnum
 
 
 class AgentDataSourceTableModel(BaseModel):
@@ -62,8 +62,47 @@ class AgentDataSourceUpdateModel(BaseModel):
     timeout_s: int | None = Field(None, ge=1, le=60)
 
 
+class AgentDataSourceToolParamModel(BaseModel):
+    """Một tham số LLM phải điền, dùng trong câu mẫu dưới dạng `:ten`."""
+    name: str = Field(..., pattern=r"^[a-z][a-z0-9_]{0,39}$")
+    type: AgentDataSourceToolParamTypeEnum = AgentDataSourceToolParamTypeEnum.string
+    description: str = Field("", max_length=300)
+    required: bool = True
+
+
+class AgentDataSourceToolInputModel(BaseModel):
+    """Tool tự tạo: một câu truy vấn mẫu chỉ đọc mà LLM gọi theo tên."""
+    name: str = Field(..., pattern=r"^[a-z][a-z0-9_]{0,47}$")
+    description: str = Field(..., min_length=1, max_length=1000, description="Khi nào nên dùng")
+    parameters: list[AgentDataSourceToolParamModel] = Field(default_factory=list, max_length=10)
+    table: str = Field("", max_length=200, description="Collection (MongoDB) / split (Hugging Face)")
+    query: str = Field(
+        "", max_length=10_000,
+        description="Câu SELECT, pipeline JSON (MongoDB) hoặc điều kiện WHERE (Hugging Face)",
+    )
+    order_by: str = Field("", max_length=500, description="Chỉ dùng cho Hugging Face")
+
+    @model_validator(mode="after")
+    def _unique_parameters(self):
+        names = [p.name for p in self.parameters]
+        if len(set(names)) != len(names):
+            raise ValueError("Two parameters have the same name")
+        return self
+
+
+class AgentDataSourceToolModel(AgentDataSourceToolInputModel):
+    id: str
+
+
+class AgentDataSourceToolTestModel(BaseModel):
+    """Chạy thử một tool chưa cần lưu."""
+    tool: AgentDataSourceToolInputModel
+    arguments: dict = Field(default_factory=dict)
+
+
 class AgentDataSourceModel(AgentDataSourceBaseModel):
     id: str
+    tools: list[AgentDataSourceToolModel] = Field(default_factory=list)
     uri_masked: str  # URI đã che mật khẩu — URI thật không bao giờ trả về client
     table_schemas: list[AgentDataSourceTableSchemaModel]
     n_agents: int

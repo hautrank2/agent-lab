@@ -14,7 +14,7 @@ export const RunTable = ({ runs }: RunTableProps) => (
       <thead className="sticky top-0 z-10 bg-muted text-xs [&_th]:shadow-[inset_0_-1px_0_var(--border)] text-muted-foreground">
         <tr>
           <th scope="col" className="px-4 py-3 font-medium">Started</th>
-          <th scope="col" className="px-3 py-3 font-medium">Dataset</th>
+          <th scope="col" className="px-3 py-3 font-medium">Source</th>
           <th scope="col" className="px-3 py-3 font-medium">Model</th>
           <th scope="col" className="px-3 py-3 font-medium">Status</th>
           <th scope="col" className="px-3 py-3 text-right font-medium">Passed</th>
@@ -29,11 +29,11 @@ export const RunTable = ({ runs }: RunTableProps) => (
         {runs.map((run) => {
           const { total, passed, failed, error } = run.totals;
           return (
-            <tr key={run.id} data-run-id={run.id} className="studio-scoring-run-row align-top hover:bg-muted/30">
+            <tr key={run.id} data-run-id={run.id} className="studio-scoring-run-row relative align-top hover:bg-muted/30">
               <td className="px-4 py-3">
                 <Link
                   href={`/scoring/${run.id}`}
-                  className="studio-scoring-run-link font-medium whitespace-nowrap hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  className="studio-scoring-run-link after:absolute after:inset-0 font-medium whitespace-nowrap hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 >
                   {formatDateTime(run.created_at)}
                 </Link>
