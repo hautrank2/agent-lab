@@ -24,7 +24,7 @@ Số câu mỗi DB: thrombosis_prediction 86, card_games 69, formula_1 55, super
 
 Đã chốt Docker local. Bộ chấm chỉ cần một URI PostgreSQL (`SCORING_PG_URI`), nên đổi nơi chạy không phải viết lại code.
 
-Muốn dùng mà không bật Docker trên máy cá nhân: chạy cùng compose này trên VM Oracle Always Free, xem [oracle-vm.md](oracle-vm.md).
+Muốn dùng mà không bật Docker trên máy cá nhân: chạy cùng compose này trên VM Oracle Always Free, xem [oracle-vm.md](oracle-vm.md). Không dùng được Oracle thì đưa lên Neon, xem [neon.md](neon.md).
 
 ## 3. Hai chế độ đo
 

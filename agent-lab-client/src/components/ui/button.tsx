@@ -14,7 +14,7 @@ const buttonVariants = cva(
         destructive:
           "bg-destructive text-destructive-foreground hover:bg-destructive-hover focus-visible:ring-destructive",
         outline:
-          "border border-current bg-transparent text-[color:var(--button-outline-color)] hover:bg-current/8",
+          "border border-[color:var(--button-outline-border,currentColor)] bg-transparent text-[color:var(--button-outline-color)] hover:bg-current/8",
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-secondary/80 hover:shadow-elevation-1",
         ghost:
@@ -23,10 +23,13 @@ const buttonVariants = cva(
           "bg-transparent text-primary hover:bg-primary/8 hover:text-on-primary-container",
         link: "text-primary underline-offset-4 hover:underline",
       },
-      // Outline buttons share one color for text and border.
+      // --outline / --border are too faint for text, so those two only tint the
+      // border; the other colors apply to both text and border.
       color: {
-        outline: "[--button-outline-color:var(--outline)]",
-        border: "[--button-outline-color:var(--border)]",
+        outline:
+          "[--button-outline-color:var(--foreground)] [--button-outline-border:var(--outline)]",
+        border:
+          "[--button-outline-color:var(--foreground)] [--button-outline-border:var(--border)]",
         primary: "[--button-outline-color:var(--primary)]",
         secondary: "[--button-outline-color:var(--secondary-foreground)]",
         destructive: "[--button-outline-color:var(--destructive)]",
