@@ -17,10 +17,16 @@ import type {
 import type {
   DataSourceDraftModel,
   DataSourceTableDraftModel,
+  DataSourceTabType,
   UseDataSourceEditorProps,
 } from "./type";
 
 const errorText = (err: unknown) => (err instanceof Error ? err.message : "Unknown error");
+
+const tabs: DataSourceTabType[] = ["connection", "tables", "schema"];
+
+const toTab = (value?: string): DataSourceTabType =>
+  tabs.find((tab) => tab === value) ?? "connection";
 
 const emptyDraft: DataSourceDraftModel = {
   name: "",
@@ -50,9 +56,10 @@ const mergeTables = (current: DataSourceTableDraftModel[], names: string[]) => {
   return [...merged, ...missing];
 };
 
-export const useDataSourceEditor = ({ sourceId }: UseDataSourceEditorProps) => {
+export const useDataSourceEditor = ({ sourceId, initialTab }: UseDataSourceEditorProps) => {
   const router = useRouter();
   const [source, setSource] = useState<AgentDataSourceModel | null>(null);
+  const [tab, setTab] = useState(() => toTab(initialTab));
   const [draft, setDraft] = useState<DataSourceDraftModel>(emptyDraft);
   const [tables, setTables] = useState<DataSourceTableDraftModel[]>([]);
   const [probe, setProbe] = useState<AgentDataSourceProbeModel | null>(null);
@@ -112,6 +119,19 @@ export const useDataSourceEditor = ({ sourceId }: UseDataSourceEditorProps) => {
     return () => controller.abort();
   }, [sourceId]);
 
+  /** Đổi tab và ghi vào URL để tải lại trang vẫn ở đúng tab. */
+  const changeTab = (value: string) => {
+    const next = toTab(value);
+    setTab(next);
+    if (source) window.history.replaceState(null, "", `?tab=${next}`);
+  };
+
+  /** Báo lỗi và mở đúng tab có ô cần sửa. */
+  const failOn = (next: DataSourceTabType, message: string) => {
+    changeTab(next);
+    setSaveError(message);
+  };
+
   const update = (patch: Partial<DataSourceDraftModel>) => {
     setSavedAt(null);
     setDraft((prev) => ({ ...prev, ...patch }));
@@ -139,10 +159,10 @@ export const useDataSourceEditor = ({ sourceId }: UseDataSourceEditorProps) => {
 
   const save = async () => {
     setSaveError(null);
-    if (!draft.name.trim()) return setSaveError("Name is required");
-    if (!source && !draft.uri.trim()) return setSaveError("Enter the connection URI");
+    if (!draft.name.trim()) return failOn("connection", "Name is required");
+    if (!source && !draft.uri.trim()) return failOn("connection", "Enter the connection URI");
     if (!draft.all_tables && selected.length === 0) {
-      return setSaveError("Select at least one table / collection, or read all of them");
+      return failOn("tables", "Select at least one table / collection, or read all of them");
     }
 
     const body: AgentDataSourceInputModel = {
@@ -186,6 +206,7 @@ export const useDataSourceEditor = ({ sourceId }: UseDataSourceEditorProps) => {
 
   const refreshSchema = async () => {
     if (!source) return;
+    setSaveError(null);
     setRefreshing(true);
     try {
       setSource(await dataSourceRefreshSchemaApi(source.id));
@@ -212,7 +233,8 @@ export const useDataSourceEditor = ({ sourceId }: UseDataSourceEditorProps) => {
 
   return {
     source,
-    setSource,
+    tab,
+    changeTab,
     draft,
     tables,
     selectedCount: draft.all_tables ? tables.length : selected.length,

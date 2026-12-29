@@ -155,11 +155,11 @@ Chấm LLM / agent theo bộ đề. `dataset.kind` cho biết cách chấm:
 - `answer` — testcase tự nhập, LLM giám khảo so câu trả lời với đáp án. `metrics` chỉ có `ex`; kết quả từng câu có `judge_reason`, `passages[]`, `drive_reads[]`. Token và chi phí không tính giám khảo.
 - `shopping` — ShoppingBench (750 câu). Cần chạy `scripts/import_shopping_bench.py`, `SHOP_PG_READER_URI` và `GEMINI_API_KEY`. Luật chấm: [docs/shop-assist/scoring.md](../../docs/shop-assist/scoring.md). `db_id` là loại câu (`product`, `shop`, `voucher`), `metrics.ex` là phần trăm câu đạt, `metrics.rule_score` là phần trăm yêu cầu đạt; `soft_f1`, `r_ves`, `gold_sql`, `llm_sql` để trống. Cả hai `mode` đều có tool mua sắm.
 
-Thiết kế: [docs/scoring/design.md](../../docs/scoring/design.md). Client: `/scoring` (các lần chạy), `/scoring/new` (chạy), `/scoring/:id` (một lần chạy), `/dataset` (các bộ đề), `/dataset/:id` (testcase của một bộ), `/testcase/:id` (một testcase). Run chỉ người tạo đọc được.
+Thiết kế: [docs/scoring/design.md](../../docs/scoring/design.md). Client: `/scoring` (các lần chạy), `/scoring/new` (chạy một hoặc nhiều agent), `/scoring/compare?runs=a,b` (so sánh 2–4 lần chạy), `/scoring/:id` (một lần chạy), `/dataset` (các bộ đề), `/dataset/:id` (testcase của một bộ), `/testcase/:id` (một testcase). Run chỉ người tạo đọc được.
 
 | Method | Path | Mô tả |
 |--------|------|-------|
-| GET | `/scoring/datasets` | Bộ testcase tự nhập của mình (`source_type`, `source_id`, `judge_*`), rồi các bộ dựng sẵn (`source_type = null`). ShoppingBench dựng sẵn bị ẩn khi đã có bộ `kind=shopping` của mình |
+| GET | `/scoring/datasets` | Các bộ có `listed=True` trong `DATASETS` (hiện chỉ ShoppingBench). BIRD và bộ testcase tự nhập không nằm trong danh sách nhưng vẫn mở được bằng id |
 | POST | `/scoring/evaluations` | `{source_type, source_id, kind, judge_provider, judge_model}` → 201, một bộ rỗng. `answer` cần giám khảo; `sql` chỉ cho data source PostgreSQL; `shopping` cần bảng catalog và chép luôn 750 câu. 400 nếu nguồn đã có bộ cùng `kind` |
 | PATCH | `/scoring/evaluations/{id}` | `{judge_provider, judge_model}`: đổi giám khảo cho run sau |
 | DELETE | `/scoring/evaluations/{id}` | Bỏ bộ testcase; nguồn và run cũ giữ nguyên |
@@ -171,7 +171,7 @@ Thiết kế: [docs/scoring/design.md](../../docs/scoring/design.md). Client: `/
 | GET | `/scoring/cases/{id}` | Câu hỏi, `gold_sql` hoặc `requirements` (yêu cầu từng món), 50 lần chạy gần nhất của mình (`results[]`; câu mua sắm có `checks[] {item, requirement, actual, ok}`) |
 | GET | `/scoring/datasets/{id}/results` | Kết quả mới nhất của mỗi testcase trong bộ |
 | POST | `/scoring/runs` | `{dataset_id, case_ids[1..2000], mode, provider, model, agent_id}` → 201, chạy nền. `mode=agent` cần agent của mình; chưa hỗ trợ provider `custom`. Bộ có `source_type` bắt buộc `mode=agent`: agent đọc đúng nguồn đó thay cho nguồn của nó, qua cùng đường với trang Q&A. 400 nếu nguồn chưa sẵn sàng hoặc có testcase không thuộc bộ |
-| GET | `/scoring/runs`, `/scoring/runs/{id}` | Lịch sử (100 run gần nhất); tiến độ, điểm và kết quả từng câu kèm câu hỏi (`results[].case`). Chi tiết có `agent_config`: cấu hình agent chụp lúc tạo run, `null` khi `mode=baseline` hoặc run cũ chưa lưu; `evaluation`: nguồn, giám khảo và `tools` (tool tự tạo của data source lúc tạo run), `null` với bộ dựng sẵn |
+| GET | `/scoring/runs`, `/scoring/runs/{id}` | Lịch sử (100 run gần nhất của các bộ đang hiện); tối đa 4 run chạy cùng lúc; tiến độ, điểm và kết quả từng câu kèm câu hỏi (`results[].case`). Chi tiết có `agent_config`: cấu hình agent chụp lúc tạo run, `null` khi `mode=baseline` hoặc run cũ chưa lưu; `evaluation`: nguồn, giám khảo và `tools` (tool tự tạo của data source lúc tạo run), `null` với bộ dựng sẵn |
 | GET | `/scoring/runs/{id}/report?format=xlsx\|md` | Tải báo cáo: tổng quan, theo database (hoặc loại câu) / độ khó, lý do sai, SQL hoặc sản phẩm từng câu. 400 nếu run chưa chấm câu nào |
 | POST | `/scoring/runs/{id}/stop` | Dừng sau câu đang chạy |
 | POST | `/scoring/runs/{id}/resume` | Chạy tiếp câu chưa chấm và câu `error` |

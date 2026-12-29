@@ -18,7 +18,7 @@ import { Button } from "~/components/ui/button";
 import { cardVariants } from "~/components/ui/card";
 import { Spinner } from "~/components/ui/spinner";
 import { cn } from "~/lib/utils";
-import { dataSourceTypesData } from "../data-source-editor";
+import { dataSourceTypesData } from "../data-source-editor/data";
 import { useDataSourceList } from "./hook";
 
 const MAX_TABLE_CHIPS = 8;

@@ -35,7 +35,7 @@ REPORT_MEDIA_TYPES = {
 
 @router.get("/datasets", response_model=list[AgentScoringDatasetModel])
 def list_datasets_endpoint() -> list[AgentScoringDatasetModel]:
-    """Testcase trên nguồn của mình, rồi tới các bộ đề dựng sẵn."""
+    """Các bộ đề hiện trên trang Scoring."""
     return common.run(scoring_datasets.list_datasets)
 
 

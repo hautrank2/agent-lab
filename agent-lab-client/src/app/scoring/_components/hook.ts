@@ -42,6 +42,7 @@ export const useDatasets = (initialId = "") => {
 
   return {
     datasets: datasets ?? [],
+    loaded: datasets !== null,
     dataset: datasets?.find((item) => item.id === choice) ?? datasets?.[0] ?? null,
     setDatasetId: setChoice,
     error,

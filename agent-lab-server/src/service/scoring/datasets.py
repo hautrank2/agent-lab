@@ -3,8 +3,9 @@
 - bộ đề dựng sẵn, dùng chung: collections `scoring_datasets`, `scoring_cases`
 - testcase tự nhập cho một nguồn của Studio, riêng từng người: xem `evaluations.py`
 
-Thêm bộ dựng sẵn mới: viết module đọc testcase như `bird.py` rồi khai báo ở `DATASETS`. Bộ đề tự có
-trong database ở lần gọi đầu; testcase chỉ nạp khi có người mở bộ đó.
+Thêm bộ dựng sẵn mới: viết module đọc testcase như `shopping.py` rồi khai báo ở `DATASETS`. Bộ đề tự
+có trong database ở lần gọi đầu; testcase chỉ nạp khi có người mở bộ đó. Trang Scoring chỉ hiện bộ có
+`listed`: hiện tại là ShoppingBench.
 """
 
 import threading
@@ -42,6 +43,7 @@ class _DatasetSpec(NamedTuple):
     source_url: str
     n_cases: int
     load: Callable[[], list[AgentScoringCaseDto]]
+    listed: bool  # hiện trên trang Scoring; bộ bị ẩn vẫn mở được bằng id
 
 
 DATASETS = [
@@ -54,6 +56,7 @@ DATASETS = [
         source_url="https://huggingface.co/datasets/birdsql/bird_mini_dev",
         n_cases=500,
         load=scoring_bird.load_cases,
+        listed=False,
     ),
     _DatasetSpec(
         key=scoring_shopping.DATASET_KEY,
@@ -65,6 +68,7 @@ DATASETS = [
         source_url="https://github.com/yjwjy/ShoppingBench",
         n_cases=scoring_shopping.N_CASES,
         load=scoring_shopping.load_cases,
+        listed=True,
     ),
 ]
 
@@ -85,7 +89,7 @@ def get_db() -> Database:
             pass  # database mới, không có index của bản cũ
         db.scoring_datasets.create_index([("key", ASCENDING)], unique=True)
         for spec in DATASETS:
-            fields = {k: v for k, v in spec._asdict().items() if k not in ("key", "load")}
+            fields = {k: v for k, v in spec._asdict().items() if k not in ("key", "load", "listed")}
             db.scoring_datasets.update_one(
                 {"key": spec.key},
                 {"$set": fields, "$setOnInsert": {"created_at": agent_db.now()}},
@@ -151,23 +155,19 @@ def find_cases(case_ids: list[ObjectId]) -> dict[ObjectId, dict]:
     }
 
 
+def listed_records() -> list[dict]:
+    """Bản ghi các bộ dựng sẵn có `listed`, theo tên."""
+    keys = [spec.key for spec in DATASETS if spec.listed]
+    return list(get_db().scoring_datasets.find({"key": {"$in": keys}}).sort("name", ASCENDING))
+
+
 def dataset_model(dataset: dict) -> AgentScoringDatasetModel:
     return AgentScoringDatasetModel(id=str(dataset["_id"]), **dataset)
 
 
 def list_datasets() -> list[AgentScoringDatasetModel]:
-    """Bộ của user hiện tại rồi tới bộ dựng sẵn, theo tên."""
-    db = get_db()
-    own = [scoring_evaluations.as_dataset(e) for e in scoring_evaluations.list_own()]
-    built_in = list(db.scoring_datasets.find())
-    # ShoppingBench đã gắn vào data source của nó thì không hiện thêm bản dựng sẵn.
-    if any(d["kind"] == DatasetKind.shopping.value for d in own):
-        built_in = [d for d in built_in if d["key"] != scoring_shopping.DATASET_KEY]
-    return [
-        dataset_model(d)
-        for group in (own, built_in)
-        for d in sorted(group, key=lambda d: d["name"].casefold())
-    ]
+    """Các bộ đề hiện trên trang Scoring, theo tên."""
+    return [dataset_model(d) for d in listed_records()]
 
 
 def case_model(case: dict) -> AgentScoringCaseModel:

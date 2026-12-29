@@ -18,23 +18,23 @@ import {
 } from "~/components/ui/select";
 import { Spinner } from "~/components/ui/spinner";
 import { cn } from "~/lib/utils";
-import type { AgentScoringModeType } from "~/types";
 
 import { CaseBrowser } from "../case-browser";
 import { CaseDetailDialog } from "../case-detail-dialog";
 import { ErrorNotice } from "../error-notice";
-import { modeLabel, sourceTypeLabel } from "../format";
-import { useScoringNew } from "./hook";
+import { AgentPicker } from "./agent-picker";
+import { MAX_AGENTS, useScoringNew } from "./hook";
 
-const fieldClass = "grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-1.5 text-sm font-medium";
+const sampleSizesData = [3, 15, 30];
 
-/** Trang `/scoring/new`: chọn nguồn hoặc bộ đề, agent, model, testcase rồi chạy. */
+/** Trang `/scoring/new`: chọn agent, chọn testcase rồi chạy. */
 export const ScoringNew = () => {
   const s = useScoringNew();
   const [openId, setOpenId] = useState<string | null>(null);
   const { rows, databaseError, error, reload } = s.cases;
   const nSelected = s.selected.size;
-  const kind = s.dataset?.kind ?? "sql";
+  const nAgents = s.agentIds.length;
+  const nConfirm = s.confirmIds?.length ?? 0;
 
   return (
     <>
@@ -42,7 +42,7 @@ export const ScoringNew = () => {
         className="studio-scoring-new-heading"
         back={{ href: "/scoring", label: "Runs" }}
         title="New test"
-        description="Choose a source and an agent, select the test cases, then run them. Results open on their own page."
+        description="Pick the agents and the questions. Every agent gets the same questions, tools and grading rules."
       >
         <Button
           className="studio-scoring-run-selected"
@@ -50,7 +50,8 @@ export const ScoringNew = () => {
           onClick={() => s.requestRun([...s.selected])}
         >
           {s.starting ? <Spinner /> : <Play />}
-          Run selected{nSelected > 0 && ` (${nSelected})`}
+          {nAgents > 1 ? `Compare ${nAgents} agents` : "Run"}
+          {nSelected > 0 && ` on ${nSelected} question${nSelected === 1 ? "" : "s"}`}
         </Button>
       </PageHeading>
 
@@ -58,97 +59,49 @@ export const ScoringNew = () => {
       {s.startError && <ErrorNotice message={s.startError} />}
 
       <section
-        aria-label="Test setup"
-        className={cn(
-          cardVariants(),
-          "studio-scoring-setup grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-4 p-5",
-        )}
+        aria-label="Agents"
+        className={cn(cardVariants(), "studio-scoring-setup grid shrink-0 gap-4 p-5")}
       >
-        <div className={cn("studio-scoring-dataset", fieldClass)}>
-          Source
-          <Select value={s.dataset?.id ?? ""} onValueChange={s.setDataset}>
-            <SelectTrigger aria-label="Source" className="w-full">
-              <SelectValue placeholder="Loading…" />
-            </SelectTrigger>
-            <SelectContent>
-              {s.datasets.map((item) => (
-                <SelectItem key={item.id} value={item.id}>
-                  {item.name}
-                  <span className="text-xs text-muted-foreground">
-                    {item.source_type ? sourceTypeLabel[item.source_type] : "Built-in"} ·{" "}
-                    {item.n_cases}
-                  </span>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        {!s.fromSource && (
-          <div className={cn("studio-scoring-mode", fieldClass)}>
-            What to test
-            <Select
-              value={s.mode}
-              onValueChange={(value) => s.setMode(value as AgentScoringModeType)}
-            >
-              <SelectTrigger aria-label="What to test" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="baseline">{modeLabel[kind].baseline}</SelectItem>
-                <SelectItem value="agent">{modeLabel[kind].agent}</SelectItem>
-              </SelectContent>
-            </Select>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="grid gap-0.5">
+            <h2 className="studio-display text-lg font-semibold">Agents</h2>
+            <p className="text-sm text-muted-foreground">
+              Pick 2 to {MAX_AGENTS} to compare. Each uses its own prompt and model, with the
+              ShoppingBench catalog instead of its own sources.
+            </p>
           </div>
-        )}
-        {s.mode === "agent" && s.labels.length > 0 && (
-          <div className={cn("studio-scoring-agent-labels", fieldClass)}>
-            Agent labels
+          {s.labels.length > 0 && (
             <LabelPicker
-              className="w-full font-normal"
+              className="studio-scoring-agent-labels w-full sm:w-56"
               placeholder="All agents"
               options={s.labels}
               value={s.labelIds}
               onChange={s.setLabelIds}
             />
-          </div>
-        )}
-        {s.mode === "agent" && (
-          <div className={cn("studio-scoring-agent", fieldClass)}>
-            Agent
-            <Select value={s.agentId} onValueChange={s.setAgentId}>
-              <SelectTrigger aria-label="Agent" className="w-full">
-                <SelectValue placeholder="No agent found" />
-              </SelectTrigger>
-              <SelectContent>
-                {s.agents.map((agent) => (
-                  <SelectItem key={agent.id} value={agent.id}>
-                    {agent.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        )}
-        <div className={cn("studio-scoring-model", fieldClass)}>
-          Model
-          <Select value={s.llm?.value ?? ""} onValueChange={s.setLlm}>
-            <SelectTrigger aria-label="Model" className="w-full">
-              <SelectValue placeholder="No LLM configured" />
-            </SelectTrigger>
-            <SelectContent>
-              {s.llmOptions.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {s.otherLlm && (
-            <span className="studio-scoring-other-llm text-xs font-normal text-muted-foreground">
-              Not the agent&apos;s own model, so the agent&apos;s effort is not used.
-            </span>
           )}
         </div>
+        {s.agentError && <ErrorNotice message={s.agentError} />}
+        {!s.agentOptions && !s.agentError && (
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Spinner /> Loading agents…
+          </p>
+        )}
+        {s.agentOptions?.length === 0 && (
+          <p className="text-sm text-muted-foreground">
+            No agent found.{" "}
+            <Link href="/agents" className="font-medium text-primary hover:underline">
+              Create one
+            </Link>
+          </p>
+        )}
+        {s.agentOptions && s.agentOptions.length > 0 && (
+          <AgentPicker
+            options={s.agentOptions}
+            selected={s.agentIds}
+            disabled={nAgents >= MAX_AGENTS}
+            onToggle={s.toggleAgent}
+          />
+        )}
       </section>
 
       {databaseError && (
@@ -158,20 +111,7 @@ export const ScoringNew = () => {
         >
           <CircleAlert className="size-5 shrink-0 text-amber-600" />
           <span className="min-w-0 flex-1 break-words">
-            {s.fromSource ? (
-              <>This source is not ready, so test cases cannot be scored. {databaseError}</>
-            ) : kind === "shopping" ? (
-              <>The product catalog is not ready, so test cases cannot be scored. {databaseError}</>
-            ) : (
-              <>
-                The database of this dataset is not running, so test cases cannot be scored. Start
-                Docker, then run{" "}
-                <code className="studio-scoring-database-command rounded bg-[var(--studio-code)] px-1.5 py-0.5 font-mono text-xs">
-                  docker compose -f scoring/docker-compose.yml up -d --wait
-                </code>{" "}
-                in agent-lab-server.
-              </>
-            )}
+            The product catalog is not ready, so questions cannot be scored. {databaseError}
           </span>
           <Button variant="secondary" onClick={reload}>
             <RefreshCw /> Check again
@@ -185,21 +125,43 @@ export const ScoringNew = () => {
         </p>
       )}
 
-      {rows?.length === 0 && s.dataset && (
-        <p className="studio-scoring-new-empty text-sm text-muted-foreground">
-          {s.dataset.name} has no test cases yet.{" "}
-          <Link
-            href={`/dataset/${s.dataset.id}`}
-            className="font-medium text-primary hover:underline"
-          >
-            Add test cases
-          </Link>
-        </p>
+      {rows && s.dataset && (
+        <div className="studio-scoring-questions flex flex-wrap items-center gap-2 text-sm">
+          {s.datasets.length > 1 ? (
+            <Select value={s.dataset.id} onValueChange={s.setDataset}>
+              <SelectTrigger aria-label="Dataset">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {s.datasets.map((item) => (
+                  <SelectItem key={item.id} value={item.id}>
+                    {item.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : (
+            <h2 className="studio-display text-lg font-semibold">{s.dataset.name}</h2>
+          )}
+          <span className="mr-auto text-muted-foreground">{rows.length} questions</span>
+          <span className="text-muted-foreground">Quick pick, same number per task</span>
+          {sampleSizesData.map((size) => (
+            <Button
+              key={size}
+              size="sm"
+              variant="secondary"
+              aria-label={`Pick ${size} questions`}
+              onClick={() => s.sample(size)}
+            >
+              {size}
+            </Button>
+          ))}
+        </div>
       )}
-      {rows && rows.length > 0 && (
+      {rows && s.dataset && (
         <CaseBrowser
-          key={s.dataset?.id}
-          kind={kind}
+          key={s.dataset.id}
+          kind={s.dataset.kind}
           rows={rows}
           selection={{
             selected: s.selected,
@@ -218,8 +180,8 @@ export const ScoringNew = () => {
       <ConfirmDialog
         open={s.confirmIds !== null}
         onOpenChange={(open) => !open && s.cancelRun()}
-        title={`Run ${s.confirmIds?.length ?? 0} test cases?`}
-        description={`Each one calls ${s.llm?.model ?? "the model"} ${kind === "shopping" ? "about 5 to 10 times" : "at least once"}${kind === "answer" ? ", then the judge model once," : ""} and uses your API quota. If the provider's limit is reached, the run pauses and continues by itself.`}
+        title={`Run ${nConfirm} questions on ${nAgents} agent${nAgents === 1 ? "" : "s"}?`}
+        description={`That is ${nConfirm * nAgents} answers. Each one calls the agent's model about 5 to 10 times and uses your API quota. If a provider's limit is reached, that run pauses and continues by itself.`}
         confirmLabel="Run"
         busy={s.starting}
         onConfirm={s.confirmRun}

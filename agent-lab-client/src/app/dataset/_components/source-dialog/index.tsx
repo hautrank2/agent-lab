@@ -34,8 +34,8 @@ const kindHintData: Record<AgentScoringDatasetKindType, string> = {
 const fieldClass = "grid min-w-0 gap-1.5 text-sm font-medium";
 
 /** Chọn nguồn và cách chấm, xong mở trang để nhập testcase. */
-export const SourceDialog = ({ onClose }: SourceDialogProps) => {
-  const s = useSourceDialog();
+export const SourceDialog = ({ source, onClose }: SourceDialogProps) => {
+  const s = useSourceDialog({ source });
 
   return (
     <Dialog open onOpenChange={(open) => !open && !s.busy && onClose()}>
@@ -43,7 +43,9 @@ export const SourceDialog = ({ onClose }: SourceDialogProps) => {
         <DialogHeader>
           <DialogTitle>Add test cases</DialogTitle>
           <DialogDescription>
-            Pick the source the agent must read to answer, and how its answers are graded.
+            {source
+              ? `Pick how answers about ${source.name} are graded.`
+              : "Pick the source the agent must read to answer, and how its answers are graded."}
           </DialogDescription>
         </DialogHeader>
         <form
@@ -53,43 +55,47 @@ export const SourceDialog = ({ onClose }: SourceDialogProps) => {
             void s.create();
           }}
         >
-          <div className={fieldClass}>
-            Source type
-            <Select
-              value={s.type}
-              onValueChange={(value) => s.setType(value as AgentScoringSourceType)}
-            >
-              <SelectTrigger aria-label="Source type" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {sourceTypeData.map((type) => (
-                  <SelectItem key={type} value={type}>
-                    {sourceTypeLabel[type]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className={fieldClass}>
-            {sourceTypeLabel[s.type]}
-            <Select
-              value={s.source?.id ?? ""}
-              onValueChange={s.setSource}
-              disabled={s.options.length === 0}
-            >
-              <SelectTrigger aria-label={sourceTypeLabel[s.type]} className="w-full">
-                <SelectValue placeholder={s.loading ? "Loading…" : "None yet"} />
-              </SelectTrigger>
-              <SelectContent>
-                {s.options.map((item) => (
-                  <SelectItem key={item.id} value={item.id}>
-                    {item.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          {!source && (
+            <>
+              <div className={fieldClass}>
+                Source type
+                <Select
+                  value={s.type}
+                  onValueChange={(value) => s.setType(value as AgentScoringSourceType)}
+                >
+                  <SelectTrigger aria-label="Source type" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {sourceTypeData.map((type) => (
+                      <SelectItem key={type} value={type}>
+                        {sourceTypeLabel[type]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className={fieldClass}>
+                {sourceTypeLabel[s.type]}
+                <Select
+                  value={s.source?.id ?? ""}
+                  onValueChange={s.setSource}
+                  disabled={s.options.length === 0}
+                >
+                  <SelectTrigger aria-label={sourceTypeLabel[s.type]} className="w-full">
+                    <SelectValue placeholder={s.loading ? "Loading…" : "None yet"} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {s.options.map((item) => (
+                      <SelectItem key={item.id} value={item.id}>
+                        {item.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </>
+          )}
           {s.source && (
             <div className={fieldClass}>
               Graded by

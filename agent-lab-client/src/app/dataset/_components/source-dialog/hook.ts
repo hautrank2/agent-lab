@@ -16,7 +16,7 @@ import type {
   AgentScoringSourceType,
 } from "~/types";
 
-import type { SourcesByTypeModel } from "./type";
+import type { SourceOptionModel, SourcesByTypeModel, UseSourceDialogProps } from "./type";
 
 /** Bảng của catalog ShoppingBench; server kiểm tra lại đủ cột. */
 const SHOP_TABLE = "products";
@@ -29,12 +29,20 @@ const kindsOf = (source: AgentDataSourceModel): AgentScoringDatasetKindType[] =>
   return names.includes(SHOP_TABLE) ? ["shopping", "sql", "answer"] : ["sql", "answer"];
 };
 
-export const useSourceDialog = () => {
+const toOption = (source: AgentDataSourceModel): SourceOptionModel => ({
+  id: source.id,
+  name: source.name,
+  kinds: kindsOf(source),
+});
+
+export const useSourceDialog = ({ source: fixed }: UseSourceDialogProps) => {
   const router = useRouter();
   const { config } = useStudioConfig();
   const { options: judges } = useLlmOptions(config);
   const [sources, setSources] = useState<SourcesByTypeModel | null>(null);
-  const [type, setType] = useState<AgentScoringSourceType>("knowledge_base");
+  const [type, setType] = useState<AgentScoringSourceType>(
+    fixed ? "data_source" : "knowledge_base",
+  );
   const [sourceChoice, setSourceChoice] = useState("");
   const [kindChoice, setKindChoice] = useState<AgentScoringDatasetKindType | null>(null);
   const [judgeChoice, setJudgeChoice] = useState("");
@@ -42,6 +50,7 @@ export const useSourceDialog = () => {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (fixed) return;
     const controller = new AbortController();
     const { signal } = controller;
     // Data source và drive có thể đang tắt trên server: coi như không có, không chặn hai loại kia.
@@ -56,11 +65,7 @@ export const useSourceDialog = () => {
               : [],
           data_source:
             dataSources.status === "fulfilled"
-              ? dataSources.value.map((item) => ({
-                  id: item.id,
-                  name: item.name,
-                  kinds: kindsOf(item),
-                }))
+              ? dataSources.value.map(toOption)
               : [],
           drive:
             drives.status === "fulfilled"
@@ -70,9 +75,9 @@ export const useSourceDialog = () => {
       },
     );
     return () => controller.abort();
-  }, []);
+  }, [fixed]);
 
-  const options = sources?.[type] ?? [];
+  const options = fixed ? [toOption(fixed)] : (sources?.[type] ?? []);
   const source = options.find((item) => item.id === sourceChoice) ?? options[0] ?? null;
   const kind = source?.kinds.find((item) => item === kindChoice) ?? source?.kinds[0] ?? "answer";
   const judge = judges.find((item) => item.value === judgeChoice) ?? judges[0] ?? null;
@@ -98,7 +103,7 @@ export const useSourceDialog = () => {
   };
 
   return {
-    loading: sources === null,
+    loading: !fixed && sources === null,
     type,
     setType,
     options,

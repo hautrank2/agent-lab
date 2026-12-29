@@ -52,8 +52,8 @@ export const ScoringRun = ({ runId }: ScoringRunProps) => {
       <PageHeading
         className="studio-scoring-run-heading"
         back={back}
-        title={run.model}
-        description={`${run.dataset_name} · ${run.mode === "agent" ? `agent: ${run.agent_name}` : modeLabel[run.dataset_kind].baseline.toLowerCase()} · ${formatDateTime(run.created_at)}`}
+        title={run.agent_name ?? run.model}
+        description={`${run.dataset_name} · ${run.mode === "agent" ? run.model : modeLabel[run.dataset_kind].baseline.toLowerCase()} · ${formatDateTime(run.created_at)}`}
       >
         <div className="studio-scoring-run-actions flex flex-wrap gap-2">
           {active && (

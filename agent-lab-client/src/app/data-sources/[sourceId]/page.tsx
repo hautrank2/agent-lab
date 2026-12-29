@@ -7,13 +7,16 @@ export const metadata: Metadata = {
 
 export default async function DataSourcePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ sourceId: string }>;
+  searchParams: Promise<{ tab?: string | string[] }>;
 }) {
   const { sourceId } = await params;
+  const { tab } = await searchParams;
   return (
     <div className="studio-data-source-detail-page mx-auto grid w-full max-w-6xl gap-8 px-4 py-8 sm:px-8 lg:py-10">
-      <DataSourceEditor sourceId={sourceId} />
+      <DataSourceEditor sourceId={sourceId} initialTab={typeof tab === "string" ? tab : undefined} />
     </div>
   );
 }

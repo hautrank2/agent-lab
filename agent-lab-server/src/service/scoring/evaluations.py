@@ -168,14 +168,6 @@ def as_dataset(evaluation: dict) -> dict:
     }
 
 
-def list_own(include_archived: bool = False) -> list[dict]:
-    """Evaluation của user hiện tại."""
-    query: dict = {"owner_id": agent_auth.current_user_id()}
-    if not include_archived:
-        query["archived"] = False
-    return list(agent_db.get_db().evaluations.find(query))
-
-
 def _judge_fields(
     kind: DatasetKind, body: AgentScoringEvaluationCreateModel | AgentScoringEvaluationUpdateModel
 ) -> dict:

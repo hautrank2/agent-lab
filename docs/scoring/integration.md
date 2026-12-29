@@ -1,6 +1,8 @@
 # Kế hoạch: tích hợp Scoring với Studio
 
-> Trạng thái: bước 1, 2 và 3 **đã xong** (label, effort, chụp cấu hình, testcase trên nguồn của Studio). Bước 4 đã có tool truy vấn tự tạo, chưa bỏ được code riêng của ShoppingBench và BIRD. Các bước sau chưa code. Phần đang chạy mô tả ở [design.md](design.md).
+> **Từ 2026-12-29, trang Scoring quay về bản đơn giản:** chỉ ShoppingBench, catalog trên Neon lấy từ `SHOP_PG_READER_URI` trong `.env`, và so sánh nhiều agent. Dataset mới thêm bằng code: viết module như `shopping.py` rồi khai báo ở `DATASETS` với `listed=True`. Phần dưới đây tạm gác; code cũ còn trong repo nhưng không hiện trên giao diện. Cách quay demo: [demo.md](demo.md).
+
+> Trạng thái: bước 1, 2 và 3 **đã xong** (label, effort, chụp cấu hình, testcase trên nguồn của Studio). Bước 4 đã có tool truy vấn tự tạo, chưa bỏ được code riêng của ShoppingBench và BIRD. Bước 5 **tạm dừng**, bước 6 để sau. Phần đang chạy mô tả ở [design.md](design.md).
 
 Mục tiêu: chấm được **agent của Studio** trên **dữ liệu của Studio**, và sửa được testcase, cách chấm, tool ngay trên giao diện thay vì viết file Python trong repo.
 
@@ -44,14 +46,16 @@ Mục tiêu: chấm được **agent của Studio** trên **dữ liệu của St
 
 ## 5. Tool viết trên giao diện
 
-Hai loại. Tool truy vấn **đã xong**, khối Python chưa làm:
+Hai loại. Tool truy vấn **đã xong**, khối Python tạm dừng:
 
 | Loại | Gồm | Chạy ở đâu |
 | :--- | :--- | :--- |
 | Tool truy vấn | Tên, mô tả, tham số, câu truy vấn mẫu; cho cả bốn loại data source | Database, chỉ đọc |
-| Khối Python | Code Python | Container Docker riêng: không `.env`, không mạng |
+| Khối Python | Code Python | Trong server, qua [Monty](https://github.com/pydantic/monty): không `.env`, không mạng, chỉ gọi được hàm `query()` |
 
-Tool truy vấn làm trước vì đủ cho phần lớn nhu cầu và an toàn hơn. Tạo ở mục **Tools** trên trang data source; cách viết câu mẫu: [api.md](../../agent-lab-server/docs/api.md#tool-tự-tạo). Code Python không được chạy trong tiến trình server, vì khi đó nó đọc được API key và MongoDB.
+Tool truy vấn làm trước vì đủ cho phần lớn nhu cầu và an toàn hơn. Tab **Tools** và **Test cases** trên trang data source đang ẩn (component và API vẫn còn); cách viết câu mẫu: [api.md](../../agent-lab-server/docs/api.md#tool-tự-tạo). Code Python lưu trong database không được chạy thẳng trong tiến trình server, vì khi đó nó đọc được API key và MongoDB.
+
+Không dùng Docker cho khối Python: server phải tự mở container, nhiều nơi host không cho (vd Cloud Run). Monty chỉ cần cài bằng `pip` nhưng chưa thử, và không có numpy, pandas. Trong lúc tạm dừng, tool cần Python thì viết trong repo.
 
 ## 6. Thứ tự làm
 
@@ -61,7 +65,7 @@ Tool truy vấn làm trước vì đủ cho phần lớn nhu cầu và an toàn 
 | 2 | Chụp cấu hình cho run | **Đã xong** |
 | 3 | `testcases`, `evaluations`; tạo run từ knowledge base, data source, drive | **Đã xong**, mới thử với LLM và database giả |
 | 4 | Tool truy vấn tự tạo | **Đã có tool**. Còn lại: ShoppingBench và BIRD cho cùng kết quả trước và sau khi bỏ code riêng |
-| 5 | Khối Python trong Docker | Code không đọc được `.env`, không ra được mạng, bị dừng khi quá giờ |
+| 5 | Khối Python chạy bằng Monty | **Tạm dừng**, làm khi cần sửa code Python ngay trên web. Xong khi code không đọc được `.env`, không ra được mạng, bị dừng khi quá giờ |
 | 6 | Kéo thả | Để sau |
 
 Bước 4 có thể cần khối Python của bước 5 cho phần tìm kiếm bằng vector và luật chấm của ShoppingBench. Nếu vậy, file riêng chỉ bỏ được sau bước 5.

@@ -1,4 +1,4 @@
-"""Worker nền chạy các run chấm điểm: từng câu một, lưu ngay sau mỗi câu.
+"""Worker nền chạy các run chấm điểm: mỗi run từng câu một, lưu ngay sau mỗi câu.
 
 queued → running → done | stopped | error, hoặc paused khi hết hạn mức LLM rồi tự chạy tiếp ở
 `resume_at`. Server khởi động lại thì run đang dở được xếp hàng lại từ câu chưa chấm.
@@ -74,7 +74,9 @@ for, in the order asked, with no extra columns. Finish with one complete Postgre
 answers the question, in a ```sql code block. Only that last query is graded; do not add a LIMIT \
 that the question does not ask for."""
 
-_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="agent-scoring")
+MAX_ACTIVE_RUNS = 4  # đủ để các agent của một lần so sánh chạy cùng lúc
+
+_executor = ThreadPoolExecutor(max_workers=MAX_ACTIVE_RUNS, thread_name_prefix="agent-scoring")
 
 
 # ======================= Hàng đợi =======================

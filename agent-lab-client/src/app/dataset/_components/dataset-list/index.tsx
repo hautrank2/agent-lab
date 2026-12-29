@@ -1,7 +1,6 @@
 "use client";
 
-import { Plus, RefreshCw } from "lucide-react";
-import { useState } from "react";
+import { RefreshCw } from "lucide-react";
 
 import { PageHeading } from "~/app/_components/page-heading";
 import { ErrorNotice } from "~/app/scoring/_components/error-notice";
@@ -11,12 +10,10 @@ import { cardVariants } from "~/components/ui/card";
 import { Spinner } from "~/components/ui/spinner";
 import { cn } from "~/lib/utils";
 
-import { SourceDialog } from "../source-dialog";
 import { DatasetTable } from "./dataset-table";
 
 /** Trang `/dataset`: bảng các bộ đề, testcase của mỗi bộ ở `/dataset/:id`. */
 export const DatasetList = () => {
-  const [adding, setAdding] = useState(false);
   const { datasets, dataset, error, reloading, reload } = useDatasets();
 
   return (
@@ -24,7 +21,7 @@ export const DatasetList = () => {
       <PageHeading
         className="studio-dataset-heading"
         title="Datasets"
-        description="Test cases used to score agents. Add your own to a knowledge base, data source or drive."
+        description="Test cases used to score agents."
       >
         <Button
           variant="secondary"
@@ -33,9 +30,6 @@ export const DatasetList = () => {
           onClick={reload}
         >
           <RefreshCw className={cn(reloading && "animate-spin")} /> Reload
-        </Button>
-        <Button className="studio-dataset-add" onClick={() => setAdding(true)}>
-          <Plus /> Add test cases
         </Button>
       </PageHeading>
 
@@ -50,7 +44,6 @@ export const DatasetList = () => {
           <DatasetTable datasets={datasets} />
         </div>
       )}
-      {adding && <SourceDialog onClose={() => setAdding(false)} />}
     </>
   );
 };

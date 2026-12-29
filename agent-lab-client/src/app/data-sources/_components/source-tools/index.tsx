@@ -21,7 +21,7 @@ export const SourceTools = ({ source, onChanged }: SourceToolsProps) => {
       className={cn(cardVariants(), "studio-data-source-tools grid gap-4 p-5")}
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="grid max-w-prose gap-0.5">
+        <div className="grid flex-1 basis-60 gap-0.5">
           <h2 className="studio-display text-lg font-semibold">Tools</h2>
           <p className="text-sm text-muted-foreground">
             Queries you prepare for the agent. It can still write its own query when no tool fits.

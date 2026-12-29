@@ -227,15 +227,12 @@ def create_run(body: AgentScoringRunCreateModel) -> AgentScoringRunModel:
 
 
 def list_runs() -> list[AgentScoringRunModel]:
-    """Lịch sử chạy của user hiện tại, mới nhất trước."""
+    """Lịch sử chạy của user hiện tại trên các bộ đề đang hiện, mới nhất trước."""
     db = scoring_datasets.get_db()
-    own = scoring_evaluations.list_own(include_archived=True)
-    datasets = {
-        d["_id"]: d
-        for d in (*db.scoring_datasets.find(), *map(scoring_evaluations.as_dataset, own))
-    }
+    datasets = {d["_id"]: d for d in scoring_datasets.listed_records()}
+    query = {"owner_id": agent_auth.current_user_id(), "dataset_id": {"$in": list(datasets)}}
     runs = (
-        db.scoring_runs.find({"owner_id": agent_auth.current_user_id()}, {"agent_config": 0, "evaluation": 0})
+        db.scoring_runs.find(query, {"agent_config": 0, "evaluation": 0})
         .sort("created_at", DESCENDING)
         .limit(MAX_RUNS)
     )

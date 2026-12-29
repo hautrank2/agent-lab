@@ -1,8 +1,16 @@
-import type { AgentScoringDatasetKindType, AgentScoringSourceType } from "~/types";
+import type {
+  AgentDataSourceModel,
+  AgentScoringDatasetKindType,
+  AgentScoringSourceType,
+} from "~/types";
 
 export type SourceDialogProps = {
+  /** Mở từ trang của data source này: khỏi chọn nguồn. */
+  source?: AgentDataSourceModel;
   onClose: () => void;
 };
+
+export type UseSourceDialogProps = Pick<SourceDialogProps, "source">;
 
 export type SourceOptionModel = {
   id: string;

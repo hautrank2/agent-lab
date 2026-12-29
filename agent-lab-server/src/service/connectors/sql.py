@@ -9,6 +9,7 @@ Câu SQL của LLM được phân tích bằng `sqlglot` trước khi chạy:
 Kết nối còn được đặt ở chế độ chỉ đọc + giới hạn thời gian ngay trong session của database.
 """
 
+import re
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from typing import TYPE_CHECKING
@@ -84,6 +85,15 @@ class SqlUnavailableError(ValueError):
     """Database không trả lời (mất kết nối, quá thời gian), không phải do truy vấn sai."""
 
 
+def _postgres_uri(uri: str) -> str:
+    """
+    URI cho psycopg. Neon mặc định đưa host "-pooler", loại này từ chối các tuỳ chọn chỉ đọc và
+    giới hạn thời gian đặt lúc kết nối, nên đổi sang host trực tiếp của cùng database.
+    """
+    uri = uri.replace("postgres://", "postgresql://", 1)
+    return re.sub(r"-pooler(\.[\w.-]+\.neon\.tech)", r"\1", uri, count=1)
+
+
 def _connect(
     type_: AgentDataSourceTypeEnum, uri: str, database: str, timeout_s: int
 ) -> "psycopg.Connection | pymysql.connections.Connection":
@@ -98,7 +108,7 @@ def _connect(
 
         try:
             return psycopg.connect(
-                uri.replace("postgres://", "postgresql://", 1),
+                _postgres_uri(uri),
                 **({"dbname": database} if database else {}),
                 connect_timeout=max(timeout_s, 3),
                 autocommit=True,
