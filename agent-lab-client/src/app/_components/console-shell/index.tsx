@@ -60,14 +60,14 @@ const navGroupsData: ConsoleNavGroupModel[] = [
     label: "Build",
     items: [
       { href: "/agents", label: "Agents", icon: Bot },
-      { href: "/llm/models", label: "Models", icon: Cpu },
+      { href: "/models", label: "Models", icon: Cpu },
       { href: "/lab", label: "Lab", icon: FlaskConical },
     ],
   },
   {
     label: "Evaluate",
     items: [
-      { href: "/scoring", label: "Scoring runs", icon: Gauge },
+      { href: "/scoring", label: "Runs", icon: Gauge },
       {
         href: "/dataset",
         label: "Datasets",

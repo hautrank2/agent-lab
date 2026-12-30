@@ -155,7 +155,7 @@ Chấm LLM / agent theo bộ đề. `dataset.kind` cho biết cách chấm:
 - `answer` — testcase tự nhập, LLM giám khảo so câu trả lời với đáp án. `metrics` chỉ có `ex`; kết quả từng câu có `judge_reason`, `passages[]`, `drive_reads[]`. Token và chi phí không tính giám khảo.
 - `shopping` — ShoppingBench (750 câu). Cần chạy `scripts/import_shopping_bench.py`, `SHOP_PG_READER_URI` và `GEMINI_API_KEY`. Luật chấm: [docs/shop-assist/scoring.md](../../docs/shop-assist/scoring.md). `db_id` là loại câu (`product`, `shop`, `voucher`), `metrics.ex` là phần trăm câu đạt, `metrics.rule_score` là phần trăm yêu cầu đạt; `soft_f1`, `r_ves`, `gold_sql`, `llm_sql` để trống. Cả hai `mode` đều có tool mua sắm.
 
-Thiết kế: [docs/scoring/design.md](../../docs/scoring/design.md). Client: `/scoring` (các lần chạy), `/scoring/new` (chạy một hoặc nhiều agent), `/scoring/compare?runs=a,b` (so sánh 2–4 lần chạy), `/scoring/:id` (một lần chạy), `/dataset` (các bộ đề), `/dataset/:id` (testcase của một bộ), `/testcase/:id` (một testcase). Run chỉ người tạo đọc được.
+Thiết kế: [docs/scoring/design.md](../../docs/scoring/design.md). Client: `/scoring` (các lần chạy), `/scoring/new` (chạy một hoặc nhiều agent), `/scoring/compare?runs=a,b` (so sánh 2–4 lần chạy), `/scoring/stats` (thống kê, so sánh agent từ các run đã chạy), `/scoring/:id` (một lần chạy), `/dataset` (các bộ đề), `/dataset/:id` (testcase của một bộ), `/testcase/:id` (một testcase). Run chỉ người tạo đọc được.
 
 | Method | Path | Mô tả |
 |--------|------|-------|
@@ -170,6 +170,7 @@ Thiết kế: [docs/scoring/design.md](../../docs/scoring/design.md). Client: `/
 | GET | `/scoring/datasets/{id}/cases` | `{dataset, database_error, cases[]}`; `database_error` khác null = container BIRD / catalog chưa sẵn sàng. 400 nếu chưa import testcase ShoppingBench |
 | GET | `/scoring/cases/{id}` | Câu hỏi, `gold_sql` hoặc `requirements` (yêu cầu từng món), 50 lần chạy gần nhất của mình (`results[]`; câu mua sắm có `checks[] {item, requirement, actual, ok}`) |
 | GET | `/scoring/datasets/{id}/results` | Kết quả mới nhất của mỗi testcase trong bộ |
+| GET | `/scoring/datasets/{id}/stats` | Các run đã chạy, gộp theo agent + model: `{key, agent_id, agent_name, provider, model, n_runs, last_run_at, results[] {case_id, group, passed, rule_score, llm_ms, tokens, cost_usd}}`. Câu chạy nhiều lần chỉ tính lần mới nhất; bỏ câu lỗi hạ tầng |
 | POST | `/scoring/runs` | `{dataset_id, case_ids[1..2000], mode, provider, model, agent_id}` → 201, chạy nền. `mode=agent` cần agent của mình; chưa hỗ trợ provider `custom`. Bộ có `source_type` bắt buộc `mode=agent`: agent đọc đúng nguồn đó thay cho nguồn của nó, qua cùng đường với trang Q&A. 400 nếu nguồn chưa sẵn sàng hoặc có testcase không thuộc bộ |
 | GET | `/scoring/runs`, `/scoring/runs/{id}` | Lịch sử (100 run gần nhất của các bộ đang hiện); tối đa 4 run chạy cùng lúc; tiến độ, điểm và kết quả từng câu kèm câu hỏi (`results[].case`). Chi tiết có `agent_config`: cấu hình agent chụp lúc tạo run, `null` khi `mode=baseline` hoặc run cũ chưa lưu; `evaluation`: nguồn, giám khảo và `tools` (tool tự tạo của data source lúc tạo run), `null` với bộ dựng sẵn |
 | GET | `/scoring/runs/{id}/report?format=xlsx\|md` | Tải báo cáo: tổng quan, theo database (hoặc loại câu) / độ khó, lý do sai, SQL hoặc sản phẩm từng câu. 400 nếu run chưa chấm câu nào |

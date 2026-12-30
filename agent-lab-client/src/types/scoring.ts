@@ -207,6 +207,31 @@ export type AgentScoringRunModel = {
   finished_at: string | null;
 };
 
+/** Kết quả mới nhất của một agent trên một câu. */
+export type AgentScoringStatsResultModel = {
+  case_id: string;
+  group: string;
+  passed: boolean;
+  /** 0–1 */
+  rule_score: number | null;
+  llm_ms: number | null;
+  tokens: number;
+  cost_usd: number | null;
+};
+
+/** Mọi run của một agent với một model trên một bộ đề. */
+export type AgentScoringStatsModel = {
+  key: string;
+  /** null = đo riêng model. */
+  agent_id: string | null;
+  agent_name: string | null;
+  provider: AgentProviderType;
+  model: string;
+  n_runs: number;
+  last_run_at: string;
+  results: AgentScoringStatsResultModel[];
+};
+
 export type AgentScoringReportFormatType = "xlsx" | "md";
 
 export type AgentScoringRunResultModel = AgentScoringResultModel & {

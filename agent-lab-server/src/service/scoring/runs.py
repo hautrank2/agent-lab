@@ -25,6 +25,8 @@ from schemas import (
     AgentScoringRunModel,
     AgentScoringRunResultModel,
     AgentScoringRunStatusEnum as RunStatus,
+    AgentScoringStatsModel,
+    AgentScoringStatsResultModel,
     AgentScoringTotalsModel,
 )
 from service import auth as agent_auth
@@ -142,6 +144,63 @@ def latest_results(dataset_id: str) -> list[AgentScoringResultModel]:
         if record["status"] != ResultStatus.pending.value or runs[record["run_id"]] in _ACTIVE:
             latest[record["case_id"]] = record
     return [AgentScoringResultModel(**_result_fields(r)) for r in latest.values()]
+
+
+def agent_stats(dataset_id: str) -> list[AgentScoringStatsModel]:
+    """
+    Kết quả đã chấm của user hiện tại, gộp theo agent + model, mới chạy nhất trước. Câu được
+    chạy nhiều lần chỉ tính lần mới nhất.
+    """
+    db = scoring_datasets.get_db()
+    dataset = scoring_datasets.get_dataset_record(dataset_id)
+    query = {"owner_id": agent_auth.current_user_id(), "dataset_id": dataset["_id"]}
+    fields = {"agent_id": 1, "agent_name": 1, "provider": 1, "model": 1, "created_at": 1}
+    runs = {r["_id"]: r for r in db.scoring_runs.find(query, fields)}
+
+    # _id tăng theo thời gian tạo, nên bản ghi sau ghi đè là lần chạy mới hơn.
+    latest: dict[tuple, dict[ObjectId, dict]] = {}
+    used_runs: dict[tuple, dict[ObjectId, dict]] = {}
+    graded = {
+        "run_id": {"$in": list(runs)},
+        "status": {"$in": [ResultStatus.passed.value, ResultStatus.failed.value]},
+    }
+    fields = {
+        "run_id": 1, "case_id": 1, "status": 1, "rule_score": 1, "llm_ms": 1, "usage": 1,
+        "cost_usd": 1,
+    }
+    for result in db.scoring_results.find(graded, fields).sort("_id", ASCENDING):
+        run = runs[result["run_id"]]
+        key = (run.get("agent_id"), run["provider"], run["model"])
+        latest.setdefault(key, {})[result["case_id"]] = result
+        used_runs.setdefault(key, {})[run["_id"]] = run
+
+    cases = scoring_datasets.find_cases(list({i for found in latest.values() for i in found}))
+    stats = []
+    for key, results in latest.items():
+        last_run = max(used_runs[key].values(), key=lambda r: r["created_at"])
+        agent_id, provider, model = key
+        stats.append(AgentScoringStatsModel(
+            key=f"{agent_id or ''}|{provider}|{model}",
+            agent_id=str(agent_id) if agent_id else None,
+            agent_name=last_run.get("agent_name"),
+            provider=provider,
+            model=model,
+            n_runs=len(used_runs[key]),
+            last_run_at=last_run["created_at"],
+            results=[
+                AgentScoringStatsResultModel(
+                    case_id=str(case_id),
+                    group=cases[case_id]["db_id"],
+                    passed=r["status"] == ResultStatus.passed.value,
+                    rule_score=r.get("rule_score"),
+                    llm_ms=r.get("llm_ms"),
+                    tokens=sum((r.get("usage") or {}).values()),
+                    cost_usd=r.get("cost_usd"),
+                )
+                for case_id, r in results.items()
+            ],
+        ))
+    return sorted(stats, key=lambda s: s.last_run_at, reverse=True)
 
 
 # ======================= Lần chạy =======================

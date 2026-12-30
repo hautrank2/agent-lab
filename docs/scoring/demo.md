@@ -35,6 +35,10 @@ Mọi agent nhận cùng câu hỏi, cùng bộ tool và cùng luật chấm; ch
 
 Muốn quay nhanh thì chạy sẵn: ở `/scoring`, tick hai run rồi bấm **Compare**.
 
+## Thống kê từ các run đã chạy
+
+`/scoring` → **Statistics** gộp mọi run theo agent + model. Tick 2–4 agent để so thành công theo từng loại câu, thời gian, token, chi phí. Mặc định chỉ so trên các câu mọi agent đang chọn đều đã làm; câu chạy nhiều lần tính lần mới nhất.
+
 ## Lưu ý
 
 - 15 câu chỉ đủ để minh hoạ. Lệch vài câu có thể do ngẫu nhiên, chưa đủ để kết luận agent nào tốt hơn.

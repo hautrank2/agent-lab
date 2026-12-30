@@ -1,6 +1,6 @@
 "use client";
 
-import { Columns3, Plus, RefreshCw } from "lucide-react";
+import { ChartNoAxesColumn, Columns3, Plus, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -37,6 +37,11 @@ export const ScoringOverview = () => {
           onClick={reload}
         >
           <RefreshCw className={cn(reloading && "animate-spin")} /> Reload
+        </Button>
+        <Button asChild variant="secondary" className="studio-scoring-stats-link">
+          <Link href="/scoring/stats">
+            <ChartNoAxesColumn /> Statistics
+          </Link>
         </Button>
         {selected.length > 1 && (
           <Button asChild variant="secondary" className="studio-scoring-compare-link">

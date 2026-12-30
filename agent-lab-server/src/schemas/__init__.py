@@ -187,6 +187,8 @@ from schemas.scoring import (
     AgentScoringGradeDto,
     AgentScoringModeEnum,
     AgentScoringRunStatusEnum,
+    AgentScoringStatsModel,
+    AgentScoringStatsResultModel,
     AgentScoringResultStatusEnum,
     AgentScoringUsageModel,
     AgentScoringTableModel,

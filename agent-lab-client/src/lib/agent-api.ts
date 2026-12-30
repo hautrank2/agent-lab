@@ -67,6 +67,7 @@ import type {
   AgentScoringRunCreateModel,
   AgentScoringRunDetailModel,
   AgentScoringRunModel,
+  AgentScoringStatsModel,
   AgentScoringTestcaseInputModel,
   AgentSearchRequestModel,
   AgentSyncHookModel,
@@ -233,6 +234,10 @@ export const scoringCaseGetApi = (id: string, signal?: AbortSignal) =>
 /** Kết quả mới nhất của mỗi testcase đã chạy hoặc đang chờ trong một bộ đề. */
 export const scoringResultsApi = (datasetId: string, signal?: AbortSignal) =>
   getJson<AgentScoringResultModel[]>(`/scoring/datasets/${datasetId}/results`, signal);
+
+/** Các run đã chạy của một bộ đề, gộp theo agent + model. */
+export const scoringStatsApi = (datasetId: string, signal?: AbortSignal) =>
+  getJson<AgentScoringStatsModel[]>(`/scoring/datasets/${datasetId}/stats`, signal);
 
 export const scoringRunListApi = (signal?: AbortSignal) =>
   getJson<AgentScoringRunModel[]>("/scoring/runs", signal);

@@ -351,6 +351,31 @@ class AgentScoringRunDetailModel(BaseModel):
     results: list[AgentScoringRunResultModel]
 
 
+class AgentScoringStatsResultModel(BaseModel):
+    """Kết quả mới nhất của một agent trên một câu."""
+
+    case_id: str
+    group: str
+    passed: bool
+    rule_score: float | None = Field(None, description="0–1")
+    llm_ms: float | None = None
+    tokens: int = 0
+    cost_usd: float | None = None
+
+
+class AgentScoringStatsModel(BaseModel):
+    """Mọi run của một agent với một model trên một bộ đề."""
+
+    key: str
+    agent_id: str | None = Field(None, description="null = đo riêng model")
+    agent_name: str | None = None
+    provider: AgentLlmProviderEnum
+    model: str
+    n_runs: int
+    last_run_at: datetime
+    results: list[AgentScoringStatsResultModel]
+
+
 class AgentScoringReportFormatEnum(str, Enum):
     xlsx = "xlsx"
     md = "md"

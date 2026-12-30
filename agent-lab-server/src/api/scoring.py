@@ -15,6 +15,7 @@ from schemas import (
     AgentScoringRunCreateModel,
     AgentScoringRunDetailModel,
     AgentScoringRunModel,
+    AgentScoringStatsModel,
     AgentScoringTestcaseImportModel,
     AgentScoringTestcaseInputModel,
 )
@@ -116,6 +117,12 @@ def get_case_endpoint(case_id: str) -> AgentScoringCaseDetailModel:
 def latest_results_endpoint(dataset_id: str) -> list[AgentScoringResultModel]:
     """Kết quả mới nhất của mỗi câu đã chạy hoặc đang chờ chạy trong một bộ."""
     return common.run(scoring_runs.latest_results, dataset_id)
+
+
+@router.get("/datasets/{dataset_id}/stats", response_model=list[AgentScoringStatsModel])
+def agent_stats_endpoint(dataset_id: str) -> list[AgentScoringStatsModel]:
+    """Kết quả các run đã chạy trên một bộ, gộp theo agent + model."""
+    return common.run(scoring_runs.agent_stats, dataset_id)
 
 
 @router.post("/runs", response_model=AgentScoringRunModel, status_code=201)
